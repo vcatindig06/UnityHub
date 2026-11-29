@@ -66,8 +66,15 @@ jobs:
             exit 1
           fi
 
-          if [[ "$SUPABASE_URL_TRIMMED" != https://*.supabase.co ]]; then
-            echo "::error::SUPABASE_URL must be the HTTPS URL of the UnityHub Supabase project."
+          if [[ "$SUPABASE_URL_TRIMMED" != https://* ]]; then
+            echo "::error::SUPABASE_URL must use HTTPS."
+            exit 1
+          fi
+
+          SUPABASE_URL_HOST="${SUPABASE_URL_TRIMMED#https://}"
+          SUPABASE_URL_HOST="${SUPABASE_URL_HOST%%/*}"
+          if [[ "$SUPABASE_URL_HOST" != *.supabase.co ]]; then
+            echo "::error::SUPABASE_URL must point to a Supabase project host."
             exit 1
           fi
 
