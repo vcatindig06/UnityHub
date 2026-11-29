@@ -85,6 +85,15 @@ jobs:
 
           echo "Supabase Actions secrets are present and have the expected format."
 
+          # Gradle also reads local.properties. Writing the same trimmed values
+          # here provides a runner-local fallback if a Gradle provider cannot
+          # resolve the process environment. This file is never committed or
+          # uploaded as a workflow artifact.
+          umask 077
+          printf 'SUPABASE_URL=%s\nSUPABASE_PUBLISHABLE_KEY=%s\n' \
+            "$SUPABASE_URL_TRIMMED" "$SUPABASE_PUBLISHABLE_KEY_TRIMMED" > local.properties
+          chmod 600 local.properties
+
       - name: Prepare stable UnityHub update signing key
         id: prepare-update-signing
         shell: bash
