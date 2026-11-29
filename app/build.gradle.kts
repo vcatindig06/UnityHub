@@ -25,9 +25,12 @@ val firebaseProperties = Properties().apply {
 
 fun configurationValue(name: String): String =
     providers.environmentVariable(name).orNull
+        ?.trim()
         ?.takeIf(String::isNotBlank)
-        ?: localProperties.getProperty(name).orEmpty().takeIf(String::isNotBlank)
-        ?: firebaseProperties.getProperty(name).orEmpty()
+        ?: localProperties.getProperty(name)
+            ?.trim()
+            ?.takeIf(String::isNotBlank)
+        ?: firebaseProperties.getProperty(name).orEmpty().trim()
 
 fun String.asBuildConfigString(): String =
     "\"" + replace("\\", "\\\\")
@@ -129,6 +132,50 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+}
+
+tasks.register("verifySupabaseBuildConfig") {
+    group = "verification"
+    description = "Verify Supabase values are embedded in the generated debug BuildConfig."
+
+    dependsOn("generateDebugBuildConfig")
+    mustRunAfter("clean")
+
+    doLast {
+        check(supabaseUrl.isNotBlank()) {
+            "SUPABASE_URL is empty after trimming. Check the GitHub Actions secret value."
+        }
+        check(supabasePublishableKey.startsWith("sb_publishable_")) {
+            "SUPABASE_PUBLISHABLE_KEY is empty or is not a Supabase publishable key."
+        }
+
+        val projectHost = runCatching { java.net.URI(supabaseUrl).host }.getOrNull()
+        check(projectHost != null && projectHost.endsWith(".supabase.co")) {
+            "SUPABASE_URL is not a valid Supabase project URL."
+        }
+
+        val generatedBuildConfig = layout.buildDirectory
+            .file("generated/source/buildConfig/debug/com/unityhub/app/BuildConfig.java")
+            .get()
+            .asFile
+        check(generatedBuildConfig.isFile) {
+            "The generated Android BuildConfig.java file was not found."
+        }
+
+        val generatedSource = generatedBuildConfig.readText()
+        check(generatedSource.contains("SUPABASE_URL = ${supabaseUrl.asBuildConfigString()};")) {
+            "The Supabase project URL was not embedded in the Android BuildConfig."
+        }
+        check(generatedSource.contains("SUPABASE_PUBLISHABLE_KEY = ${supabasePublishableKey.asBuildConfigString()};")) {
+            "The Supabase publishable key was not embedded in the Android BuildConfig."
+        }
+
+        println("Supabase BuildConfig verified for project host: $projectHost")
+    }
+}
+
+tasks.named("assembleDebug") {
+    dependsOn("verifySupabaseBuildConfig")
 }
 
 dependencies {

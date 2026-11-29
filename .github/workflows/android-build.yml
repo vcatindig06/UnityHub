@@ -56,14 +56,27 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         shell: bash
         run: |
-          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
-            if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-              echo "::warning::Supabase secrets are unavailable to this pull request. The APK will compile with empty Supabase settings."
-            else
-              echo "::error::Missing GitHub Actions secrets SUPABASE_URL and/or SUPABASE_PUBLISHABLE_KEY."
-              exit 1
-            fi
+          # Trim only the edges before checking. A whitespace-only Actions secret
+          # must never pass CI and produce an APK with empty BuildConfig values.
+          SUPABASE_URL_TRIMMED="$(printf '%s' "$SUPABASE_URL" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          SUPABASE_PUBLISHABLE_KEY_TRIMMED="$(printf '%s' "$SUPABASE_PUBLISHABLE_KEY" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+
+          if [[ -z "$SUPABASE_URL_TRIMMED" || -z "$SUPABASE_PUBLISHABLE_KEY_TRIMMED" ]]; then
+            echo "::error::SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY is empty or whitespace-only. Check the existing repository secret values."
+            exit 1
           fi
+
+          if [[ ! "$SUPABASE_URL_TRIMMED" =~ ^https://[a-zA-Z0-9-]+\\.supabase\\.co$ ]]; then
+            echo "::error::SUPABASE_URL must be the HTTPS URL of the UnityHub Supabase project."
+            exit 1
+          fi
+
+          if [[ ! "$SUPABASE_PUBLISHABLE_KEY_TRIMMED" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]]; then
+            echo "::error::SUPABASE_PUBLISHABLE_KEY must contain the Supabase publishable API key (sb_publishable_...)."
+            exit 1
+          fi
+
+          echo "Supabase Actions secrets are present and have the expected format."
 
       - name: Prepare stable UnityHub update signing key
         id: prepare-update-signing
