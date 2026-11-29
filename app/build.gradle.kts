@@ -176,8 +176,10 @@ tasks.register("verifySupabaseBuildConfig") {
     }
 }
 
-tasks.named("assembleDebug") {
-    dependsOn("verifySupabaseBuildConfig")
+tasks.configureEach {
+    if (name == "assembleDebug") {
+        dependsOn("verifySupabaseBuildConfig")
+    }
 }
 
 dependencies {
