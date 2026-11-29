@@ -73,6 +73,12 @@ internal fun SongPracticePanel(
     var youtubeWebView by remember(songId) { mutableStateOf<WebView?>(null) }
     val currentYoutubeWebView by rememberUpdatedState(youtubeWebView)
 
+    LaunchedEffect(audioUrl, youtubeId) {
+        if (audioUrl != null && youtubeId == null && selectedSource == "youtube") {
+            selectedSource = "mp3"
+        }
+    }
+
     DisposableEffect(songId) {
         onDispose {
             playerRef.getAndSet(null)?.let { player ->
@@ -214,8 +220,10 @@ internal fun SongPracticePanel(
                                 FilterChip(
                                     selected = loopEnabled,
                                     onClick = {
-                                        loopEnabled = !loopEnabled
-                                        loopMessage = if (!loopEnabled) "" else "Set A and B points to repeat a section."
+                                        val enableLoop = !loopEnabled
+                                        loopEnabled = enableLoop
+                                        runCatching { playerRef.get()?.isLooping = enableLoop && loopEnd <= loopStart }
+                                        loopMessage = if (!enableLoop) "" else "Set A and B points to repeat a section, or repeat the full track."
                                     },
                                     label = { Text(if (loopEnabled) "A/B loop on" else "Loop") },
                                     enabled = isPrepared
@@ -230,6 +238,7 @@ internal fun SongPracticePanel(
                                     if (playerPosition > loopStart) {
                                         loopEnd = playerPosition
                                         loopEnabled = true
+                                        runCatching { playerRef.get()?.isLooping = false }
                                         loopMessage = "Repeating ${formatAudioTime(loopStart)}–${formatAudioTime(loopEnd)}."
                                     } else loopMessage = "Set B after A to create a valid loop."
                                 }, enabled = isPrepared) { Text("Set B") }
@@ -237,6 +246,7 @@ internal fun SongPracticePanel(
                                     loopStart = 0
                                     loopEnd = 0
                                     loopEnabled = false
+                                    runCatching { playerRef.get()?.isLooping = false }
                                     loopMessage = "Loop points cleared."
                                 }, enabled = loopStart != 0 || loopEnd != 0 || loopEnabled) { Text("Clear") }
                             }
@@ -303,7 +313,7 @@ internal fun SongPracticePanel(
                 }
             }
             Slider(value = bpm.toFloat(), onValueChange = { bpm = it.toInt().coerceIn(30, 240) }, valueRange = 30f..240f)
-            Text("Tap a steady beat four or more times to calculate tempo.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Tap a steady beat three or more times to calculate tempo.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
