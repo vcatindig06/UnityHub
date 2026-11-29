@@ -149,8 +149,10 @@ tasks.register("verifySupabaseBuildConfig") {
             "SUPABASE_PUBLISHABLE_KEY is empty or is not a Supabase publishable key."
         }
 
-        val projectHost = runCatching { java.net.URI(supabaseUrl).host }.getOrNull()
-        check(projectHost != null && projectHost.endsWith(".supabase.co")) {
+        val projectHost = supabaseUrl
+            .removePrefix("https://")
+            .substringBefore('/')
+        check(supabaseUrl.startsWith("https://") && projectHost.endsWith(".supabase.co")) {
             "SUPABASE_URL is not a valid Supabase project URL."
         }
 
