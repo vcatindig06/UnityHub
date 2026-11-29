@@ -144,6 +144,7 @@ fun SongLibraryScreen(
     var search by rememberSaveable { mutableStateOf("") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editingSong by remember { mutableStateOf<SongDto?>(null) }
+    var pendingSongId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteCandidate by remember { mutableStateOf<SongDto?>(null) }
     var title by rememberSaveable { mutableStateOf("") }
     var artist by rememberSaveable { mutableStateOf("") }
@@ -236,6 +237,7 @@ fun SongLibraryScreen(
 
     fun startNewSong() {
         editingSong = null
+        pendingSongId = null
         title = ""
         artist = ""
         keySignature = ""
@@ -267,6 +269,7 @@ fun SongLibraryScreen(
 
     fun startEditing(song: SongDto) {
         editingSong = song
+        pendingSongId = null
         title = song.title
         artist = song.artist
         keySignature = song.keySignature
@@ -533,7 +536,8 @@ fun SongLibraryScreen(
                             error = ""
                             var newlyUploadedAudioPath: String? = null
                             val previousAudioPath = editingSong?.referenceAudioPath
-                            val songId = editingSong?.id ?: UUID.randomUUID().toString()
+                            val existingSongId = editingSong?.id ?: pendingSongId
+                            val songId = existingSongId ?: UUID.randomUUID().toString()
                             val chart = updateChordProCategory(updateChordProCapo(chordpro, capo), category)
                             try {
                                 // Save the song row first. The storage INSERT policy requires a real
@@ -541,7 +545,7 @@ fun SongLibraryScreen(
                                 repository.saveSong(
                                     organizationId = organizationId,
                                     userId = userId,
-                                    existingId = editingSong?.id,
+                                    existingId = existingSongId,
                                     songId = songId,
                                     title = title,
                                     artist = artist,
@@ -554,6 +558,7 @@ fun SongLibraryScreen(
                                     referenceYoutubeUrl = normalizedYoutubeUrl
                                 )
 
+                                pendingSongId = songId
                                 var nextAudioPath = referenceAudioPath
                                 if (referenceAudioBytes != null) {
                                     nextAudioPath = repository.uploadReferenceAudio(
@@ -584,6 +589,7 @@ fun SongLibraryScreen(
                                 }
                                 referenceAudioPath = nextAudioPath
                                 referenceAudioBytes = null
+                                pendingSongId = null
                                 editorOpen = false
                                 importMessage = ""
                                 reload()
