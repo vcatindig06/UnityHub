@@ -25,14 +25,14 @@ data class SongDto(
 )
 
 @Serializable
-private data class SongFavoriteDto(
+private data class SongBookmarkDto(
     @SerialName("user_id") val userId: String,
     @SerialName("song_id") val songId: String,
     @SerialName("created_at") val createdAt: String = ""
 )
 
 @Serializable
-private data class NewSongFavoriteDto(
+private data class NewSongBookmarkDto(
     @SerialName("user_id") val userId: String,
     @SerialName("song_id") val songId: String
 )
@@ -57,25 +57,25 @@ class SongRepository(private val client: SupabaseClient) {
             filter { eq("organization_id", organizationId) }
         }.decodeList<SongDto>().sortedBy { it.title.lowercase() }
 
-    suspend fun loadFavoriteSongIds(userId: String): Set<String> {
-        require(userId.isNotBlank()) { "A signed-in user is required to load favorites." }
+    suspend fun loadBookmarkedSongIds(userId: String): Set<String> {
+        require(userId.isNotBlank()) { "A signed-in user is required to load bookmarks." }
         return client.from("song_favorites").select {
             filter { eq("user_id", userId) }
-        }.decodeList<SongFavoriteDto>().mapTo(linkedSetOf()) { it.songId }
+        }.decodeList<SongBookmarkDto>().mapTo(linkedSetOf()) { it.songId }
     }
 
-    suspend fun addSongFavorite(userId: String, songId: String) {
+    suspend fun addSongBookmark(userId: String, songId: String) {
         require(userId.isNotBlank() && songId.isNotBlank()) {
-            "A signed-in user and song are required to save a favorite."
+            "A signed-in user and song are required to save a bookmark."
         }
         client.from("song_favorites").insert(
-            NewSongFavoriteDto(userId = userId, songId = songId)
+            NewSongBookmarkDto(userId = userId, songId = songId)
         )
     }
 
-    suspend fun removeSongFavorite(userId: String, songId: String) {
+    suspend fun removeSongBookmark(userId: String, songId: String) {
         require(userId.isNotBlank() && songId.isNotBlank()) {
-            "A signed-in user and song are required to remove a favorite."
+            "A signed-in user and song are required to remove a bookmark."
         }
         client.from("song_favorites").delete {
             filter {

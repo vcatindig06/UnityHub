@@ -36,8 +36,8 @@ internal object SongLibraryRules {
     fun filterSongs(
         songs: List<SongDto>,
         searchQuery: String,
-        favoritesOnly: Boolean,
-        favoriteSongIds: Set<String>,
+        bookmarkedOnly: Boolean,
+        bookmarkedSongIds: Set<String>,
         sortOption: SongSortOption = SongSortOption.TITLE
     ): List<SongDto> {
         val query = searchQuery.trim()
@@ -50,7 +50,7 @@ internal object SongLibraryRules {
                 song.chordpro.contains(query, ignoreCase = true) ||
                 song.notes.contains(query, ignoreCase = true)
 
-            matchesSearch && (!favoritesOnly || song.id in favoriteSongIds)
+            matchesSearch && (!bookmarkedOnly || song.id in bookmarkedSongIds)
         }
 
         return when (sortOption) {

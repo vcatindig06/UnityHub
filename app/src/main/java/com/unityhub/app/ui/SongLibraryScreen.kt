@@ -29,9 +29,8 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -127,12 +126,12 @@ fun SongLibraryScreen(
     var songs by remember { mutableStateOf<List<SongDto>>(emptyList()) }
     var filteredSongs by remember { mutableStateOf<List<SongDto>>(emptyList()) }
     var filteringSongs by remember { mutableStateOf(true) }
-    var favoriteSongIds by remember(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
-    var favoriteFilter by rememberSaveable { mutableStateOf(false) }
+    var bookmarkedSongIds by remember(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
+    var bookmarkedFilter by rememberSaveable { mutableStateOf(false) }
     var songSortOption by rememberSaveable { mutableStateOf(SongSortOption.TITLE) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
-    var favoriteSavingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var favoriteError by remember { mutableStateOf("") }
+    var bookmarkSavingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var bookmarkError by remember { mutableStateOf("") }
     var selectedSong by remember { mutableStateOf<SongDto?>(null) }
     var showSetlists by rememberSaveable(organizationId) { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
@@ -175,9 +174,9 @@ fun SongLibraryScreen(
                 if (offlineOnly) {
                     val cached = offlineCache.loadSongs(userId, organizationId)
                     songs = cached.songs
-                    favoriteSongIds = emptySet()
-                    favoriteFilter = false
-                    favoriteError = "Favorites are available when you are online."
+                    bookmarkedSongIds = emptySet()
+                    bookmarkedFilter = false
+                    bookmarkError = "Bookmarks are available when you are online."
                     lastSyncedAtMillis = cached.syncedAtMillis
                     usingOfflineCopy = true
                     if (songs.isEmpty()) {
@@ -188,11 +187,11 @@ fun SongLibraryScreen(
                         val remoteSongs = repository.loadSongs(organizationId)
                         songs = remoteSongs
                         usingOfflineCopy = false
-                        favoriteError = ""
-                        favoriteSongIds = runCatching {
-                            repository.loadFavoriteSongIds(userId)
+                        bookmarkError = ""
+                        bookmarkedSongIds = runCatching {
+                            repository.loadBookmarkedSongIds(userId)
                         }.getOrElse {
-                            favoriteError = "Your favorites could not be loaded. Check your connection and refresh."
+                            bookmarkError = "Your bookmarks could not be loaded. Check your connection and refresh."
                             emptySet()
                         }
                         lastSyncedAtMillis = runCatching {
@@ -202,23 +201,23 @@ fun SongLibraryScreen(
                         val cached = offlineCache.loadSongs(userId, organizationId)
                         if (cached.songs.isNotEmpty()) {
                             songs = cached.songs
-                            favoriteSongIds = emptySet()
-                            favoriteFilter = false
-                            favoriteError = "Favorites are unavailable while using an offline copy."
+                            bookmarkedSongIds = emptySet()
+                            bookmarkedFilter = false
+                            bookmarkError = "Bookmarks are unavailable while using an offline copy."
                             lastSyncedAtMillis = cached.syncedAtMillis
                             usingOfflineCopy = true
                         } else {
                             songs = emptyList()
-                            favoriteSongIds = emptySet()
-                            favoriteFilter = false
+                            bookmarkedSongIds = emptySet()
+                            bookmarkedFilter = false
                             usingOfflineCopy = false
                             error = "Could not load songs and no offline copy is saved. Check your internet connection."
                         }
                     }
                 }
             } catch (_: Exception) {
-                favoriteSongIds = emptySet()
-                favoriteFilter = false
+                bookmarkedSongIds = emptySet()
+                bookmarkedFilter = false
                 error = "The saved song library could not be opened on this device."
             } finally {
                 loading = false
@@ -270,25 +269,25 @@ fun SongLibraryScreen(
         editorOpen = true
     }
 
-    fun toggleFavorite(song: SongDto) {
-        if (offlineOnly || usingOfflineCopy || song.id in favoriteSavingIds) return
+    fun toggleBookmark(song: SongDto) {
+        if (offlineOnly || usingOfflineCopy || song.id in bookmarkSavingIds) return
 
-        val wasFavorite = song.id in favoriteSongIds
-        favoriteSavingIds = favoriteSavingIds + song.id
+        val wasFavorite = song.id in bookmarkedSongIds
+        bookmarkSavingIds = bookmarkSavingIds + song.id
         scope.launch {
-            favoriteError = ""
+            bookmarkError = ""
             try {
                 if (wasFavorite) {
-                    repository.removeSongFavorite(userId, song.id)
-                    favoriteSongIds = favoriteSongIds - song.id
+                    repository.removeSongBookmark(userId, song.id)
+                    bookmarkedSongIds = bookmarkedSongIds - song.id
                 } else {
-                    repository.addSongFavorite(userId, song.id)
-                    favoriteSongIds = favoriteSongIds + song.id
+                    repository.addSongBookmark(userId, song.id)
+                    bookmarkedSongIds = bookmarkedSongIds + song.id
                 }
             } catch (_: Exception) {
-                favoriteError = "That favorite could not be updated. Check your connection and try again."
+                bookmarkError = "That bookmark could not be updated. Check your connection and try again."
             } finally {
-                favoriteSavingIds = favoriteSavingIds - song.id
+                bookmarkSavingIds = bookmarkSavingIds - song.id
             }
         }
     }
@@ -343,15 +342,15 @@ fun SongLibraryScreen(
 
     LaunchedEffect(organizationId, userId, offlineOnly) { reload() }
 
-    LaunchedEffect(songs, search, favoriteFilter, favoriteSongIds, songSortOption, categoryFilter) {
+    LaunchedEffect(songs, search, bookmarkedFilter, bookmarkedSongIds, songSortOption, categoryFilter) {
         filteringSongs = true
         try {
             filteredSongs = withContext(Dispatchers.Default) {
                 SongLibraryRules.filterSongs(
                     songs = songs,
                     searchQuery = search,
-                    favoritesOnly = favoriteFilter,
-                    favoriteSongIds = favoriteSongIds,
+                    bookmarkedOnly = bookmarkedFilter,
+                    bookmarkedSongIds = bookmarkedSongIds,
                     sortOption = songSortOption
                 ).filter { song ->
                     categoryFilter == null || ChordProParser.parse(song.chordpro).category == categoryFilter
@@ -504,7 +503,7 @@ fun SongLibraryScreen(
             }
         )
     } else {
-        val favoriteCount = songs.count { it.id in favoriteSongIds }
+        val bookmarkCount = songs.count { it.id in bookmarkedSongIds }
 
         PullToRefreshBox(
             isRefreshing = refreshing,
@@ -602,15 +601,15 @@ fun SongLibraryScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             FilterChip(
-                                selected = !favoriteFilter,
-                                onClick = { favoriteFilter = false },
+                                selected = !bookmarkedFilter,
+                                onClick = { bookmarkedFilter = false },
                                 label = { Text("All songs") }
                             )
                             FilterChip(
-                                selected = favoriteFilter,
-                                onClick = { favoriteFilter = true },
+                                selected = bookmarkedFilter,
+                                onClick = { bookmarkedFilter = true },
                                 enabled = !usingOfflineCopy,
-                                label = { Text("Favorites (" + favoriteCount + ")") }
+                                label = { Text("Bookmarks (" + bookmarkCount + ")") }
                             )
                         }
                         Row(
@@ -647,10 +646,10 @@ fun SongLibraryScreen(
                                 }
                             }
                         }
-                        if (favoriteError.isNotBlank()) {
+                        if (bookmarkError.isNotBlank()) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                favoriteError,
+                                bookmarkError,
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -683,7 +682,7 @@ fun SongLibraryScreen(
                         Text(
                             when {
                                 songs.isEmpty() -> "Your song library is empty"
-                                favoriteFilter -> "No favorite songs yet"
+                                bookmarkedFilter -> "No bookmark songs yet"
                                 else -> "No matching songs"
                             }
                         )
@@ -691,7 +690,7 @@ fun SongLibraryScreen(
                             when {
                                 songs.isEmpty() && canEdit -> "Add a song manually or import a ChordPro file to start building your team's chart library."
                                 songs.isEmpty() -> "A song editor or administrator can add songs for your team."
-                                favoriteFilter -> "Tap the star beside any song to save it to your personal favorites."
+                                bookmarkedFilter -> "Tap the star beside any song to save it to your personal bookmarks."
                                 else -> "Try another title, artist, key, or time signature."
                             },
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -732,19 +731,19 @@ fun SongLibraryScreen(
                             }
                             Row {
                                 androidx.compose.material3.IconButton(
-                                    onClick = { toggleFavorite(song) },
-                                    enabled = !usingOfflineCopy && song.id !in favoriteSavingIds
+                                    onClick = { toggleBookmark(song) },
+                                    enabled = !usingOfflineCopy && song.id !in bookmarkSavingIds
                                 ) {
-                                    if (song.id in favoriteSongIds) {
+                                    if (song.id in bookmarkedSongIds) {
                                         Icon(
-                                            Icons.Filled.Star,
-                                            contentDescription = "Remove " + song.title + " from favorites",
+                                            Icons.Filled.Bookmark,
+                                            contentDescription = "Remove " + song.title + " from bookmarks",
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     } else {
                                         Icon(
-                                            Icons.Outlined.StarBorder,
-                                            contentDescription = "Add " + song.title + " to favorites"
+                                            Icons.Outlined.BookmarkBorder,
+                                            contentDescription = "Add " + song.title + " to bookmarks"
                                         )
                                     }
                                 }

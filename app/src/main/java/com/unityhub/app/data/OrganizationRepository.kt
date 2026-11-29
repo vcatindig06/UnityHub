@@ -40,6 +40,7 @@ data class OrganizationJoinRequestDto(
     val message: String,
     val status: String,
     @SerialName("requester_display_name") val requesterDisplayName: String,
+    @SerialName("requested_role") val requestedRole: String = "team_member",
     @SerialName("created_at") val createdAt: String,
     @SerialName("reviewed_by") val reviewedBy: String? = null,
     @SerialName("reviewed_at") val reviewedAt: String? = null
@@ -53,7 +54,8 @@ private data class CreateOrganizationParams(
 @Serializable
 private data class RequestToJoinParams(
     @SerialName("p_organization_id") val organizationId: String,
-    @SerialName("p_message") val message: String
+    @SerialName("p_message") val message: String,
+    @SerialName("p_requested_role") val requestedRole: String
 )
 
 @Serializable
@@ -149,23 +151,30 @@ class OrganizationRepository(
         )
     }
 
-    suspend fun requestToJoin(organizationId: String) {
+    suspend fun requestToJoin(organizationId: String, requestedRole: String) {
+        require(requestedRole in listOf("song_editor", "team_member", "viewer")) {
+            "Choose one of the available team roles."
+        }
         client.postgrest.rpc(
             "request_to_join",
             RequestToJoinParams(
                 organizationId = organizationId,
-                message = ""
+                message = "",
+                requestedRole = requestedRole
             )
         )
     }
 
-    suspend fun reviewJoinRequest(requestId: String, approve: Boolean) {
+    suspend fun reviewJoinRequest(requestId: String, approve: Boolean, role: String) {
+        require(role in listOf("worship_leader", "song_editor", "team_member", "viewer")) {
+            "Choose a valid role for the new team member."
+        }
         client.postgrest.rpc(
             "review_join_request",
             ReviewJoinRequestParams(
                 requestId = requestId,
                 approve = approve,
-                role = "team_member"
+                role = role
             )
         )
     }

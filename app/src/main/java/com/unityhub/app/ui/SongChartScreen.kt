@@ -565,7 +565,10 @@ internal fun buildChordRow(line: ChordProLine, transpose: Int): String {
 
         // Chord positions are lyric-character offsets. Do not cap ordinary gaps
         // at an arbitrary width: long lines need the chord to stay above its lyric.
-        val target = chord.position.coerceAtLeast(cursor)
+        // Chord labels need breathing room even when their lyric offsets overlap
+        // the visual width of the preceding chord name.
+        val minimumNextPosition = cursor + if (output.isEmpty()) 0 else 1
+        val target = chord.position.coerceAtLeast(minimumNextPosition)
         val spaces = (target - cursor).coerceAtMost(remainingBeforeChord)
         repeat(spaces) { output.append(' ') }
         cursor += spaces
