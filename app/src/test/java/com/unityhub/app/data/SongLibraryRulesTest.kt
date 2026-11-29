@@ -166,7 +166,7 @@ class SongLibraryRulesTest {
     }
 
     @Test
-    fun sortingIsAppliedAfterSearchAndFavoritesFilters() {
+    fun sortingIsAppliedAfterSearchAndBookmarkFilters() {
         val songs = listOf(
             testSong("a", "Worship Song", "Zulu Band", "A", "4/4"),
             testSong("b", "Worship Song", "Alpha Band", "A", "4/4"),

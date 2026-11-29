@@ -56,8 +56,25 @@ class ChordProPreviewRulesTest {
 
         val row = buildChordRow(line, transpose = 0)
 
-        assertTrue(row.indexOf("D/F#") >= row.indexOf("Gmaj7") + "Gmaj7".length)
-        assertTrue(row.indexOf("Em") >= row.indexOf("D/F#") + "D/F#".length)
+        assertTrue(row.indexOf("D/F#") >= row.indexOf("Gmaj7") + "Gmaj7".length + 1)
+        assertTrue(row.indexOf("Em") >= row.indexOf("D/F#") + "D/F#".length + 1)
+    }
+
+    @Test
+    fun adjacentIntroChordLabelsAlwaysHaveAVisibleGap() {
+        val line = ChordProLine(
+            lyrics = "",
+            chords = listOf(
+                ChordPosition(0, "D"),
+                ChordPosition(1, "D/F#"),
+                ChordPosition(2, "G"),
+                ChordPosition(3, "Bm"),
+                ChordPosition(4, "A"),
+                ChordPosition(5, "G")
+            )
+        )
+
+        assertEquals("D D/F# G Bm A G", buildChordRow(line, transpose = 0))
     }
 
     @Test

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -272,12 +273,12 @@ fun SongLibraryScreen(
     fun toggleBookmark(song: SongDto) {
         if (offlineOnly || usingOfflineCopy || song.id in bookmarkSavingIds) return
 
-        val wasFavorite = song.id in bookmarkedSongIds
+        val wasBookmarked = song.id in bookmarkedSongIds
         bookmarkSavingIds = bookmarkSavingIds + song.id
         scope.launch {
             bookmarkError = ""
             try {
-                if (wasFavorite) {
+                if (wasBookmarked) {
                     repository.removeSongBookmark(userId, song.id)
                     bookmarkedSongIds = bookmarkedSongIds - song.id
                 } else {
@@ -682,7 +683,7 @@ fun SongLibraryScreen(
                         Text(
                             when {
                                 songs.isEmpty() -> "Your song library is empty"
-                                bookmarkedFilter -> "No bookmark songs yet"
+                                bookmarkedFilter -> "No bookmarked songs yet"
                                 else -> "No matching songs"
                             }
                         )
@@ -690,7 +691,7 @@ fun SongLibraryScreen(
                             when {
                                 songs.isEmpty() && canEdit -> "Add a song manually or import a ChordPro file to start building your team's chart library."
                                 songs.isEmpty() -> "A song editor or administrator can add songs for your team."
-                                bookmarkedFilter -> "Tap the star beside any song to save it to your personal bookmarks."
+                                bookmarkedFilter -> "Tap the bookmark icon beside any song to save it to your bookmarks."
                                 else -> "Try another title, artist, key, or time signature."
                             },
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
