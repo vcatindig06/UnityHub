@@ -3,6 +3,7 @@ package com.unityhub.app.data
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import kotlin.time.Duration.Companion.minutes
 import java.util.UUID
 import kotlinx.serialization.SerialName
@@ -115,7 +116,9 @@ class SongRepository(private val client: SupabaseClient) {
             "Only MP3 reference audio is supported."
         }
         val path = "$organizationId/$songId/${UUID.randomUUID()}_$safeName"
-        client.storage[SONG_REFERENCE_AUDIO_BUCKET].upload(path = path, data = data, upsert = false)
+        client.storage[SONG_REFERENCE_AUDIO_BUCKET].upload(path = path, data = data, upsert = false) {
+            contentType = ContentType.Audio.MPEG
+        }
         return path
     }
 
