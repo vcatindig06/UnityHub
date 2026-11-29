@@ -1108,6 +1108,7 @@ private fun WorkspaceDashboard(
                         serviceNavigationRequestId = null
                         navigateToTab(SERVICES_TAB_INDEX)
                     },
+                    onOpenCommunity = { navigateToTab(COMMUNITY_TAB_INDEX) },
                     onRefreshWorkspace = onRefresh,
                     modifier = Modifier.padding(innerPadding)
                 )
