@@ -11,7 +11,7 @@ class MemberAdministrationRulesTest {
     @Test
     fun allDatabaseSupportedAccessRolesAreAvailable() {
         assertEquals(
-            listOf("worship_leader", "song_editor", "team_member", "viewer", "admin"),
+            listOf("admin", "song_editor", "team_member", "viewer", "worship_leader"),
             TeamAccessRules.availableRoles
         )
     }
@@ -31,9 +31,9 @@ class MemberAdministrationRulesTest {
     @Test
     fun roleLabelsAreReadable() {
         assertEquals("Administrator", TeamAccessRules.roleLabel("admin"))
-        assertEquals("Worship Leader", TeamAccessRules.roleLabel("worship_leader"))
+        assertEquals("Song Leader", TeamAccessRules.roleLabel("worship_leader"))
         assertEquals("Song Editor", TeamAccessRules.roleLabel("song_editor"))
-        assertEquals("Viewer", TeamAccessRules.roleLabel("viewer"))
+        assertEquals("Guest", TeamAccessRules.roleLabel("viewer"))
     }
 
     @Test
