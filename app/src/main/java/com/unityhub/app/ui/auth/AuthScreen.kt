@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -105,6 +107,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     var passwordInput by rememberSaveable { mutableStateOf("") }
     var confirmInput by rememberSaveable { mutableStateOf("") }
     var creating by rememberSaveable { mutableStateOf(false) }
+    var requestedRole by rememberSaveable { mutableStateOf("team_member") }
+    var roleMenuExpanded by remember { mutableStateOf(false) }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
     var confirmValidationTriggered by rememberSaveable { mutableStateOf(false) }
@@ -257,6 +261,55 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                 ),
                                 enabled = !loading
                             )
+                            Spacer(Modifier.height(16.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(
+                                    "Requested team role",
+                                    color = Slate700,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { roleMenuExpanded = true },
+                                        enabled = !loading,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            when (requestedRole) {
+                                                "song_editor" -> "Song Editor"
+                                                "viewer" -> "Guest"
+                                                else -> "Team Member"
+                                            }
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = roleMenuExpanded,
+                                        onDismissRequest = { roleMenuExpanded = false }
+                                    ) {
+                                        listOf(
+                                            "song_editor" to "Song Editor",
+                                            "team_member" to "Team Member",
+                                            "viewer" to "Guest"
+                                        ).forEach { (value, label) ->
+                                            DropdownMenuItem(
+                                                text = { Text(label) },
+                                                onClick = {
+                                                    requestedRole = value
+                                                    roleMenuExpanded = false
+                                                },
+                                                enabled = !loading
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    "This is a role request when joining an existing church. Creating a new church automatically makes you its Administrator.",
+                                    color = Slate500,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
                             Spacer(Modifier.height(16.dp))
                         }
 
@@ -457,6 +510,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                                 password = passwordInput
                                                 data = buildJsonObject {
                                                     put("display_name", displayNameInput.trim())
+                                                    put("requested_role", requestedRole)
                                                 }
                                             }
                                             creating = false
