@@ -370,7 +370,6 @@ fun SongLibraryScreen(
                 } ?: error("The selected MP3 file could not be opened.")
                 require(bytes.isNotEmpty()) { "The selected MP3 file is empty." }
                 referenceAudioBytes = bytes
-                referenceAudioPath = null
                 referenceAudioName = fileName
                 error = ""
             }.onFailure {
@@ -526,54 +525,83 @@ fun SongLibraryScreen(
                         error = "Enter a valid YouTube video link (youtube.com or youtu.be)."
                     }
                     tempoInvalid || (tempo.isNotBlank() && parsedTempo == null) -> {
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                } else {
-                    scope.launch {
-                        saving = true
-                        error = ""
-                        var newlyUploadedAudioPath: String? = null
-                        val previousAudioPath = editingSong?.referenceAudioPath
-                        try {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                    else -> {
+                        scope.launch {
+                            saving = true
+                            error = ""
+                            var newlyUploadedAudioPath: String? = null
+                            val previousAudioPath = editingSong?.referenceAudioPath
                             val songId = editingSong?.id ?: UUID.randomUUID().toString()
-                            val nextAudioPath = if (referenceAudioBytes != null) {
-                                repository.uploadReferenceAudio(
+                            val chart = updateChordProCategory(updateChordProCapo(chordpro, capo), category)
+                            try {
+                                // Save the song row first. The storage INSERT policy requires a real
+                                // song row in this organization before a reference file can be uploaded.
+                                repository.saveSong(
                                     organizationId = organizationId,
+                                    userId = userId,
+                                    existingId = editingSong?.id,
                                     songId = songId,
-                                    fileName = referenceAudioName,
-                                    data = referenceAudioBytes!!
-                                ).also { newlyUploadedAudioPath = it }
-                            } else {
-                                referenceAudioPath
+                                    title = title,
+                                    artist = artist,
+                                    keySignature = keySignature,
+                                    tempo = parsedTempo,
+                                    timeSignature = timeSignature,
+                                    chordpro = chart,
+                                    notes = notes,
+                                    referenceAudioPath = referenceAudioPath,
+                                    referenceYoutubeUrl = normalizedYoutubeUrl
+                                )
+
+                                var nextAudioPath = referenceAudioPath
+                                if (referenceAudioBytes != null) {
+                                    nextAudioPath = repository.uploadReferenceAudio(
+                                        organizationId = organizationId,
+                                        songId = songId,
+                                        fileName = referenceAudioName,
+                                        data = referenceAudioBytes!!
+                                    ).also { newlyUploadedAudioPath = it }
+                                    repository.saveSong(
+                                        organizationId = organizationId,
+                                        userId = userId,
+                                        existingId = songId,
+                                        songId = songId,
+                                        title = title,
+                                        artist = artist,
+                                        keySignature = keySignature,
+                                        tempo = parsedTempo,
+                                        timeSignature = timeSignature,
+                                        chordpro = chart,
+                                        notes = notes,
+                                        referenceAudioPath = nextAudioPath,
+                                        referenceYoutubeUrl = normalizedYoutubeUrl
+                                    )
+                                }
+
+                                if (!previousAudioPath.isNullOrBlank() && previousAudioPath != nextAudioPath) {
+                                    runCatching { repository.deleteReferenceAudio(previousAudioPath) }
+                                }
+                                referenceAudioPath = nextAudioPath
+                                referenceAudioBytes = null
+                                editorOpen = false
+                                importMessage = ""
+                                reload()
+                            } catch (exception: Exception) {
+                                newlyUploadedAudioPath?.let { path ->
+                                    runCatching { repository.deleteReferenceAudio(path) }
+                                }
+                                // A new song may already have been created before an audio upload
+                                // failed. Keep the editor attached to that row so retrying won't duplicate it.
+                                if (editingSong == null) {
+                                    editingSong = runCatching {
+                                        repository.loadSongs(organizationId).firstOrNull { it.id == songId }
+                                    }.getOrNull()
+                                }
+                                error = exception.message ?: "The song could not be saved."
+                            } finally {
+                                saving = false
                             }
-                            repository.saveSong(
-                                organizationId = organizationId,
-                                userId = userId,
-                                existingId = editingSong?.id,
-                                songId = songId,
-                                title = title,
-                                artist = artist,
-                                keySignature = keySignature,
-                                tempo = parsedTempo,
-                                timeSignature = timeSignature,
-                                chordpro = updateChordProCategory(updateChordProCapo(chordpro, capo), category),
-                                notes = notes,
-                                referenceAudioPath = nextAudioPath,
-                                referenceYoutubeUrl = normalizedYoutubeUrl
-                            )
-                            if (!previousAudioPath.isNullOrBlank() && previousAudioPath != nextAudioPath) {
-                                runCatching { repository.deleteReferenceAudio(previousAudioPath) }
-                            }
-                            referenceAudioBytes = null
-                            editorOpen = false
-                            importMessage = ""
-                            reload()
-                        } catch (exception: Exception) {
-                            newlyUploadedAudioPath?.let { path ->
-                                runCatching { repository.deleteReferenceAudio(path) }
-                            }
-                            error = exception.message ?: "The song could not be saved."
-                        } finally {
-                            saving = false
                         }
                     }
                 }

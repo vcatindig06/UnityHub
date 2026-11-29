@@ -261,11 +261,21 @@ internal fun SongPracticePanel(
                                     webViewClient = WebViewClient()
                                     setBackgroundColor(android.graphics.Color.BLACK)
                                     youtubeWebView = this
-                                    loadDataWithBaseURL("https://www.youtube.com", youtubeEmbedHtml(youtubeId), "text/html", "UTF-8", null)
+                                    tag = loopEnabled
+                                    loadDataWithBaseURL("https://www.youtube.com", youtubeEmbedHtml(youtubeId, loopEnabled), "text/html", "UTF-8", null)
                                 }
                             },
                             update = { view ->
-                                view.evaluateJavascript("if(window.practicePlayer){window.practicePlayer.setLoop(${loopEnabled})}", null)
+                                if (view.tag != loopEnabled) {
+                                    view.tag = loopEnabled
+                                    view.loadDataWithBaseURL(
+                                        "https://www.youtube.com",
+                                        youtubeEmbedHtml(youtubeId, loopEnabled),
+                                        "text/html",
+                                        "UTF-8",
+                                        null
+                                    )
+                                }
                             }
                         )
                         FilterChip(selected = loopEnabled, onClick = { loopEnabled = !loopEnabled }, label = { Text(if (loopEnabled) "Repeat video on" else "Repeat video off") })
@@ -303,7 +313,7 @@ private fun formatAudioTime(milliseconds: Int): String {
     return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
 }
 
-private fun youtubeEmbedHtml(videoId: String): String = """
+private fun youtubeEmbedHtml(videoId: String, loopEnabled: Boolean): String = """
     <!doctype html>
     <html>
     <head>
@@ -320,7 +330,7 @@ private fun youtubeEmbedHtml(videoId: String): String = """
         function onYouTubeIframeAPIReady() {
           practicePlayer = new YT.Player('player', {
             height: '220', width: '100%', videoId: '$videoId',
-            playerVars: { playsinline: 1, rel: 0, controls: 1, loop: 0, playlist: '$videoId' }
+            playerVars: { playsinline: 1, rel: 0, controls: 1, loop: ${if (loopEnabled) 1 else 0}, playlist: '$videoId' }
           });
         }
       </script>

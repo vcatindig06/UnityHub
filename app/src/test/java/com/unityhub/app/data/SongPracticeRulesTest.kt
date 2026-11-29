@@ -32,9 +32,9 @@ class SongPracticeRulesTest {
 
     @Test
     fun calculatesTempoFromRecentTapsAndClampsToSupportedRange() {
-        assertEquals(120, SongPracticeRules.bpmFromTapIntervals(listOf(500, 500, 500)))
-        assertEquals(60, SongPracticeRules.bpmFromTapIntervals(listOf(1_000, 1_000, 1_000)))
-        assertNull(SongPracticeRules.bpmFromTapIntervals(listOf(500)))
-        assertNull(SongPracticeRules.bpmFromTapIntervals(listOf(100, 100)))
+        assertEquals(120, SongPracticeRules.bpmFromTapIntervals(listOf(500L, 500L, 500L)))
+        assertEquals(60, SongPracticeRules.bpmFromTapIntervals(listOf(1_000L, 1_000L, 1_000L)))
+        assertNull(SongPracticeRules.bpmFromTapIntervals(listOf(500L)))
+        assertNull(SongPracticeRules.bpmFromTapIntervals(listOf(100L, 100L)))
     }
 }
