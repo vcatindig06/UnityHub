@@ -23,11 +23,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +78,7 @@ fun SongChartScreen(
 ) {
     var transpose by rememberSaveable(song.id) { mutableIntStateOf(0) }
     var chartScale by rememberSaveable(song.id) { mutableFloatStateOf(1f) }
+    var selectedSectionLabel by rememberSaveable(song.id) { mutableStateOf("") }
     var performanceSettingsExpanded by rememberSaveable(song.id) { mutableStateOf(false) }
     var autoScrollEnabled by rememberSaveable(song.id) { mutableStateOf(false) }
     var autoScrollSpeed by rememberSaveable(song.id) {
@@ -149,6 +152,9 @@ fun SongChartScreen(
     val displayTempo = song.tempo ?: document?.tempo
     val displayTimeSignature = song.timeSignature.takeIf(String::isNotBlank)
         ?: document?.timeSignature.orEmpty()
+    val sectionJumps = remember(document) {
+        chartSectionJumps(document?.lines.orEmpty())
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
@@ -192,7 +198,7 @@ fun SongChartScreen(
                             .ifBlank { "UnityHub_Song" }
                         exportLauncher.launch("$fileName.cho")
                     }) {
-                        Icon(Icons.Default.FileDownload, contentDescription = "Export ChordPro file")
+                        Icon(Icons.Default.Share, contentDescription = "Export song chart")
                     }
                 }
             }
@@ -212,7 +218,7 @@ fun SongChartScreen(
                             onClick = { performanceSettingsExpanded = !performanceSettingsExpanded },
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                         ) {
-                            Text(if (performanceSettingsExpanded) "Performance ▴" else "Performance ▾")
+                            Text(if (performanceSettingsExpanded) "Practice tools ▴" else "Practice tools ▾")
                         }
                         TextButton(
                             onClick = { autoScrollEnabled = !autoScrollEnabled },
@@ -304,6 +310,45 @@ fun SongChartScreen(
                 }
             }
         }
+        if (sectionJumps.isNotEmpty() && !isParsingDocument && !documentParseFailed) {
+            item(key = "${song.id}:section-navigation") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "SECTIONS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        sectionJumps.forEach { section ->
+                            val selectedColor = when (section.label.substringBeforeLast(" ").lowercase()) {
+                                "chorus" -> MaterialTheme.colorScheme.primaryContainer
+                                "verse" -> MaterialTheme.colorScheme.secondaryContainer
+                                "bridge" -> MaterialTheme.colorScheme.tertiaryContainer
+                                else -> MaterialTheme.colorScheme.surfaceVariant
+                            }
+                            FilterChip(
+                                selected = selectedSectionLabel == section.label,
+                                onClick = {
+                                    selectedSectionLabel = section.label
+                                    autoScrollEnabled = false
+                                    chartScope.launch {
+                                        listState.animateScrollToItem(section.lineIndex + 3)
+                                    }
+                                },
+                                label = { Text(section.label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = selectedColor
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
         when {
             isParsingDocument -> item(key = "${song.id}:chart-loading") {
                 Column(Modifier.fillMaxWidth().padding(vertical = 28.dp)) {
@@ -366,6 +411,26 @@ private fun ChartMetadata(label: String, value: String) {
     }
 }
 
+
+internal data class ChartSectionJump(
+    val label: String,
+    val lineIndex: Int
+)
+
+internal fun chartSectionJumps(lines: List<ChordProLine>): List<ChartSectionJump> {
+    val occurrences = mutableMapOf<String, Int>()
+    return lines.mapIndexedNotNull { index, line ->
+        val section = line.section?.takeIf {
+            it.isNotBlank() && line.lyrics.isBlank() && line.chords.isEmpty() && !line.comment
+        } ?: return@mapIndexedNotNull null
+        val occurrence = (occurrences[section] ?: 0) + 1
+        occurrences[section] = occurrence
+        ChartSectionJump(
+            label = if (occurrence == 1) section else "$section $occurrence",
+            lineIndex = index
+        )
+    }
+}
 
 internal object ChartAutoScrollRules {
     const val MIN_SPEED_DP_PER_SECOND = 20f

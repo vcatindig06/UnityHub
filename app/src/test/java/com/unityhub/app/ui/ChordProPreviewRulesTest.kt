@@ -78,6 +78,31 @@ class ChordProPreviewRulesTest {
     }
 
     @Test
+    fun sectionNavigationCreatesChipsForEachSectionOccurrence() {
+        val document = ChordProParser.parse(
+            """
+            {start_of_intro}
+            [D]Intro
+            {end_of_intro}
+            {start_of_verse}
+            [G]Verse one
+            {end_of_verse}
+            {start_of_chorus}
+            [A]Chorus
+            {end_of_chorus}
+            {start_of_verse_2}
+            [Bm]Verse two
+            {end_of_verse_2}
+            """.trimIndent()
+        )
+
+        val jumps = chartSectionJumps(document.lines)
+
+        assertEquals(listOf("Intro", "Verse", "Chorus", "Verse 2"), jumps.map { it.label })
+        assertTrue(jumps.zipWithNext().all { (first, second) -> first.lineIndex < second.lineIndex })
+    }
+
+    @Test
     fun previewParsingUsesTheLatestEditorTextImmediately() {
         val first = ChordProPreviewRules.parse("[G]First lyric")
         val second = ChordProPreviewRules.parse("[D]Second lyric")
