@@ -1,6 +1,10 @@
 package com.unityhub.app.ui
 
 import android.widget.Toast
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import java.io.OutputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -24,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Card
@@ -156,6 +161,34 @@ fun SongChartScreen(
         chartSectionJumps(document?.lines.orEmpty())
     }
 
+    val pdfExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            chartScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            writeSongChartPdf(
+                                output = output,
+                                song = song,
+                                lines = document?.lines.orEmpty(),
+                                transpose = transpose,
+                                displayKey = displayKey,
+                                tempo = displayTempo,
+                                timeSignature = displayTimeSignature
+                            )
+                        } ?: error("The selected PDF file could not be created.")
+                    }
+                }.onSuccess {
+                    Toast.makeText(context, "Song chart PDF exported.", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(context, "The chart PDF could not be exported.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -191,14 +224,20 @@ fun SongChartScreen(
                     }
                 }
                 if (song.chordpro.isNotBlank()) {
-                    IconButton(onClick = {
-                        val fileName = song.title
-                            .replace(Regex("[^A-Za-z0-9._-]+"), "_")
-                            .trim('_')
-                            .ifBlank { "UnityHub_Song" }
-                        exportLauncher.launch("$fileName.cho")
-                    }) {
-                        Icon(Icons.Default.Share, contentDescription = "Export song chart")
+                    val fileName = song.title
+                        .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                        .trim('_')
+                        .ifBlank { "UnityHub_Song" }
+                    Row {
+                        IconButton(onClick = { exportLauncher.launch("$fileName.cho") }) {
+                            Icon(Icons.Default.Share, contentDescription = "Export ChordPro chart")
+                        }
+                        IconButton(
+                            onClick = { pdfExportLauncher.launch("$fileName.pdf") },
+                            enabled = !isParsingDocument && !documentParseFailed
+                        ) {
+                            Icon(Icons.Default.Print, contentDescription = "Print or save chart as PDF")
+                        }
                     }
                 }
             }
@@ -411,6 +450,152 @@ private fun ChartMetadata(label: String, value: String) {
     }
 }
 
+
+internal fun writeSongChartPdf(
+    output: OutputStream,
+    song: SongDto,
+    lines: List<ChordProLine>,
+    transpose: Int,
+    displayKey: String?,
+    tempo: Int?,
+    timeSignature: String
+) {
+    val pdf = PdfDocument()
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 42f
+    val contentWidth = pageWidth - margin * 2
+    var pageNumber = 1
+    var currentPage: PdfDocument.Page? = null
+    var canvas: android.graphics.Canvas? = null
+    var y = 0f
+
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(28, 55, 40)
+        textSize = 20f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val headingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(48, 91, 67)
+        textSize = 11f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val chordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(48, 91, 67)
+        textSize = 9f
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    }
+    val lyricPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.BLACK
+        textSize = 10f
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+    }
+    val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.DKGRAY
+        textSize = 9f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
+    }
+    val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.DKGRAY
+        textSize = 9f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+    }
+
+    fun startPage() {
+        val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+        currentPage = pdf.startPage(info)
+        canvas = currentPage!!.canvas
+        y = margin
+        val target = canvas!!
+        target.drawText(song.title.take(80), margin, y, titlePaint)
+        y += 24f
+        if (song.artist.isNotBlank()) {
+            target.drawText(song.artist.take(100), margin, y, metaPaint)
+            y += 15f
+        }
+        if (displayKey != null || tempo != null || timeSignature.isNotBlank()) {
+            val metadata = listOfNotNull(
+                displayKey?.let { "Key $it" },
+                tempo?.let { "$it BPM" },
+                timeSignature.takeIf(String::isNotBlank)
+            ).joinToString("   ·   ")
+            target.drawText(metadata.take(130), margin, y, metaPaint)
+            y += 22f
+        } else {
+            y += 8f
+        }
+    }
+
+    fun finishPage() {
+        val activePage = currentPage ?: return
+        canvas?.drawText("UnityHub  ·  Page $pageNumber", margin, pageHeight - 18f, metaPaint)
+        pdf.finishPage(activePage)
+        currentPage = null
+        canvas = null
+    }
+
+    fun ensureSpace(requiredHeight: Float) {
+        if (y + requiredHeight > pageHeight - margin - 20f) {
+            finishPage()
+            pageNumber += 1
+            startPage()
+        }
+    }
+
+    fun drawWrappedText(text: String, paint: Paint, lineHeight: Float) {
+        var remaining = text
+        if (remaining.isBlank()) {
+            y += lineHeight
+            return
+        }
+        while (remaining.isNotEmpty()) {
+            ensureSpace(lineHeight)
+            var count = paint.breakText(remaining, true, contentWidth, null)
+                .coerceIn(1, remaining.length)
+            if (count < remaining.length) {
+                val wordBreak = remaining.lastIndexOf(' ', count - 1)
+                if (wordBreak > 0) count = wordBreak
+            }
+            val segment = remaining.substring(0, count).trimEnd()
+            canvas!!.drawText(segment, margin, y, paint)
+            y += lineHeight
+            remaining = remaining.substring(count).trimStart()
+        }
+    }
+
+    try {
+        startPage()
+        lines.forEach { line ->
+            when {
+                line.section != null && line.lyrics.isBlank() && line.chords.isEmpty() -> {
+                    y += 6f
+                    drawWrappedText(line.section.uppercase(), headingPaint, 16f)
+                }
+                line.comment -> drawWrappedText(line.lyrics, notePaint, 14f)
+                line.lyrics.isBlank() && line.chords.isEmpty() -> y += 9f
+                else -> {
+                    val chordRow = buildChordRow(line, transpose)
+                    if (chordRow.isNotBlank()) {
+                        val oldTextSize = chordPaint.textSize
+                        while (chordPaint.measureText(chordRow) > contentWidth && chordPaint.textSize > 5f) {
+                            chordPaint.textSize -= 0.5f
+                        }
+                        ensureSpace(13f)
+                        canvas!!.drawText(chordRow, margin, y, chordPaint)
+                        y += 13f
+                        chordPaint.textSize = oldTextSize
+                    }
+                    drawWrappedText(line.lyrics, lyricPaint, 15f)
+                    y += 5f
+                }
+            }
+        }
+        finishPage()
+        pdf.writeTo(output)
+    } finally {
+        pdf.close()
+    }
+}
 
 internal data class ChartSectionJump(
     val label: String,
