@@ -116,7 +116,8 @@ class SongRepository(private val client: SupabaseClient) {
             "Only MP3 reference audio is supported."
         }
         val path = "$organizationId/$songId/${UUID.randomUUID()}_$safeName"
-        client.storage[SONG_REFERENCE_AUDIO_BUCKET].upload(path = path, data = data, upsert = false) {
+        client.storage[SONG_REFERENCE_AUDIO_BUCKET].upload(path, data) {
+            upsert = false
             contentType = ContentType.Audio.MPEG
         }
         return path
