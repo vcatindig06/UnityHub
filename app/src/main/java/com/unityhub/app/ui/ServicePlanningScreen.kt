@@ -127,7 +127,7 @@ fun ServicePlanningScreen(
     var editingPlan by remember { mutableStateOf<ServicePlanDto?>(null) }
     var hasLoadedPlans by remember { mutableStateOf(false) }
     var consumedNavigationRequestId by remember { mutableStateOf<String?>(null) }
-    var calendarView by rememberSaveable { mutableStateOf("month") }
+    var calendarView by rememberSaveable { mutableStateOf("list") }
     var selectedCalendarDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var displayedCalendarMonth by rememberSaveable { mutableStateOf(java.time.YearMonth.now().toString()) }
     var serviceStatusFilter by rememberSaveable(organizationId) {

@@ -1009,25 +1009,6 @@ fun TeamChatScreen(
             )
         }
 
-        messages.lastOrNull { it.pinnedAt != null }?.let { pinnedMessage ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("Pinned", style = MaterialTheme.typography.labelMedium)
-                    Column(Modifier.weight(1f)) {
-                        Text(pinnedMessage.content, maxLines = 2, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-        }
-
         if (errorMessage.isNotBlank()) {
             Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
@@ -1437,6 +1418,36 @@ fun TeamChatScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        val pinnedMessages = messages.filter { it.pinnedAt != null }
+                            .sortedByDescending { it.pinnedAt }
+                        Text("Pinned messages", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        if (pinnedMessages.isEmpty()) {
+                            Text(
+                                "No pinned messages in this conversation.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            pinnedMessages.forEach { pinned ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            membersByUserId[pinned.userId]?.displayName ?: "Team member",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(pinned.content, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                         if (isGroup && isGroupOwner) {
                             OutlinedTextField(
                                 value = groupTitleDraft.ifBlank { detailTitle },

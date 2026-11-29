@@ -25,7 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.InsertDriveFile
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.OpenInNew
@@ -298,7 +298,7 @@ fun SharedFilesScreen(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            "Team files",
+                            "Files",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -379,9 +379,14 @@ fun SharedFilesScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Box {
-                            TextButton(onClick = { sortMenuExpanded = true }) {
-                                Text("Sort: ${sortOptions.first { it.first == sortOrder }.second}")
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                            IconButton(
+                                onClick = { sortMenuExpanded = true },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Sort,
+                                    contentDescription = "Sort files by ${sortOptions.first { it.first == sortOrder }.second}"
+                                )
                             }
                             DropdownMenu(
                                 expanded = sortMenuExpanded,

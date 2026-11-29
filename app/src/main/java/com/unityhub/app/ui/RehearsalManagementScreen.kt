@@ -166,7 +166,7 @@ fun RehearsalManagementScreen(
         mutableStateOf(RehearsalStatusFilter.ALL)
     }
     var rehearsalSearch by rememberSaveable(organizationId) { mutableStateOf("") }
-    var calendarViewMode by rememberSaveable(organizationId) { mutableStateOf("calendar") }
+    var calendarViewMode by rememberSaveable(organizationId) { mutableStateOf("list") }
     var selectedCalendarDate by rememberSaveable(organizationId) {
         mutableStateOf(LocalDate.now().toString())
     }
