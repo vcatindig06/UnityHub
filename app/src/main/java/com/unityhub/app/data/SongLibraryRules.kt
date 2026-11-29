@@ -18,6 +18,7 @@ internal object SongEditorInputLimits {
     const val MAX_CHORDPRO_CHARACTERS = 1_048_576
     const val MAX_CHORDPRO_BYTES = 1_048_576
     const val MAX_NOTES_CHARACTERS = 2_000
+    const val MAX_REFERENCE_AUDIO_BYTES = 20 * 1024 * 1024
 
     fun limit(value: String, maximumCharacters: Int): String =
         value.take(maximumCharacters.coerceAtLeast(0))

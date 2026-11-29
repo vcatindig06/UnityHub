@@ -1,6 +1,7 @@
 package com.unityhub.app.ui
 
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -75,6 +76,7 @@ import com.unityhub.app.data.SongEditorInputLimits
 import com.unityhub.app.data.SongLibraryRules
 import com.unityhub.app.data.SongSortOption
 import com.unityhub.app.data.SongRepository
+import com.unityhub.app.data.SongPracticeRules
 import com.unityhub.app.data.OfflineSongCache
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.domain.chordpro.ChordProParser
@@ -87,6 +89,7 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 
 private const val SAMPLE_CHORDPRO = """{title: Sample Worship Song}
@@ -155,6 +158,10 @@ fun SongLibraryScreen(
     var categoryFilterMenuExpanded by remember { mutableStateOf(false) }
     var chordpro by remember { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
+    var referenceAudioPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var referenceAudioName by rememberSaveable { mutableStateOf("") }
+    var referenceAudioBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var referenceYoutubeUrl by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var importMessage by remember { mutableStateOf("") }
 
@@ -238,6 +245,10 @@ fun SongLibraryScreen(
         category = ""
         chordpro = ""
         notes = ""
+        referenceAudioPath = null
+        referenceAudioName = ""
+        referenceAudioBytes = null
+        referenceYoutubeUrl = ""
         error = ""
         importMessage = ""
         editorOpen = true
@@ -265,6 +276,10 @@ fun SongLibraryScreen(
         category = ChordProParser.parse(song.chordpro).category.orEmpty()
         chordpro = song.chordpro
         notes = song.notes
+        referenceAudioPath = song.referenceAudioPath
+        referenceAudioName = if (song.referenceAudioPath.isNullOrBlank()) "" else "Saved reference MP3"
+        referenceAudioBytes = null
+        referenceYoutubeUrl = song.referenceYoutubeUrl.orEmpty()
         error = ""
         importMessage = ""
         editorOpen = true
@@ -337,6 +352,29 @@ fun SongLibraryScreen(
                 } finally {
                     saving = false
                 }
+            }
+        }
+    }
+
+    val referenceAudioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val fileName = contentDisplayName(context.contentResolver, uri)
+                require(fileName.endsWith(".mp3", ignoreCase = true)) {
+                    "Choose an MP3 file. Other audio formats are not supported yet."
+                }
+                val bytes = context.contentResolver.openInputStream(uri)?.use {
+                    readLimitedBytes(it, SongEditorInputLimits.MAX_REFERENCE_AUDIO_BYTES)
+                } ?: error("The selected MP3 file could not be opened.")
+                require(bytes.isNotEmpty()) { "The selected MP3 file is empty." }
+                referenceAudioBytes = bytes
+                referenceAudioPath = null
+                referenceAudioName = fileName
+                error = ""
+            }.onFailure {
+                error = it.message ?: "The reference MP3 could not be read."
             }
         }
     }
@@ -467,34 +505,72 @@ fun SongLibraryScreen(
             onNotesChange = {
                 notes = SongEditorInputLimits.limit(it, SongEditorInputLimits.MAX_NOTES_CHARACTERS)
             },
+            referenceAudioName = referenceAudioName,
+            referenceAudioAttached = !referenceAudioPath.isNullOrBlank() || referenceAudioBytes != null,
+            referenceYoutubeUrl = referenceYoutubeUrl,
+            onReferenceYoutubeUrlChange = { referenceYoutubeUrl = it.take(500) },
+            onPickReferenceAudio = { referenceAudioLauncher.launch(arrayOf("audio/mpeg", "audio/mp3")) },
+            onRemoveReferenceAudio = {
+                referenceAudioPath = null
+                referenceAudioBytes = null
+                referenceAudioName = ""
+            },
             error = error,
             importMessage = importMessage,
             onCancel = { editorOpen = false },
             onSave = {
+                val normalizedYoutubeUrl = SongPracticeRules.normalizeYoutubeUrl(referenceYoutubeUrl)
                 val parsedTempo = tempo.toIntOrNull()
-                if (tempoInvalid || (tempo.isNotBlank() && parsedTempo == null)) {
+                when {
+                    referenceYoutubeUrl.isNotBlank() && normalizedYoutubeUrl == null -> {
+                        error = "Enter a valid YouTube video link (youtube.com or youtu.be)."
+                    }
+                    tempoInvalid || (tempo.isNotBlank() && parsedTempo == null) -> {
                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                 } else {
                     scope.launch {
                         saving = true
                         error = ""
+                        var newlyUploadedAudioPath: String? = null
+                        val previousAudioPath = editingSong?.referenceAudioPath
                         try {
+                            val songId = editingSong?.id ?: UUID.randomUUID().toString()
+                            val nextAudioPath = if (referenceAudioBytes != null) {
+                                repository.uploadReferenceAudio(
+                                    organizationId = organizationId,
+                                    songId = songId,
+                                    fileName = referenceAudioName,
+                                    data = referenceAudioBytes!!
+                                ).also { newlyUploadedAudioPath = it }
+                            } else {
+                                referenceAudioPath
+                            }
                             repository.saveSong(
                                 organizationId = organizationId,
                                 userId = userId,
                                 existingId = editingSong?.id,
+                                songId = songId,
                                 title = title,
                                 artist = artist,
                                 keySignature = keySignature,
                                 tempo = parsedTempo,
                                 timeSignature = timeSignature,
                                 chordpro = updateChordProCategory(updateChordProCapo(chordpro, capo), category),
-                                notes = notes
+                                notes = notes,
+                                referenceAudioPath = nextAudioPath,
+                                referenceYoutubeUrl = normalizedYoutubeUrl
                             )
+                            if (!previousAudioPath.isNullOrBlank() && previousAudioPath != nextAudioPath) {
+                                runCatching { repository.deleteReferenceAudio(previousAudioPath) }
+                            }
+                            referenceAudioBytes = null
                             editorOpen = false
                             importMessage = ""
                             reload()
                         } catch (exception: Exception) {
+                            newlyUploadedAudioPath?.let { path ->
+                                runCatching { repository.deleteReferenceAudio(path) }
+                            }
                             error = exception.message ?: "The song could not be saved."
                         } finally {
                             saving = false
@@ -791,6 +867,12 @@ private fun SongEditor(
     onChordproChange: (String) -> Unit,
     notes: String,
     onNotesChange: (String) -> Unit,
+    referenceAudioName: String,
+    referenceAudioAttached: Boolean,
+    referenceYoutubeUrl: String,
+    onReferenceYoutubeUrlChange: (String) -> Unit,
+    onPickReferenceAudio: () -> Unit,
+    onRemoveReferenceAudio: () -> Unit,
     error: String,
     importMessage: String,
     onCancel: () -> Unit,
@@ -912,6 +994,49 @@ private fun SongEditor(
                 }
             }
         }
+        item(key = "song-editor-reference-audio") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Practice reference", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("MP3 reference", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (referenceAudioAttached) referenceAudioName.ifBlank { "Reference MP3 attached" }
+                            else "Upload an MP3 so your team can practice with the same recording.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onPickReferenceAudio, enabled = !saving) {
+                                Text(if (referenceAudioAttached) "Replace MP3" else "Choose MP3")
+                            }
+                            if (referenceAudioAttached) {
+                                TextButton(onClick = onRemoveReferenceAudio, enabled = !saving) {
+                                    Text("Remove")
+                                }
+                            }
+                        }
+                        Text("MP3 only · 20 MB maximum · available to members of this church", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                OutlinedTextField(
+                    value = referenceYoutubeUrl,
+                    onValueChange = onReferenceYoutubeUrlChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("YouTube reference link (optional)") },
+                    placeholder = { Text("https://youtu.be/...") },
+                    singleLine = true,
+                    enabled = !saving,
+                    supportingText = {
+                        Text("Played with the official YouTube embedded player. UnityHub does not extract or download YouTube audio.")
+                    }
+                )
+            }
+        }
         item(key = "song-editor-capo") {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 OutlinedButton(onClick = { capoMenuExpanded = true }, modifier = Modifier.fillMaxWidth(), enabled = !saving) {
@@ -1002,6 +1127,30 @@ private fun SongEditor(
         item(key = "song-editor-item-9") { Spacer(Modifier.height(16.dp)) }
     }
     }
+}
+
+private fun readLimitedBytes(input: InputStream, maximumBytes: Int): ByteArray {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var totalBytes = 0
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        totalBytes += count
+        require(totalBytes <= maximumBytes) { "Reference MP3 files must be 20 MB or smaller." }
+        output.write(buffer, 0, count)
+    }
+    return output.toByteArray()
+}
+
+private fun contentDisplayName(resolver: android.content.ContentResolver, uri: Uri): String {
+    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0) cursor.getString(index)?.takeIf(String::isNotBlank)?.let { return it }
+        }
+    }
+    return uri.lastPathSegment.orEmpty().substringAfterLast('/').ifBlank { "reference.mp3" }
 }
 
 private fun readLimitedText(input: InputStream): String {

@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import com.unityhub.app.data.SongDto
+import com.unityhub.app.data.SongRepository
+import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.domain.chordpro.ChordProLine
 import com.unityhub.app.domain.chordpro.ChordProParser
 import com.unityhub.app.domain.chordpro.ChordProDocument
@@ -86,6 +88,11 @@ fun SongChartScreen(
     var selectedSectionLabel by rememberSaveable(song.id) { mutableStateOf("") }
     var performanceSettingsExpanded by rememberSaveable(song.id) { mutableStateOf(false) }
     var autoScrollEnabled by rememberSaveable(song.id) { mutableStateOf(false) }
+    var practiceModeEnabled by rememberSaveable(song.id) { mutableStateOf(false) }
+    var referenceAudioUrl by remember(song.id) { mutableStateOf<String?>(null) }
+    var referenceAudioUrlLoading by remember(song.id) { mutableStateOf(false) }
+    var referenceAudioUrlError by remember(song.id) { mutableStateOf(false) }
+    val songRepository = remember { SongRepository(SupabaseClientProvider.client) }
     var autoScrollSpeed by rememberSaveable(song.id) {
         mutableFloatStateOf(ChartAutoScrollRules.DEFAULT_SPEED_DP_PER_SECOND)
     }
@@ -121,6 +128,21 @@ fun SongChartScreen(
     }
     var documentParseFailed by remember(song.id, song.chordpro) {
         mutableStateOf(false)
+    }
+
+    LaunchedEffect(song.referenceAudioPath) {
+        referenceAudioUrl = null
+        referenceAudioUrlError = false
+        val path = song.referenceAudioPath
+        if (!path.isNullOrBlank()) {
+            referenceAudioUrlLoading = true
+            runCatching { songRepository.createReferenceAudioSignedUrl(path) }
+                .onSuccess { referenceAudioUrl = it }
+                .onFailure { referenceAudioUrlError = true }
+            referenceAudioUrlLoading = false
+        } else {
+            referenceAudioUrlLoading = false
+        }
     }
 
     LaunchedEffect(song.id, song.chordpro) {
@@ -257,7 +279,13 @@ fun SongChartScreen(
                             onClick = { performanceSettingsExpanded = !performanceSettingsExpanded },
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                         ) {
-                            Text(if (performanceSettingsExpanded) "Practice tools ▴" else "Practice tools ▾")
+                            Text(if (performanceSettingsExpanded) "Performance settings ▴" else "Performance settings ▾")
+                        }
+                        TextButton(
+                            onClick = { practiceModeEnabled = !practiceModeEnabled },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(if (practiceModeEnabled) "Close practice" else "Practice mode")
                         }
                         TextButton(
                             onClick = { autoScrollEnabled = !autoScrollEnabled },
@@ -347,6 +375,18 @@ fun SongChartScreen(
                         ) { Text("Back to beginning") }
                     }
                 }
+            }
+        }
+        if (practiceModeEnabled) {
+            item(key = "${song.id}:practice-mode") {
+                SongPracticePanel(
+                    songId = song.id,
+                    audioUrl = referenceAudioUrl,
+                    audioLoading = referenceAudioUrlLoading,
+                    audioLoadFailed = referenceAudioUrlError,
+                    youtubeUrl = song.referenceYoutubeUrl,
+                    initialBpm = displayTempo
+                )
             }
         }
         if (sectionJumps.isNotEmpty() && !isParsingDocument && !documentParseFailed) {

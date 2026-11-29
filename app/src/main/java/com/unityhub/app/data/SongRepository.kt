@@ -2,10 +2,15 @@ package com.unityhub.app.data
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.storage.storage
+import kotlin.time.Duration.Companion.minutes
+import java.util.UUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 private const val MAX_CHORDPRO_CHARACTERS = 1_048_576
+private const val SONG_REFERENCE_AUDIO_BUCKET = "song-reference-audio"
+private const val MAX_REFERENCE_AUDIO_BYTES = 20 * 1024 * 1024
 
 @Serializable
 data class SongDto(
@@ -21,7 +26,9 @@ data class SongDto(
     @SerialName("created_by") val createdBy: String,
     @SerialName("updated_by") val updatedBy: String,
     @SerialName("created_at") val createdAt: String,
-    @SerialName("updated_at") val updatedAt: String
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("reference_audio_path") val referenceAudioPath: String? = null,
+    @SerialName("reference_youtube_url") val referenceYoutubeUrl: String? = null
 )
 
 @Serializable
@@ -39,6 +46,7 @@ private data class NewSongBookmarkDto(
 
 @Serializable
 private data class NewSong(
+    val id: String,
     @SerialName("organization_id") val organizationId: String,
     val title: String,
     val artist: String,
@@ -48,7 +56,9 @@ private data class NewSong(
     val chordpro: String,
     val notes: String,
     @SerialName("created_by") val createdBy: String,
-    @SerialName("updated_by") val updatedBy: String
+    @SerialName("updated_by") val updatedBy: String,
+    @SerialName("reference_audio_path") val referenceAudioPath: String?,
+    @SerialName("reference_youtube_url") val referenceYoutubeUrl: String?
 )
 
 class SongRepository(private val client: SupabaseClient) {
@@ -85,27 +95,69 @@ class SongRepository(private val client: SupabaseClient) {
         }
     }
 
+    suspend fun uploadReferenceAudio(
+        organizationId: String,
+        songId: String,
+        fileName: String,
+        data: ByteArray
+    ): String {
+        require(organizationId.isNotBlank() && songId.isNotBlank()) {
+            "A team and saved song are required before uploading reference audio."
+        }
+        require(data.isNotEmpty() && data.size <= MAX_REFERENCE_AUDIO_BYTES) {
+            "Reference MP3 files must be between 1 byte and 20 MB."
+        }
+        val safeName = fileName.substringAfterLast('/')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(80)
+            .ifBlank { "reference.mp3" }
+        require(safeName.endsWith(".mp3", ignoreCase = true)) {
+            "Only MP3 reference audio is supported."
+        }
+        val path = "$organizationId/$songId/${UUID.randomUUID()}_$safeName"
+        client.storage[SONG_REFERENCE_AUDIO_BUCKET].upload(path = path, data = data, upsert = false)
+        return path
+    }
+
+    suspend fun createReferenceAudioSignedUrl(path: String): String {
+        require(path.isNotBlank()) { "A reference audio path is required." }
+        return client.storage[SONG_REFERENCE_AUDIO_BUCKET].createSignedUrl(
+            path = path,
+            expiresIn = 60.minutes
+        )
+    }
+
+    suspend fun deleteReferenceAudio(path: String) {
+        if (path.isBlank()) return
+        client.storage[SONG_REFERENCE_AUDIO_BUCKET].delete(path)
+    }
+
     suspend fun saveSong(
         organizationId: String,
         userId: String,
         existingId: String?,
+        songId: String,
         title: String,
         artist: String,
         keySignature: String,
         tempo: Int?,
         timeSignature: String,
         chordpro: String,
-        notes: String
+        notes: String,
+        referenceAudioPath: String?,
+        referenceYoutubeUrl: String?
     ) {
         require(title.trim().length in 1..200) { "Enter a song title (up to 200 characters)." }
         require(tempo == null || tempo in 20..300) { "Tempo must be between 20 and 300 BPM." }
         require(chordpro.length <= MAX_CHORDPRO_CHARACTERS) {
             "ChordPro charts must be 1 MB or smaller."
         }
+        require(songId.isNotBlank()) { "A song ID is required." }
 
         if (existingId == null) {
             client.from("songs").insert(
                 NewSong(
+                    id = songId,
                     organizationId = organizationId,
                     title = title.trim(),
                     artist = artist.trim(),
@@ -115,7 +167,9 @@ class SongRepository(private val client: SupabaseClient) {
                     chordpro = chordpro,
                     notes = notes.trim(),
                     createdBy = userId,
-                    updatedBy = userId
+                    updatedBy = userId,
+                    referenceAudioPath = referenceAudioPath,
+                    referenceYoutubeUrl = referenceYoutubeUrl
                 )
             )
         } else {
@@ -128,6 +182,8 @@ class SongRepository(private val client: SupabaseClient) {
                 set("chordpro", chordpro)
                 set("notes", notes.trim())
                 set("updated_by", userId)
+                set("reference_audio_path", referenceAudioPath)
+                set("reference_youtube_url", referenceYoutubeUrl)
             }) {
                 filter {
                     eq("id", existingId)
