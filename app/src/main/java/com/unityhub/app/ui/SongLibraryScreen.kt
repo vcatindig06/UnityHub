@@ -327,6 +327,11 @@ fun SongLibraryScreen(
                         ChordProParser.parse(source)
                     }
                     editingSong = null
+                    pendingSongId = null
+                    referenceAudioPath = null
+                    referenceAudioName = ""
+                    referenceAudioBytes = null
+                    referenceYoutubeUrl = ""
                     title = SongEditorInputLimits.limit(
                         document.title ?: importedFileTitle(uri),
                         SongEditorInputLimits.MAX_TITLE_CHARACTERS
