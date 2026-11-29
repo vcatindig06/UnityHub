@@ -8,7 +8,7 @@
       "versionCode": 70,
       "versionName": "0.70.0",
       "releasedAt": "2026-11-28",
-      "summary": "Improve workspace accessibility, refresh UX, and rehearsal roster controls.",
+      "summary": "Improve workspace accessibility, refresh UX, and rehearsal scheduling and roster controls.",
       "changes": [
         "Refresh the song library and service plan list by pulling down from the top of the screen.",
         "Remove redundant footer refresh actions while retaining automatic loading, cached offline access, and read-only safeguards.",
@@ -19,7 +19,10 @@
         "Improve long-title and metadata wrapping in the Rehearsal list and expose service/rehearsal cards with button semantics.",
         "Keep rehearsal availability and attendance actions at least 48dp high and easier to use on compact screens.",
         "Show clearer response-saving and offline-queue feedback while preserving the existing availability sync safeguards.",
-        "Wrap long invited-member names and keep availability/attendance status text readable alongside its color."
+        "Wrap long invited-member names and keep availability/attendance status text readable alongside its color.",
+        "Search rehearsal invitees by member name or team role and show how many members match.",
+        "Select or clear visible invitees without changing already-selected members hidden by a search.",
+        "Show rehearsal form validation and save errors inside the editor for title, date, time range, location, and notes."
       ]
     },
     {

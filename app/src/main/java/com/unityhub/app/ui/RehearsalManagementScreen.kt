@@ -535,6 +535,7 @@ fun RehearsalManagementScreen(
             selectedMemberIds = editorMemberIds,
             onSelectedMemberIdsChange = { editorMemberIds = it },
             saving = saving,
+            saveError = error,
             onDismiss = { if (!saving) editorOpen = false },
             onSave = ::saveRehearsal
         )
@@ -1509,6 +1510,145 @@ internal fun RehearsalAssignmentCard(
     }
 }
 @Composable
+internal fun RehearsalMemberInviteSelector(
+    members: List<ServiceMemberOption>,
+    selectedMemberIds: Set<String>,
+    query: String,
+    enabled: Boolean,
+    onQueryChange: (String) -> Unit,
+    onSelectedMemberIdsChange: (Set<String>) -> Unit
+) {
+    val visibleMembers = remember(members, query) {
+        val normalizedQuery = query.trim().lowercase()
+        members
+            .filter { member ->
+                normalizedQuery.isBlank() ||
+                    member.displayName.lowercase().contains(normalizedQuery) ||
+                    member.teamRole.replace('_', ' ').lowercase().contains(normalizedQuery)
+            }
+            .sortedBy { it.displayName.lowercase() }
+    }
+    val visibleIds = remember(visibleMembers) { visibleMembers.map { it.memberId }.toSet() }
+    val allVisibleSelected = visibleMembers.isNotEmpty() &&
+        visibleMembers.all { it.memberId in selectedMemberIds }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (members.isNotEmpty()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth().testTag("rehearsal-member-search"),
+                label = { Text("Search team members") },
+                placeholder = { Text("Name or team role") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotBlank()) {
+                        IconButton(
+                            onClick = { onQueryChange("") },
+                            enabled = enabled
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear member search")
+                        }
+                    }
+                },
+                singleLine = true,
+                enabled = enabled
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "${visibleMembers.size} of ${members.size} members",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(
+                onClick = {
+                    onSelectedMemberIdsChange(
+                        if (allVisibleSelected) selectedMemberIds - visibleIds
+                        else selectedMemberIds + visibleIds
+                    )
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+                enabled = enabled && visibleMembers.isNotEmpty()
+            ) {
+                Text(if (allVisibleSelected) "Clear shown" else "Select shown")
+            }
+        }
+
+        when {
+            members.isEmpty() -> {
+                Text(
+                    "No team members found.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            visibleMembers.isEmpty() -> {
+                Text(
+                    "No members match this search.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            else -> {
+                visibleMembers.forEach { member ->
+                    val isSelected = member.memberId in selectedMemberIds
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = isSelected,
+                                enabled = enabled,
+                                role = Role.Checkbox
+                            ) { checked ->
+                                onSelectedMemberIdsChange(
+                                    if (checked) selectedMemberIds + member.memberId
+                                    else selectedMemberIds - member.memberId
+                                )
+                            }
+                            .semantics {
+                                stateDescription = if (isSelected) "Selected" else "Not selected"
+                            }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = isSelected,
+                            onCheckedChange = null,
+                            enabled = enabled
+                        )
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                member.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                member.teamRole.replace('_', ' '),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun RehearsalEditorDialog(
     rehearsal: RehearsalDto?,
     members: List<ServiceMemberOption>,
@@ -1516,6 +1656,7 @@ private fun RehearsalEditorDialog(
     selectedMemberIds: Set<String>,
     onSelectedMemberIdsChange: (Set<String>) -> Unit,
     saving: Boolean,
+    saveError: String,
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String, String, String?) -> Unit
 ) {
@@ -1528,6 +1669,31 @@ private fun RehearsalEditorDialog(
     var selectedPlanId by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.servicePlanId.orEmpty()) }
     var planMenuExpanded by remember { mutableStateOf(false) }
     var membersExpanded by rememberSaveable { mutableStateOf(true) }
+    var memberQuery by rememberSaveable(rehearsal?.id) { mutableStateOf("") }
+    var validationMessage by rememberSaveable(rehearsal?.id) { mutableStateOf("") }
+
+    fun validateAndSave() {
+        val validation = runCatching {
+            RehearsalRules.normalizeTitle(title)
+            RehearsalRules.normalizeDate(date)
+            val normalizedStart = RehearsalRules.normalizeTime(startTime)
+            RehearsalRules.normalizeEndTime(normalizedStart, endTime)
+            RehearsalRules.normalizeLocation(location)
+            RehearsalRules.normalizeNotes(notes)
+        }
+        validationMessage = validation.exceptionOrNull()?.message.orEmpty()
+        if (validationMessage.isBlank()) {
+            onSave(
+                title,
+                date,
+                startTime,
+                endTime,
+                location,
+                notes,
+                selectedPlanId.takeIf(String::isNotBlank)
+            )
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1537,12 +1703,19 @@ private fun RehearsalEditorDialog(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(title, { title = it }, label = { Text("Rehearsal title") }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !saving)
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it; validationMessage = "" },
+                    label = { Text("Rehearsal title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !saving
+                )
                 NativeDatePickerField(
                     value = date,
                     label = "Rehearsal date",
                     enabled = !saving,
-                    onValueChange = { date = it }
+                    onValueChange = { date = it; validationMessage = "" }
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f)) {
@@ -1550,7 +1723,7 @@ private fun RehearsalEditorDialog(
                             value = startTime,
                             label = "Start",
                             enabled = !saving,
-                            onValueChange = { startTime = it }
+                            onValueChange = { startTime = it; validationMessage = "" }
                         )
                     }
                     Box(Modifier.weight(1f)) {
@@ -1558,14 +1731,25 @@ private fun RehearsalEditorDialog(
                             value = endTime.ifBlank { "18:00" },
                             label = if (endTime.isBlank()) "Set end" else "End",
                             enabled = !saving,
-                            onValueChange = { endTime = it }
+                            onValueChange = { endTime = it; validationMessage = "" }
                         )
                     }
                 }
-                OutlinedTextField(location, { location = it }, label = { Text("Location") }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !saving)
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it; validationMessage = "" },
+                    label = { Text("Location") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !saving
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Linked service", style = MaterialTheme.typography.labelLarge)
-                    OutlinedButton(onClick = { planMenuExpanded = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { planMenuExpanded = true },
+                        enabled = !saving,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
                         Text(servicePlans.firstOrNull { it.id == selectedPlanId }?.title ?: "No linked service")
                     }
                     DropdownMenu(expanded = planMenuExpanded, onDismissRequest = { planMenuExpanded = false }) {
@@ -1582,7 +1766,8 @@ private fun RehearsalEditorDialog(
                     }
                 }
                 OutlinedTextField(
-                    notes, { notes = it },
+                    value = notes,
+                    onValueChange = { notes = it; validationMessage = "" },
                     label = { Text("Rehearsal notes") },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
@@ -1609,49 +1794,41 @@ private fun RehearsalEditorDialog(
                     Text(if (membersExpanded) "Hide" else "Show", color = MaterialTheme.colorScheme.primary)
                 }
                 if (membersExpanded) {
-                    if (members.isEmpty()) {
-                        Text("No team members found.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        members.forEach { member ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .toggleable(
-                                        value = member.memberId in selectedMemberIds,
-                                        enabled = !saving,
-                                        role = Role.Checkbox
-                                    ) { checked ->
-                                        onSelectedMemberIdsChange(
-                                            if (checked) selectedMemberIds + member.memberId
-                                            else selectedMemberIds - member.memberId
-                                        )
-                                    }
-                                    .padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Checkbox(
-                                    checked = member.memberId in selectedMemberIds,
-                                    onCheckedChange = null,
-                                    enabled = !saving
-                                )
-                                Column(Modifier.weight(1f)) {
-                                    Text(member.displayName, style = MaterialTheme.typography.bodyMedium)
-                                    Text(member.teamRole.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
+                    RehearsalMemberInviteSelector(
+                        members = members,
+                        selectedMemberIds = selectedMemberIds,
+                        query = memberQuery,
+                        enabled = !saving,
+                        onQueryChange = { memberQuery = it },
+                        onSelectedMemberIdsChange = onSelectedMemberIdsChange
+                    )
+                }
+                if (validationMessage.isNotBlank() || saveError.isNotBlank()) {
+                    Text(
+                        validationMessage.ifBlank { saveError },
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(title, date, startTime, endTime, location, notes, selectedPlanId.takeIf(String::isNotBlank)) }, enabled = !saving) {
+            Button(
+                onClick = ::validateAndSave,
+                modifier = Modifier.heightIn(min = 48.dp),
+                enabled = !saving
+            ) {
                 if (saving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 else Text(if (rehearsal == null) "Schedule" else "Save changes")
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } }
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp),
+                enabled = !saving
+            ) { Text("Cancel") }
+        }
     )
 }
 
@@ -1720,7 +1897,7 @@ private fun NativeDatePickerField(
             ).show()
         },
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) {
         Icon(Icons.Default.CalendarMonth, contentDescription = null)
         Text("$label · " + runCatching {
@@ -1749,7 +1926,7 @@ private fun NativeTimePickerField(
             ).show()
         },
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) {
         Icon(Icons.Default.CalendarMonth, contentDescription = null)
         Text("$label · " + runCatching {

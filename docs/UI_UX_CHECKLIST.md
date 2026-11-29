@@ -70,6 +70,12 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Keep roster status filters usable as full-height touch targets on narrow screens.
 - [ ] Manually verify queued responses, attendance updates, TalkBack announcements, and large-font roster layouts on a physical Android device.
 
+- [x] Search invitees by member name or team role and show the number of matching members.
+- [x] Select or clear only the currently visible invitees without changing selections hidden by the search.
+- [x] Validate rehearsal title, date, time range, location, and notes inside the editor before submitting.
+- [x] Keep rehearsal editor actions and native date/time selection controls at least 48 dp high.
+- [ ] Manually verify member search, bulk selection, and validation feedback on a physical Android device.
+
 ## Song library and ChordPro experience
 
 - [x] Search covers song titles, artists, keys, time signatures, ChordPro lyrics and chords, and song notes.
