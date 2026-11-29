@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.Button
@@ -49,6 +51,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.work.WorkInfo
 import com.unityhub.app.data.MyServiceAssignment
 import com.unityhub.app.data.OfflineServiceCache
+import com.unityhub.app.data.OfflineSongCache
+import com.unityhub.app.data.SongDto
+import com.unityhub.app.data.SongRepository
 import com.unityhub.app.data.PendingServiceAssignmentResponseQueue
 import com.unityhub.app.data.ServiceAssignmentRepository
 import com.unityhub.app.data.ServiceAssignmentRules
@@ -67,6 +72,14 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private data class HomeGettingStartedTask(
+    val title: String,
+    val description: String,
+    val completed: Boolean,
+    val actionLabel: String,
+    val onAction: () -> Unit
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeDashboardScreen(
@@ -79,17 +92,21 @@ fun HomeDashboardScreen(
     onOpenServices: () -> Unit,
     onOpenServicePlan: (String) -> Unit,
     onOpenRehearsal: (String) -> Unit,
+    onOpenCommunity: () -> Unit = {},
     onRefreshWorkspace: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
     val assignmentRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
+    val songRepository = remember { SongRepository(SupabaseClientProvider.client) }
     val context = LocalContext.current
     val offlineServiceCache = remember(context) { OfflineServiceCache(context) }
+    val offlineSongCache = remember(context) { OfflineSongCache(context) }
     val responseQueue = remember(context) { PendingServiceAssignmentResponseQueue(context) }
     val scope = rememberCoroutineScope()
     var plans by remember { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
+    var songs by remember { mutableStateOf<List<SongDto>>(emptyList()) }
     var rehearsals by remember { mutableStateOf<List<RehearsalDto>>(emptyList()) }
     var rehearsalsLoading by remember { mutableStateOf(true) }
     var rehearsalErrorMessage by remember { mutableStateOf("") }
@@ -113,7 +130,17 @@ fun HomeDashboardScreen(
                 assignmentsLoading = true
                 errorMessage = ""
                 assignmentErrorMessage = ""
-                    try {
+
+                try {
+                    songs = songRepository.loadSongs(organizationId)
+                    runCatching { offlineSongCache.saveSongs(userId, organizationId, songs) }
+                } catch (_: Exception) {
+                    songs = runCatching {
+                        offlineSongCache.loadSongs(userId, organizationId).songs
+                    }.getOrDefault(emptyList())
+                }
+
+                try {
                     plans = repository.loadPlans(organizationId)
                 } catch (_: Exception) {
                     val cached = runCatching {
@@ -303,7 +330,124 @@ fun HomeDashboardScreen(
         HomeDashboardRules.upcomingAssignments(myAssignments, today)
     }
     val upcomingAssignments = allUpcomingAssignments.take(3)
+    val recentSongs = remember(songs) {
+        songs.sortedWith(
+            compareByDescending<SongDto> {
+                runCatching { Instant.parse(it.createdAt) }.getOrDefault(Instant.MIN)
+            }.thenBy { it.title.lowercase() }
+        ).take(3)
+    }
     val isAdmin = role == "admin"
+    val gettingStartedTitle = when (role) {
+        "admin" -> "Getting started · Administrator"
+        "song_editor" -> "Getting started · Song Editor"
+        "worship_leader" -> "Getting started · Song Leader"
+        "viewer" -> "Getting started · Guest"
+        else -> "Getting started · Team Member"
+    }
+    val gettingStartedTasks = when (role) {
+        "admin" -> listOf(
+            HomeGettingStartedTask(
+                "Add your first song",
+                "Create a shared chart for your worship team.",
+                songs.isNotEmpty(),
+                "Open Songs",
+                onOpenSongs
+            ),
+            HomeGettingStartedTask(
+                "Plan your first service",
+                "Create a service and build its setlist.",
+                plans.isNotEmpty(),
+                "Open Services",
+                onOpenServices
+            ),
+            HomeGettingStartedTask(
+                "Connect your team",
+                "Open Community to manage members and invite your team.",
+                memberCount > 1,
+                "Open Community",
+                onOpenCommunity
+            )
+        )
+        "song_editor" -> listOf(
+            HomeGettingStartedTask(
+                "Create your first song",
+                "Add a ChordPro chart to the shared library.",
+                songs.any { it.createdBy == userId },
+                "Add a song",
+                onOpenSongs
+            ),
+            HomeGettingStartedTask(
+                "Review the shared library",
+                "Check song keys, charts, and existing arrangements.",
+                songs.isNotEmpty(),
+                "Browse songs",
+                onOpenSongs
+            )
+        )
+        "worship_leader" -> listOf(
+            HomeGettingStartedTask(
+                "Prepare a worship chart",
+                "Check the song library and build the team's arrangements.",
+                songs.any { it.chordpro.isNotBlank() },
+                "Open Songs",
+                onOpenSongs
+            ),
+            HomeGettingStartedTask(
+                "Review your next service",
+                "Check the service order and your team's assignments.",
+                plans.isNotEmpty(),
+                "Open Services",
+                onOpenServices
+            ),
+            HomeGettingStartedTask(
+                "Check rehearsal plans",
+                "Keep the team ready for the next rehearsal.",
+                !rehearsalsLoading && nextRehearsal != null,
+                "Open Community",
+                onOpenCommunity
+            )
+        )
+        "viewer" -> listOf(
+            HomeGettingStartedTask(
+                "Explore the song library",
+                "Browse shared songs and read their charts.",
+                songs.isNotEmpty(),
+                "Browse songs",
+                onOpenSongs
+            ),
+            HomeGettingStartedTask(
+                "Review the service schedule",
+                "See upcoming services and setlists.",
+                plans.isNotEmpty(),
+                "View services",
+                onOpenServices
+            )
+        )
+        else -> listOf(
+            HomeGettingStartedTask(
+                "Explore the song library",
+                "Find the songs your team uses.",
+                songs.isNotEmpty(),
+                "Browse songs",
+                onOpenSongs
+            ),
+            HomeGettingStartedTask(
+                "Review your team assignments",
+                "Check your upcoming service roles and responses.",
+                !assignmentsLoading,
+                "View services",
+                onOpenServices
+            ),
+            HomeGettingStartedTask(
+                "See the team schedule",
+                "Review upcoming services and rehearsals.",
+                plans.isNotEmpty() && !rehearsalsLoading,
+                "Open Services",
+                onOpenServices
+            )
+        )
+    }
     val greeting = when (LocalTime.now().hour) {
         in 5..11 -> "Good morning"
         in 12..16 -> "Good afternoon"
@@ -362,6 +506,113 @@ fun HomeDashboardScreen(
                     )
                     if (isAdmin) {
                         DashboardMetric("Requests", pendingCount.toString(), Modifier.weight(1f), emphasize = pendingCount > 0)
+                    }
+                }
+            }
+        }
+
+        if (gettingStartedTasks.any { !it.completed }) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(gettingStartedTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${gettingStartedTasks.count { it.completed }} of ${gettingStartedTasks.size} steps complete",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        gettingStartedTasks.forEach { task ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    if (task.completed) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                    contentDescription = if (task.completed) "Completed" else "Not completed",
+                                    tint = if (task.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        task.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        task.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (!task.completed) {
+                                    TextButton(onClick = task.onAction) { Text(task.actionLabel) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Recent songs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = onOpenSongs) { Text("View all") }
+                }
+                if (recentSongs.isEmpty()) {
+                    Card(shape = RoundedCornerShape(14.dp)) {
+                        Text(
+                            "Your team's newest songs will appear here.",
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                } else {
+                    recentSongs.forEach { song ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button, onClick = onOpenSongs),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(song.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        song.artist.ifBlank { "Artist not specified" },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    "Key ${song.keySignature.ifBlank { "—" }}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -770,9 +1021,9 @@ private fun isNetworkFailure(exception: Throwable): Boolean =
 
 private fun dashboardRoleLabel(role: String?): String = when (role) {
     "admin" -> "Administrator"
-    "worship_leader" -> "Worship Leader"
+    "worship_leader" -> "Song Leader"
     "song_editor" -> "Song Editor"
-    "viewer" -> "Viewer"
+    "viewer" -> "Guest"
     "team_member" -> "Team Member"
     else -> "Team Member"
 }

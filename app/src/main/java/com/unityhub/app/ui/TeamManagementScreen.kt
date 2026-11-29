@@ -931,6 +931,11 @@ private fun ManageMemberAccessDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(member.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("Choose the member's access role.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    TeamAccessRules.roleDescription(selectedRole),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Box {
                     OutlinedButton(onClick = { roleMenuExpanded = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
                         Text(TeamAccessRules.roleLabel(selectedRole))
