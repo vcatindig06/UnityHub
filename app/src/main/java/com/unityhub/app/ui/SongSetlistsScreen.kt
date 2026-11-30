@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubConfirmDialog
+
 import com.unityhub.app.ui.components.UnityHubLabeledTextField
 
 import com.unityhub.app.ui.components.UnityHubEmptyState
@@ -689,12 +691,10 @@ fun SongSetlistsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Create another setlist with the same songs and order.")
-                    OutlinedTextField(
+                    UnityHubLabeledTextField(
                         value = duplicateNameDraft,
                         onValueChange = { duplicateNameDraft = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("New setlist name") },
-                        singleLine = true,
+                        label = "New setlist name",
                         enabled = !saving
                     )
                 }
@@ -730,32 +730,26 @@ fun SongSetlistsScreen(
     }
 
     deleteCandidate?.let { candidate ->
-        AlertDialog(
-            onDismissRequest = { if (!saving) deleteCandidate = null },
-            title = { Text("Delete setlist?") },
-            text = { Text("\"${candidate.name}\" and its song order will be deleted. The songs in your team library will not be affected.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        performAction(
-                            action = { repository.deleteSetlist(candidate.id, organizationId) },
-                            selectIdAfter = if (selectedSetlist?.id == candidate.id) null else selectedSetlist?.id
-                        )
-                        if (selectedSetlist?.id == candidate.id) {
-                            selectedSetlist = null
-                            selectedItems = emptyList()
-                        }
-                        deleteCandidate = null
-                    },
-                    enabled = !saving
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteCandidate = null }, enabled = !saving) {
-                    Text("Cancel")
+        UnityHubConfirmDialog(
+            title = "Delete setlist?",
+            confirmLabel = "Delete",
+            onConfirm = {
+                performAction(
+                    action = { repository.deleteSetlist(candidate.id, organizationId) },
+                    selectIdAfter = if (selectedSetlist?.id == candidate.id) null else selectedSetlist?.id
+                )
+                if (selectedSetlist?.id == candidate.id) {
+                    selectedSetlist = null
+                    selectedItems = emptyList()
                 }
-            }
-        )
+                deleteCandidate = null
+            },
+            onDismissRequest = { deleteCandidate = null },
+            loading = saving,
+            destructive = true
+        ) {
+            Text("\"${candidate.name}\" and its song order will be deleted. The songs in your team library will not be affected.")
+        }
     }
 }
 
