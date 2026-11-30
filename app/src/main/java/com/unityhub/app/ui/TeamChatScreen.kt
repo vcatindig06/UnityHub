@@ -1441,9 +1441,11 @@ fun TeamChatScreen(
         if (detailConversation != null) {
             val conversation = detailConversation.conversation
             val isGroup = conversation.conversationType == "group"
-            val isGroupOwner = canParticipate && detailConversation.members.any {
-                it.userId == userId && it.memberRole == "owner"
-            }
+            val isGroupOwner = canParticipate && (
+                role == "admin" || detailConversation.members.any {
+                    it.userId == userId && it.memberRole == "owner"
+                }
+            )
             val detailTitle = when (conversation.conversationType) {
                 "organization" -> organizationName
                 "direct" -> detailConversation.members.firstOrNull { it.userId != userId }
