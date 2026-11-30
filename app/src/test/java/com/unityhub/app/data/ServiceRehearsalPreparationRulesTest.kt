@@ -25,7 +25,7 @@ class ServiceRehearsalPreparationRulesTest {
         val rehearsals = listOf(
             rehearsal("late", "org-1", "service-1", "2026-12-06", "19:00", "Evening"),
             rehearsal("next-date", "org-1", "service-1", "2026-12-07", "16:00", "Earlier date"),
-            rehearsal("early", "org-1", "service-1", "2026-12-06", "17:00", "Afternoon"),
+            rehearsal("early", "org-1", "service-1", "2026-12-06", "17:00", "Z rehearsal"),
             rehearsal("title-a", "org-1", "service-1", "2026-12-06", "17:00", "A rehearsal"),
             rehearsal("title-b", "org-1", "service-1", "2026-12-06", "17:00", "B rehearsal")
         )

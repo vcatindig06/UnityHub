@@ -72,6 +72,7 @@ import com.unityhub.app.data.OfflineServiceCache
 import com.unityhub.app.data.OfflineRehearsalCache
 import com.unityhub.app.data.RehearsalDto
 import com.unityhub.app.data.RehearsalRepository
+import com.unityhub.app.data.RehearsalRules
 import com.unityhub.app.data.ServiceRehearsalPreparationRules
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.ServicePlanFilterRules
@@ -908,6 +909,7 @@ private fun ServicePlanDetailScreen(
                         usingOfflineCopy = false
                         refreshTemplates()
                     } catch (_: Exception) {
+                        linkedRehearsalsLoading = false
                         val cachedRehearsals = runCatching {
                             OfflineRehearsalCache(context).loadRehearsals(currentUserId, organizationId)
                         }.getOrDefault(emptyList())
@@ -1682,6 +1684,11 @@ private fun ServiceRehearsalPreparationSection(
                 )
             } else {
                 rehearsals.forEach { rehearsal ->
+                    val rehearsalTime = if (rehearsal.endTime.isNullOrBlank()) {
+                        RehearsalRules.formatTime(rehearsal.startTime)
+                    } else {
+                        "${RehearsalRules.formatTime(rehearsal.startTime)} – ${RehearsalRules.formatTime(rehearsal.endTime)}"
+                    }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(
@@ -1706,7 +1713,7 @@ private fun ServiceRehearsalPreparationSection(
                         Text(
                             listOf(
                                 RehearsalRules.formatDate(rehearsal.rehearsalDate),
-                                rehearsalTimeLabel(rehearsal)
+                                rehearsalTime
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
