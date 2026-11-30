@@ -111,7 +111,7 @@ UnityHub uses four current app roles:
 - **Team Member** — participate in Team Chat and shared files, view songs and service plans, and respond to their own service and rehearsal assignments.
 - **Guest** — read-only access to shared workspace content. Guests can view conversations, messages, shared files, songs, setlists, services, and schedules, but cannot send messages, react, upload files, create conversations, or submit assignment responses.
 
-The database value `viewer` is displayed as **Guest**. Existing `worship_leader` memberships remain supported as the legacy **Song Leader** role for backward compatibility. The authenticated organization creator continues to receive Administrator through the trusted organization-creation flow.
+The database value `viewer` is displayed as **Guest**. Existing `worship_leader` memberships remain supported as the legacy **Song Leader** role for backward compatibility. The authenticated organization creator continues to receive Administrator through the trusted organization-creation flow. Administrators can manage shared-library files uploaded by any member; other collaborative members can manage only their own uploads.
 
 Guest restrictions are enforced by Supabase row-level security, Storage policies, and authenticated conversation functions as well as by the Android interface. Personal account/profile updates, notification read state, and personal song/setlist bookmarks remain scoped to the signed-in member and do not grant write access to shared workspace content.
 
