@@ -10,7 +10,7 @@ class ServicePlanSongSetlistImportRulesTest {
         val setlist = songSetlist()
         val sourceItems = listOf(
             setlistItem("later", 4, "Later Song", snapshot = "later chords"),
-            setlistItem("first", 0, "First Song", songId = "song-1", snapshot = "{title: First Song}\\n[G]Worthy")
+            setlistItem("first", 0, "First Song", songId = "song-1", snapshot = "{title: First Song}\\n[G]Worthy", notes = "Hold the intro")
         )
 
         val prepared = ServicePlanCopyRules.prepareSongSetlistImport(
@@ -25,8 +25,34 @@ class ServicePlanSongSetlistImportRulesTest {
         assertEquals(listOf(0, 1), prepared.map { it.itemOrder })
         assertEquals("song-1", prepared.first().songId)
         assertEquals("{title: First Song}\\n[G]Worthy", prepared.first().chordproSnapshot)
+        assertEquals("Hold the intro", prepared.first().notes)
         assertEquals("service-1", prepared.first().servicePlanId)
         assertTrue(prepared.all { it.itemType == "song" && it.durationMinutes == null && it.notes.isEmpty() })
+    }
+
+    @Test
+    fun arrangementNotesAreCopiedIntoTheServiceSpecificNotesField() {
+        val prepared = ServicePlanCopyRules.prepareSongSetlistImport(
+            sourceSetlist = songSetlist(),
+            sourceItems = listOf(
+                setlistItem("a", 0, "Song A", notes = "Build softly; lift into chorus"),
+                setlistItem("b", 1, "Song B")
+            ),
+            destinationItems = emptyList(),
+            organizationId = "org-1",
+            targetPlanId = "service-1"
+        )
+
+        assertEquals("Build softly; lift into chorus", prepared.first().notes)
+        assertEquals("", prepared.last().notes)
+    }
+
+    @Test
+    fun arrangementNotesAreTrimmedAndLimitedToOneThousandCharacters() {
+        assertEquals("Transition cue", SongSetlistRules.normalizeItemNotes("  Transition cue  "))
+        assertTrue(runCatching {
+            SongSetlistRules.normalizeItemNotes("x".repeat(SongSetlistRules.MAX_ITEM_NOTES_LENGTH + 1))
+        }.isFailure)
     }
 
     @Test
@@ -96,6 +122,7 @@ class ServicePlanSongSetlistImportRulesTest {
         title: String,
         songId: String? = null,
         snapshot: String = "",
+        notes: String = "",
         organizationId: String = "org-1",
         setlistId: String = "setlist-1"
     ) = SongSetlistItemDto(
@@ -106,6 +133,7 @@ class ServicePlanSongSetlistImportRulesTest {
         title = title,
         chordproSnapshot = snapshot,
         itemOrder = order,
+        notes = notes,
         createdAt = "2026-11-30T00:00:00Z"
     )
 

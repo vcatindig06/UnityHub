@@ -92,7 +92,7 @@ internal object ServicePlanCopyRules {
                     chordproSnapshot = item.chordproSnapshot,
                     itemOrder = firstItemOrder + index,
                     durationMinutes = null,
-                    notes = ""
+                    notes = item.notes
                 )
             }
     }

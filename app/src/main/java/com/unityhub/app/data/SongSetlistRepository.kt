@@ -30,6 +30,7 @@ data class SongSetlistItemDto(
     @SerialName("key_signature") val keySignature: String = "",
     @SerialName("chordpro_snapshot") val chordproSnapshot: String = "",
     @SerialName("item_order") val itemOrder: Int,
+    val notes: String = "",
     @SerialName("created_at") val createdAt: String
 )
 
@@ -51,13 +52,23 @@ private data class NewSongSetlistItem(
     val artist: String,
     @SerialName("key_signature") val keySignature: String,
     @SerialName("chordpro_snapshot") val chordproSnapshot: String,
-    @SerialName("item_order") val itemOrder: Int
+    @SerialName("item_order") val itemOrder: Int,
+    val notes: String = ""
 )
 
 internal object SongSetlistRules {
     const val MIN_SONGS = 2
     const val MAX_NAME_LENGTH = 100
     const val MAX_DESCRIPTION_LENGTH = 500
+    const val MAX_ITEM_NOTES_LENGTH = 1000
+
+    fun normalizeItemNotes(value: String): String {
+        val normalized = value.trim()
+        require(normalized.length <= MAX_ITEM_NOTES_LENGTH) {
+            "Arrangement notes must be $MAX_ITEM_NOTES_LENGTH characters or fewer."
+        }
+        return normalized
+    }
 
     fun normalizeName(value: String): String {
         val normalized = value.trim().replace(Regex("\\s+"), " ")
@@ -213,6 +224,26 @@ class SongSetlistRepository(private val client: SupabaseClient) {
         }
     }
 
+    suspend fun updateItemNotes(
+        itemId: String,
+        setlistId: String,
+        organizationId: String,
+        notes: String
+    ) {
+        require(itemId.isNotBlank() && setlistId.isNotBlank() && organizationId.isNotBlank())
+        val normalizedNotes = SongSetlistRules.normalizeItemNotes(notes)
+        client.from("song_setlist_items").update({
+            set("notes", normalizedNotes)
+        }) {
+            filter {
+                eq("id", itemId)
+                eq("setlist_id", setlistId)
+                eq("organization_id", organizationId)
+            }
+        }
+        touchSetlist(setlistId, organizationId)
+    }
+
     suspend fun removeItem(
         itemId: String,
         setlistId: String,
@@ -304,7 +335,8 @@ class SongSetlistRepository(private val client: SupabaseClient) {
                         artist = item.artist,
                         keySignature = item.keySignature,
                         chordproSnapshot = item.chordproSnapshot,
-                        itemOrder = index
+                        itemOrder = index,
+                        notes = item.notes
                     )
                 }
             )

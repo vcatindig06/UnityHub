@@ -110,6 +110,7 @@ fun SongSetlistsScreen(
     var selectedSetlist by remember { mutableStateOf<SongSetlistDto?>(null) }
     var selectedItems by remember { mutableStateOf<List<SongSetlistItemDto>>(emptyList()) }
     var draggedItemId by remember { mutableStateOf<String?>(null) }
+    var notesEditingItem by remember { mutableStateOf<SongSetlistItemDto?>(null) }
     val setlistListState = remember(selectedSetlist?.id) { LazyListState() }
     var loading by remember(organizationId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
@@ -711,6 +712,15 @@ fun SongSetlistsScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodySmall
                                     )
+                                    if (item.notes.isNotBlank()) {
+                                        Text(
+                                            item.notes,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                     if (item.songId == null) {
                                         Text(
                                             "Original library song removed · open saved chart snapshot",
@@ -721,6 +731,25 @@ fun SongSetlistsScreen(
                                 }
                                 if (canManage) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { notesEditingItem = item },
+                                            enabled = !saving,
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Edit,
+                                                contentDescription = if (item.notes.isBlank()) {
+                                                    "Add arrangement notes for ${item.title}"
+                                                } else {
+                                                    "Edit arrangement notes for ${item.title}"
+                                                },
+                                                tint = if (item.notes.isBlank()) {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                } else {
+                                                    MaterialTheme.colorScheme.primary
+                                                }
+                                            )
+                                        }
                                         IconButton(
                                             onClick = {
                                                 performAction({
@@ -777,6 +806,40 @@ fun SongSetlistsScreen(
                 }
             }
         }
+    }
+
+    if (notesEditingItem != null) {
+        val itemToEdit = notesEditingItem!!
+        SongSetlistItemNotesDialog(
+            item = itemToEdit,
+            saving = saving,
+            onDismiss = { if (!saving) notesEditingItem = null },
+            onSave = { updatedNotes ->
+                scope.launch {
+                    saving = true
+                    errorMessage = ""
+                    try {
+                        val currentSetlistId = selectedSetlist?.id
+                            ?: error("The selected setlist is no longer available.")
+                        repository.updateItemNotes(
+                            itemId = itemToEdit.id,
+                            setlistId = currentSetlistId,
+                            organizationId = organizationId,
+                            notes = updatedNotes
+                        )
+                        notesEditingItem = null
+                        reloadData(selectedId = currentSetlistId)
+                    } catch (exception: CancellationException) {
+                        throw exception
+                    } catch (exception: Exception) {
+                        errorMessage = exception.message
+                            ?: "The arrangement notes could not be saved."
+                    } finally {
+                        saving = false
+                    }
+                }
+            }
+        )
     }
 
     if (createDialogOpen) {
@@ -987,6 +1050,52 @@ fun SongSetlistsScreen(
             }
         )
     }
+}
+
+@Composable
+private fun SongSetlistItemNotesDialog(
+    item: SongSetlistItemDto,
+    saving: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var notes by rememberSaveable(item.id) { mutableStateOf(item.notes) }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text("Arrangement notes") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Add playing cues, transitions, dynamics or other notes for this song in this setlist. The song's original chart remains unchanged.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it.take(SongSetlistRules.MAX_ITEM_NOTES_LENGTH) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Song arrangement notes") },
+                    minLines = 3,
+                    maxLines = 6,
+                    enabled = !saving,
+                    supportingText = { Text("${notes.length}/${SongSetlistRules.MAX_ITEM_NOTES_LENGTH}") }
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(notes) },
+                enabled = !saving && notes.length <= SongSetlistRules.MAX_ITEM_NOTES_LENGTH
+            ) {
+                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text("Save notes")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable
