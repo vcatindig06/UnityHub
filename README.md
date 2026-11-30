@@ -197,3 +197,8 @@ Team Chat supports the organization-wide **Everyone** conversation, private one-
 Messages are limited to 1,000 characters and history is loaded in stable 50-message pages using a timestamp-plus-ID cursor. Realtime updates are merged without duplicates, and the conversation preserves the reader's position unless they are already near the bottom. The app supports emoji reactions, swipe-to-reply, message editing, soft deletion, pinned messages, file attachments, and voice notes with recording preview, waveform display, playback progress, and seeking. The message composer supports the Android keyboard Send action, and a failed send keeps the unsent draft available for retry.
 
 Each conversation has its own read cursor. Messages show how many current conversation members have read them, and private unread notifications are cleared as messages enter the reader's viewport. New messages notify only other members of the same conversation through in-app notifications and the existing Firebase push-delivery pipeline; the sender is excluded, and message content is not included in the push preview. Tapping a chat notification opens the matching conversation and message in the active workspace. The `send-notification-push` Edge Function remains the push-delivery service.
+
+
+## Developer wiki
+
+The version-controlled [UnityHub Developer Wiki](docs/wiki/README.md) is the technical handbook for contributors and maintainers. It covers setup, architecture, features, Supabase security, offline synchronization, UI standards, builds, releases, troubleshooting, and contribution workflow.

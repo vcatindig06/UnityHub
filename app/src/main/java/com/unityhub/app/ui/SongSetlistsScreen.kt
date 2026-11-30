@@ -1,5 +1,17 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubConfirmDialog
+
+import com.unityhub.app.ui.components.UnityHubLabeledTextField
+
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSearchField
+import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -231,55 +243,31 @@ fun SongSetlistsScreen(
         }
 
         if (errorMessage.isNotBlank()) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                )
-            ) {
-                Text(
-                    errorMessage,
-                    modifier = Modifier.padding(12.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
+            UnityHubInlineFeedback(
+                message = errorMessage,
+                modifier = Modifier.padding(horizontal = 20.dp),
+                tone = UnityHubFeedbackTone.Error
+            )
         }
 
         if (loading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            UnityHubLoadingState(
+                label = "Loading setlists",
+                modifier = Modifier.fillMaxSize(),
+                centered = true
+            )
         } else if (selectedSetlist == null) {
             if (setlists.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(28.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        Icons.Default.LibraryMusic,
-                        contentDescription = null,
-                        modifier = Modifier.size(34.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text("No setlists yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (canManage) {
-                            "Create a setlist and choose at least two songs from your team library. You can reorder or update it later."
-                        } else {
-                            "Your team’s saved song collections will appear here."
-                        },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    if (canManage) {
-                        Button(onClick = ::openCreateDialog, enabled = !saving) {
-                            Icon(Icons.Default.PlaylistAdd, contentDescription = null)
-                            Text("Create setlist")
-                        }
-                    }
-                }
+                UnityHubEmptyState(
+                    title = "No setlists yet",
+                    description = if (canManage) {
+                        "Create a setlist and choose at least two songs from your team library."
+                    } else {
+                        "Your team’s saved song collections will appear here."
+                    },
+                    actionLabel = if (canManage) "Create setlist" else null,
+                    onAction = if (canManage) ::openCreateDialog else null
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -381,19 +369,18 @@ fun SongSetlistsScreen(
             }
 
             if (!canManage) {
-                Text(
-                    "Read-only access",
+                UnityHubStatusChip(
+                    label = "Read-only access",
                     modifier = Modifier.padding(horizontal = 20.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall
+                    tone = UnityHubFeedbackTone.Neutral
                 )
             }
 
             if (selectedItems.isEmpty()) {
-                Text(
-                    "This setlist has no songs yet.",
-                    modifier = Modifier.padding(20.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                UnityHubEmptyState(
+                    title = "This setlist is empty",
+                    description = if (canManage) "Add songs from your team library to build this setlist." else "Songs added to this setlist will appear here.",
+                    centered = false
                 )
             } else {
                 LazyColumn(
@@ -653,23 +640,21 @@ fun SongSetlistsScreen(
             title = { Text("Edit setlist") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    UnityHubLabeledTextField(
                         value = setlistNameDraft,
                         onValueChange = { setlistNameDraft = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Setlist name") },
-                        singleLine = true,
+                        label = "Setlist name",
                         enabled = !saving
                     )
-                    OutlinedTextField(
+                    UnityHubLabeledTextField(
                         value = setlistDescriptionDraft,
                         onValueChange = { setlistDescriptionDraft = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Notes (optional)") },
+                        label = "Notes (optional)",
                         minLines = 2,
                         maxLines = 4,
+                        singleLine = false,
                         enabled = !saving,
-                        supportingText = { Text("${setlistDescriptionDraft.length}/500") }
+                        supportingText = "${setlistDescriptionDraft.length}/500"
                     )
                 }
             },
@@ -706,12 +691,10 @@ fun SongSetlistsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Create another setlist with the same songs and order.")
-                    OutlinedTextField(
+                    UnityHubLabeledTextField(
                         value = duplicateNameDraft,
                         onValueChange = { duplicateNameDraft = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("New setlist name") },
-                        singleLine = true,
+                        label = "New setlist name",
                         enabled = !saving
                     )
                 }
@@ -747,32 +730,26 @@ fun SongSetlistsScreen(
     }
 
     deleteCandidate?.let { candidate ->
-        AlertDialog(
-            onDismissRequest = { if (!saving) deleteCandidate = null },
-            title = { Text("Delete setlist?") },
-            text = { Text("\"${candidate.name}\" and its song order will be deleted. The songs in your team library will not be affected.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        performAction(
-                            action = { repository.deleteSetlist(candidate.id, organizationId) },
-                            selectIdAfter = if (selectedSetlist?.id == candidate.id) null else selectedSetlist?.id
-                        )
-                        if (selectedSetlist?.id == candidate.id) {
-                            selectedSetlist = null
-                            selectedItems = emptyList()
-                        }
-                        deleteCandidate = null
-                    },
-                    enabled = !saving
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteCandidate = null }, enabled = !saving) {
-                    Text("Cancel")
+        UnityHubConfirmDialog(
+            title = "Delete setlist?",
+            confirmLabel = "Delete",
+            onConfirm = {
+                performAction(
+                    action = { repository.deleteSetlist(candidate.id, organizationId) },
+                    selectIdAfter = if (selectedSetlist?.id == candidate.id) null else selectedSetlist?.id
+                )
+                if (selectedSetlist?.id == candidate.id) {
+                    selectedSetlist = null
+                    selectedItems = emptyList()
                 }
-            }
-        )
+                deleteCandidate = null
+            },
+            onDismissRequest = { deleteCandidate = null },
+            loading = saving,
+            destructive = true
+        ) {
+            Text("\"${candidate.name}\" and its song order will be deleted. The songs in your team library will not be affected.")
+        }
     }
 }
 
@@ -814,23 +791,21 @@ private fun SongSetlistSongPickerDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (includeSetlistDetails) {
-                    OutlinedTextField(
+                    UnityHubLabeledTextField(
                         value = name,
                         onValueChange = onNameChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Setlist name *") },
-                        singleLine = true,
+                        label = "Setlist name *",
                         enabled = !saving
                     )
-                    OutlinedTextField(
+                    UnityHubLabeledTextField(
                         value = description,
                         onValueChange = onDescriptionChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Notes / theme (optional)") },
+                        label = "Notes / theme (optional)",
                         minLines = 2,
                         maxLines = 3,
+                        singleLine = false,
                         enabled = !saving,
-                        supportingText = { Text("${description.length}/500") }
+                        supportingText = "${description.length}/500"
                     )
                 }
                 Text(
@@ -842,12 +817,10 @@ private fun SongSetlistSongPickerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
-                OutlinedTextField(
+                UnityHubSearchField(
                     value = search,
                     onValueChange = onSearchChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Search songs") },
-                    singleLine = true,
+                    label = "Search songs",
                     enabled = !saving
                 )
                 LazyColumn(

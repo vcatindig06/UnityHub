@@ -1,5 +1,16 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubMetricCard
+import com.unityhub.app.ui.components.UnityHubSearchField
+import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubSectionHeader
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -122,29 +133,32 @@ fun AssignmentOverviewScreen(
         }
 
         item {
-            Card(
+            UnityHubSurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                contentPadding = PaddingValues(14.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AssignmentSummaryValue("Awaiting", awaitingCount, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
-                    AssignmentSummaryValue("Confirmed", confirmedCount, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    AssignmentSummaryValue("Can't serve", declinedCount, MaterialTheme.colorScheme.error, Modifier.weight(1f))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    UnityHubSectionHeader(
+                        title = "Response summary",
+                        supportingText = "${upcomingEntries.size} upcoming assigned roles"
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AssignmentSummaryValue("Awaiting", awaitingCount, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                        AssignmentSummaryValue("Confirmed", confirmedCount, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                        AssignmentSummaryValue("Can't serve", declinedCount, MaterialTheme.colorScheme.error, Modifier.weight(1f))
+                    }
                 }
             }
         }
 
         item {
-            OutlinedTextField(
+            UnityHubSearchField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Search member, role or service") },
-                singleLine = true
+                label = "Search member, role or service"
             )
         }
 
@@ -154,10 +168,10 @@ fun AssignmentOverviewScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 AssignmentResponseFilter.values().forEach { filter ->
-                    FilterChip(
+                    UnityHubFilterChip(
+                        label = filter.label,
                         selected = selectedFilter == filter,
-                        onClick = { selectedFilter = filter },
-                        label = { Text(filter.label) }
+                        onClick = { selectedFilter = filter }
                     )
                 }
             }
@@ -165,48 +179,36 @@ fun AssignmentOverviewScreen(
 
         if (loading && entries.isEmpty()) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 22.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                }
+                UnityHubLoadingState(
+                    label = "Loading assignments",
+                    modifier = Modifier.padding(vertical = 18.dp),
+                    centered = true
+                )
             }
         } else if (error.isNotBlank() && entries.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(16.dp)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(error, color = MaterialTheme.colorScheme.error)
-                        Button(onClick = { reload() }, enabled = !loading) {
-                            Text("Try again")
-                        }
-                    }
-                }
+                UnityHubInlineFeedback(
+                    message = error,
+                    tone = UnityHubFeedbackTone.Error,
+                    actionLabel = "Try again",
+                    onAction = { reload() }
+                )
             }
         } else if (upcomingEntries.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(16.dp)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("No upcoming assignments", fontWeight = FontWeight.SemiBold)
-                    }
-                }
+                UnityHubEmptyState(
+                    title = "No upcoming assignments",
+                    description = "New team assignments will appear here.",
+                    centered = false
+                )
             }
         } else if (visibleEntries.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(16.dp)) {
-                    Text(
-                        "No assignments match this search or response filter.",
-                        modifier = Modifier.padding(18.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                UnityHubEmptyState(
+                    title = "No matching assignments",
+                    description = "Try a different search or response filter.",
+                    centered = false
+                )
             }
         } else {
             items(visibleEntries, key = { it.assignment.id }) { entry ->
@@ -219,7 +221,12 @@ fun AssignmentOverviewScreen(
 
         if (error.isNotBlank() && entries.isNotEmpty()) {
             item {
-                Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                UnityHubInlineFeedback(
+                    message = error,
+                    tone = UnityHubFeedbackTone.Error,
+                    actionLabel = "Retry",
+                    onAction = { reload() }
+                )
             }
         }
     }
@@ -232,10 +239,12 @@ private fun AssignmentSummaryValue(
     color: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value.toString(), style = MaterialTheme.typography.titleLarge, color = color, fontWeight = FontWeight.SemiBold)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    UnityHubMetricCard(
+        label = label,
+        value = value.toString(),
+        accentColor = color,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -249,19 +258,18 @@ private fun AssignmentOverviewCard(
         "declined" -> "Can't serve"
         else -> "Awaiting response"
     }
-    val responseColor = when (responseStatus) {
-        "confirmed" -> MaterialTheme.colorScheme.primary
-        "declined" -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.tertiary
+    val responseTone = when (responseStatus) {
+        "confirmed" -> UnityHubFeedbackTone.Success
+        "declined" -> UnityHubFeedbackTone.Error
+        else -> UnityHubFeedbackTone.Warning
     }
 
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        contentPadding = PaddingValues(15.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(15.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(
@@ -276,12 +284,7 @@ private fun AssignmentOverviewCard(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
-                Text(
-                    responseLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = responseColor,
-                    fontWeight = FontWeight.SemiBold
-                )
+                UnityHubStatusChip(label = responseLabel, tone = responseTone)
             }
             Text(
                 "${entry.memberDisplayName} · ${entry.assignment.roleLabel}",

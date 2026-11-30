@@ -1,6 +1,13 @@
 package com.unityhub.app.ui
 import com.unityhub.app.ui.components.UnityHubPrimaryButton
 import com.unityhub.app.ui.components.UnityHubSearchField
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubSectionHeader
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -509,53 +516,36 @@ fun SongLibraryScreen(
         ) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Song library", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text(
-                                "${songs.size} songs in your team library",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (canEdit) {
-                            UnityHubPrimaryButton(
-                                label = "Add",
-                                onClick = { startNewSong() },
-                                enabled = !saving,
-                                leadingIcon = Icons.Default.Add
-                            )
-                        }
-                    }
+                    UnityHubSectionHeader(
+                        title = "Song library",
+                        supportingText = "${songs.size} songs in your team library",
+                        actionLabel = if (canEdit) "Add song" else null,
+                        actionEnabled = !saving,
+                        onAction = { startNewSong() }
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = true,
                             onClick = { showSetlists = false },
-                            label = { Text("Songs") }
+                            label = "Songs"
                         )
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = false,
                             onClick = { showSetlists = true },
-                            label = { Text("Setlists") }
+                            label = "Setlists"
                         )
                     }
                     if (usingOfflineCopy) {
                         Spacer(Modifier.height(8.dp))
-                        Card(
+                        UnityHubSurfaceCard(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer
-                            )
+                            contentPadding = PaddingValues(12.dp),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer
                         ) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("Offline copy · Read only", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 Text(
                                     lastSyncedAtMillis?.let(::formatOfflineSyncTime)
@@ -592,16 +582,16 @@ fun SongLibraryScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = !favoriteFilter,
                             onClick = { favoriteFilter = false },
-                            label = { Text("All songs") }
+                            label = "All songs"
                         )
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = favoriteFilter,
                             onClick = { favoriteFilter = true },
                             enabled = !usingOfflineCopy,
-                            label = { Text("Favorites (" + favoriteCount + ")") }
+                            label = "Favorites (" + favoriteCount + ")"
                         )
                     }
                     Row(
@@ -610,7 +600,7 @@ fun SongLibraryScreen(
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
                         Box {
-                            FilterChip(selected = categoryFilter != null, onClick = { categoryFilterMenuExpanded = true }, label = { Text(categoryFilter ?: "Categories") })
+                            UnityHubFilterChip(selected = categoryFilter != null, onClick = { categoryFilterMenuExpanded = true }, label = categoryFilter ?: "Categories")
                             DropdownMenu(expanded = categoryFilterMenuExpanded, onDismissRequest = { categoryFilterMenuExpanded = false }) {
                                 DropdownMenuItem(text = { Text("All categories") }, onClick = { categoryFilter = null; categoryFilterMenuExpanded = false })
                                 songs.mapNotNull { ChordProParser.parse(it.chordpro).category?.takeIf(String::isNotBlank) }.distinct().sorted().forEach { option ->
@@ -640,61 +630,53 @@ fun SongLibraryScreen(
                     }
                     if (favoriteError.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        Text(
-                            favoriteError,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
+                        UnityHubInlineFeedback(
+                            message = favoriteError,
+                            tone = UnityHubFeedbackTone.Error
                         )
                     }
                     if (error.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
-                        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        UnityHubInlineFeedback(
+                            message = error,
+                            tone = UnityHubFeedbackTone.Error,
+                            actionLabel = "Retry",
+                            onAction = { reload() }
+                        )
                     }
                 }
             }
             if (loading || filteringSongs) {
                 item {
-                    Column(
-                        Modifier.fillMaxWidth().padding(32.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CircularProgressIndicator(Modifier.size(28.dp))
-                        Text(
-                            if (loading) "Loading songs…" else "Searching song library…",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    UnityHubLoadingState(
+                        label = if (loading) "Loading songs…" else "Searching song library…",
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        centered = true
+                    )
                 }
             } else if (filteredSongs.isEmpty()) {
                 item {
-                    Column(Modifier.fillMaxWidth().padding(28.dp)) {
-                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            when {
-                                songs.isEmpty() -> "Your song library is empty"
-                                favoriteFilter -> "No favorite songs yet"
-                                else -> "No matching songs"
-                            }
-                        )
-                        Text(
-                            when {
-                                songs.isEmpty() && canEdit -> "Add a song manually or import a ChordPro file to start building your team's chart library."
-                                songs.isEmpty() -> "A song editor or administrator can add songs for your team."
-                                favoriteFilter -> "Tap the star beside any song to save it to your personal favorites."
-                                else -> "Try another title, artist, key, or time signature."
-                            },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                    UnityHubEmptyState(
+                        title = when {
+                            songs.isEmpty() -> "Your song library is empty"
+                            favoriteFilter -> "No favorite songs yet"
+                            else -> "No matching songs"
+                        },
+                        description = when {
+                            songs.isEmpty() && canEdit -> "Add a song manually or import a ChordPro file to start building your team's chart library."
+                            songs.isEmpty() -> "A song editor or administrator can add songs for your team."
+                            favoriteFilter -> "Tap the star beside any song to save it to your personal favorites."
+                            else -> "Try another title, artist, key, or time signature."
+                        },
+                        actionLabel = if (songs.isEmpty() && canEdit) "Add song" else null,
+                        onAction = if (songs.isEmpty() && canEdit) ({ startNewSong() }) else null
+                    )
                 }
             } else {
                 items(filteredSongs, key = { it.id }) { song ->
-                    Card(
+                    UnityHubSurfaceCard(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        shape = RoundedCornerShape(16.dp)
+                        contentPadding = PaddingValues(0.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),

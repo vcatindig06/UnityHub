@@ -3,6 +3,9 @@ import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
 import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubListItem
+import com.unityhub.app.ui.components.UnityHubSelectableCard
+import com.unityhub.app.ui.components.UnityHubStatusChip
 
 import android.content.Context
 import android.Manifest
@@ -1064,35 +1067,27 @@ fun TeamChatScreen(
                             else -> entry.members.mapNotNull { membersByUserId[it.userId]?.displayName }
                                 .take(4).joinToString(" · ")
                         }
-                        Card(
-                            modifier = Modifier.fillMaxWidth().clickable {
+                        val unreadCount = unreadByConversation[conversation.id] ?: 0
+                        UnityHubSelectableCard(
+                            selected = conversation.id == activeConversationId,
+                            onClick = {
                                 activeConversationId = conversation.id
                                 showConversationList = false
                             },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (conversation.id == activeConversationId) {
-                                    MaterialTheme.colorScheme.secondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                }
-                            )
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(title, style = MaterialTheme.typography.titleSmall)
-                                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                val unreadCount = unreadByConversation[conversation.id] ?: 0
-                                if (unreadCount > 0) {
-                                    Text(
-                                        if (unreadCount == 1) "1 unread message" else "$unreadCount unread messages",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
+                            UnityHubListItem(
+                                title = title,
+                                subtitle = subtitle,
+                                trailingContent = if (unreadCount > 0) {
+                                    {
+                                        UnityHubStatusChip(
+                                            label = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                            tone = UnityHubFeedbackTone.Success
+                                        )
+                                    }
+                                } else null
+                            )
                         }
                     }
                 }

@@ -1,5 +1,18 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubSectionDivider
+
+import com.unityhub.app.ui.components.UnityHubExpandableCard
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubInfoRow
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubSettingsToggle
+import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,7 +35,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DarkMode
@@ -35,10 +47,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -300,42 +309,45 @@ fun AccountSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "Your account",
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            UnityHubSectionHeader(title = "Your account")
         }
 
         if (profileLoading) {
             item {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
+                UnityHubLoadingState(
+                    label = "Loading account details",
+                    modifier = Modifier.padding(vertical = 20.dp),
+                    centered = true
+                )
             }
         }
 
         profile?.let { account ->
             item {
-                Card(
+                UnityHubSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    contentPadding = PaddingValues(16.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(account.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(account.email.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                account.displayName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                account.email.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            UnityHubStatusChip(label = role)
                         }
                         TextButton(
                             onClick = {
@@ -352,37 +364,19 @@ fun AccountSettingsScreen(
 
         if (errorMessage.isNotBlank()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(
-                        errorMessage,
-                        modifier = Modifier.padding(14.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+                UnityHubInlineFeedback(
+                    message = errorMessage,
+                    tone = UnityHubFeedbackTone.Error
+                )
             }
         }
 
         if (noticeMessage.isNotBlank()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(
-                        noticeMessage,
-                        modifier = Modifier.padding(14.dp),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+                UnityHubInlineFeedback(
+                    message = noticeMessage,
+                    tone = UnityHubFeedbackTone.Success
+                )
             }
         }
 
@@ -411,7 +405,7 @@ fun AccountSettingsScreen(
                     Text("Edit profile details", modifier = Modifier.padding(start = 8.dp))
                 }
 
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 Text("Login & Security", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("Update the password used to sign in to UnityHub.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(
@@ -425,7 +419,7 @@ fun AccountSettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Change password") }
 
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 Text("Session Controls", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -464,10 +458,10 @@ fun AccountSettingsScreen(
                         "light" to "Light",
                         "dark" to "Dark"
                     ).forEach { (value, label) ->
-                        FilterChip(
+                        UnityHubFilterChip(
+                            label = label,
                             selected = themeMode == value,
-                            onClick = { onThemeModeChanged(value) },
-                            label = { Text(label) }
+                            onClick = { onThemeModeChanged(value) }
                         )
                     }
                 }
@@ -481,7 +475,7 @@ fun AccountSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 Text("Font size", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("Adjust text throughout the app.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -491,10 +485,10 @@ fun AccountSettingsScreen(
                         1.1f to "Large",
                         1.2f to "Extra large"
                     ).forEach { (scale, label) ->
-                        FilterChip(
+                        UnityHubFilterChip(
+                            label = label,
                             selected = kotlin.math.abs(fontScale - scale) < 0.01f,
-                            onClick = { onFontScaleChanged(scale) },
-                            label = { Text(label) }
+                            onClick = { onFontScaleChanged(scale) }
                         )
                     }
                 }
@@ -536,7 +530,7 @@ fun AccountSettingsScreen(
                     checked = updatesPushEnabled,
                     onCheckedChange = { updateNotificationCategory("app_updates", it) }
                 )
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 OutlinedButton(
                     onClick = {
                         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -590,7 +584,7 @@ fun AccountSettingsScreen(
                     value = latestRelease?.versionName ?: "Not checked"
                 )
 
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 Text("Help & Feedback", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 OutlinedButton(onClick = { showFaqDialog = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Frequently asked questions")
@@ -612,7 +606,7 @@ fun AccountSettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Report a bug") }
 
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 Text("Legal & Policies", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 OutlinedButton(onClick = { showLegalDialog = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Terms, privacy & open-source notices")
@@ -725,15 +719,33 @@ fun AccountSettingsScreen(
                     )
                 } else {
                     history.forEach { release ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        UnityHubSurfaceCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(12.dp)
                         ) {
-                            Text(
-                                "Version ${release.versionName}",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Version ${release.versionName}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                when {
+                                    release.versionCode == BuildConfig.VERSION_CODE ->
+                                        UnityHubStatusChip(
+                                            label = "Installed",
+                                            tone = UnityHubFeedbackTone.Success
+                                        )
+                                    release.versionCode == latestRelease?.versionCode ->
+                                        UnityHubStatusChip(
+                                            label = "Latest",
+                                            tone = UnityHubFeedbackTone.Neutral
+                                        )
+                                }
+                            }
                             if (release.releasedAt.isNotBlank()) {
                                 Text(
                                     release.releasedAt,
@@ -992,35 +1004,15 @@ private fun SettingsSection(
     var expanded by rememberSaveable(title) {
         mutableStateOf(title == "ACCOUNT MANAGEMENT")
     }
-    Card(
+    UnityHubExpandableCard(
+        title = title,
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        leadingContent = icon
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                icon()
-                Text(
-                    title,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Icon(
-                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) "Collapse $title" else "Expand $title",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (expanded) {
-                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                content()
-            }
-        }
+        Spacer(Modifier.height(8.dp))
+        content()
     }
 }
 
@@ -1031,29 +1023,17 @@ private fun NotificationCategoryToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
+    UnityHubSettingsToggle(
+        title = title,
+        description = description,
+        checked = checked,
+        onCheckedChange = onCheckedChange
+    )
 }
 
 @Composable
 private fun SettingsValueRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontWeight = FontWeight.Medium)
-    }
+    UnityHubInfoRow(label = label, value = value)
 }
 
 private fun initials(displayName: String): String =

@@ -1,5 +1,14 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubConfirmDialog
+import com.unityhub.app.ui.components.UnityHubLabeledTextField
+
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,32 +71,25 @@ internal fun ServiceTemplateLibraryDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (errorMessage.isNotBlank()) {
-                    Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    UnityHubInlineFeedback(
+                        message = errorMessage,
+                        tone = UnityHubFeedbackTone.Error
+                    )
                 }
                 when {
                     loading && templates.isEmpty() -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            CircularProgressIndicator(Modifier.size(26.dp))
-                        }
+                        UnityHubLoadingState(
+                            label = "Loading templates",
+                            modifier = Modifier.padding(vertical = 16.dp),
+                            centered = true
+                        )
                     }
                     templates.isEmpty() -> {
-                        Card {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text("No templates saved yet", fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "Open a service with a setlist and choose “Save as template” to create your first reusable order.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        UnityHubEmptyState(
+                            title = "No templates saved yet",
+                            description = "Save a service setlist as a template to reuse it in another service.",
+                            centered = false
+                        )
                     }
                     else -> {
                         LazyColumn(
@@ -95,9 +97,11 @@ internal fun ServiceTemplateLibraryDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(templates, key = { it.id }) { template ->
-                                Card {
+                                UnityHubSurfaceCard(
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp)
+                                ) {
                                     Column(
-                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                         verticalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Text(template.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -158,25 +162,19 @@ internal fun ServiceTemplateLibraryDialog(
     }
 
     deleteTarget?.let { template ->
-        AlertDialog(
-            onDismissRequest = { if (!saving) deleteTarget = null },
-            title = { Text("Delete template?") },
-            text = {
-                Text("“${template.name}” and its saved setlist items will be permanently deleted. Existing services that used this template will not be changed.")
+        UnityHubConfirmDialog(
+            title = "Delete template?",
+            confirmLabel = "Delete template",
+            onConfirm = {
+                onDelete(template.id)
+                deleteTarget = null
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onDelete(template.id)
-                        deleteTarget = null
-                    },
-                    enabled = !saving
-                ) { Text("Delete template") }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteTarget = null }, enabled = !saving) { Text("Cancel") }
-            }
-        )
+            onDismissRequest = { deleteTarget = null },
+            loading = saving,
+            destructive = true
+        ) {
+            Text("“${template.name}” and its saved setlist items will be permanently deleted. Existing services that used this template will not be changed.")
+        }
     }
 }
 
@@ -195,23 +193,22 @@ private fun RenameServiceTemplateDialog(
         title = { Text("Rename template") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = name,
                     onValueChange = { name = it.take(100) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Template name") },
-                    supportingText = { Text("${name.trim().length}/100 · Use 2–100 characters") },
+                    label = "Template name",
+                    supportingText = "${name.trim().length}/100 · Use 2–100 characters",
                     singleLine = true,
                     enabled = !saving,
                     isError = name.trim().length !in 2..100
                 )
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = description,
                     onValueChange = { description = it.take(500) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Description (optional)") },
-                    supportingText = { Text("${description.length}/500") },
+                    label = "Description (optional)",
+                    supportingText = "${description.length}/500",
                     minLines = 2,
+                    singleLine = false,
                     enabled = !saving
                 )
             }
@@ -251,27 +248,29 @@ internal fun SaveServiceTemplateDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = name,
                     onValueChange = { name = it.take(100) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Template name *") },
-                    supportingText = { Text("${name.trim().length}/100 characters") },
+                    label = "Template name *",
+                    supportingText = "${name.trim().length}/100 characters",
                     singleLine = true,
                     enabled = !saving,
                     isError = name.isNotBlank() && name.trim().length !in 2..100
                 )
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = description,
                     onValueChange = { description = it.take(500) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Description (optional)") },
-                    supportingText = { Text("${description.length}/500 characters") },
+                    label = "Description (optional)",
+                    supportingText = "${description.length}/500 characters",
                     minLines = 2,
+                    singleLine = false,
                     enabled = !saving
                 )
                 if (errorMessage.isNotBlank()) {
-                    Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    UnityHubInlineFeedback(
+                        message = errorMessage,
+                        tone = UnityHubFeedbackTone.Error
+                    )
                 }
             }
         },
@@ -311,16 +310,26 @@ internal fun ServiceTemplatePickerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (errorMessage.isNotBlank()) {
-                    Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    UnityHubInlineFeedback(
+                        message = errorMessage,
+                        tone = UnityHubFeedbackTone.Error
+                    )
                 }
                 when {
                     loading && templates.isEmpty() -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                            horizontalArrangement = Arrangement.Center
-                        ) { CircularProgressIndicator(Modifier.size(26.dp)) }
+                        UnityHubLoadingState(
+                            label = "Loading templates",
+                            modifier = Modifier.padding(vertical = 16.dp),
+                            centered = true
+                        )
                     }
-                    templates.isEmpty() -> Text("No saved templates are available for this team.")
+                    templates.isEmpty() -> {
+                        UnityHubEmptyState(
+                            title = "No saved templates",
+                            description = "Ask a team administrator to save a service setlist as a reusable template.",
+                            centered = false
+                        )
+                    }
                     else -> LazyColumn(
                         modifier = Modifier.heightIn(max = 400.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -361,22 +370,15 @@ internal fun ConfirmApplyTemplateDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("Apply this template?") },
-        text = {
-            Text(
-                "Append $itemCount items from “${template.name}” to “$targetServiceTitle”? Existing setlist items will remain in place. Song links, custom item details, notes, durations, and saved ChordPro snapshots will be retained."
-            )
-        },
-        confirmButton = {
-            Button(onClick = onConfirm, enabled = !saving) {
-                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text("Apply template")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
-        }
-    )
+    UnityHubConfirmDialog(
+        title = "Apply this template?",
+        confirmLabel = "Apply template",
+        onConfirm = onConfirm,
+        onDismissRequest = onDismiss,
+        loading = saving
+    ) {
+        Text(
+            "Append $itemCount items from “${template.name}” to “$targetServiceTitle”? Existing setlist items will remain in place. Song links, custom item details, notes, durations, and saved ChordPro snapshots will be retained."
+        )
+    }
 }

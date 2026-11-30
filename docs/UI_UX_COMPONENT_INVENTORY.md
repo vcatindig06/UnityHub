@@ -28,7 +28,7 @@ The shared components live in `app/src/main/java/com/unityhub/app/ui/components/
 | Component | Use |
 |---|---|
 | `UnityHubSectionHeader` | Shared section title, optional supporting line and optional action |
-| `UnityHubSurfaceCard` | Low-elevation surface card with standard border, shape and content inset |
+| `UnityHubSurfaceCard` | Low-elevation surface card with standard border, shape, content inset and optional semantic container color |
 | `UnityHubStatusChip` | Compact label for role, status or state |
 | `UnityHubInlineFeedback` | Inline neutral, success, warning, offline or error feedback with optional action |
 | `UnityHubEmptyState` | Factual empty-state title, optional description and next action |
@@ -36,6 +36,15 @@ The shared components live in `app/src/main/java/com/unityhub/app/ui/components/
 | `UnityHubSearchField` | Labeled search input with leading search icon and accessible clear action |
 | `UnityHubPrimaryButton` | Primary filled action with loading and disabled states |
 | `UnityHubIconButton` | Icon-only action with required accessible description and 48 dp minimum target |
+| `UnityHubMetricCard` | Compact value/label card for dashboard, assignment and member metrics |
+| `UnityHubSettingsToggle` | Standard settings row with a description and native switch |
+| `UnityHubInfoRow` | Aligned read-only label/value pair for account and detail screens |
+| `UnityHubFilterChip` | Shared 48 dp minimum filter chip with Material 3 selected semantics |
+| `UnityHubLabeledTextField` | Labeled form field with validation, supporting text, placeholders, keyboard options and visual transformations |
+| `UnityHubSectionDivider` | Quiet theme-aware divider between related settings groups |
+| `UnityHubConfirmDialog` | Shared confirmation dialog with destructive styling, loading state and gated dismiss/confirm actions |
+| `UnityHubAvatar` | Circular member/profile identity with photo, initials or person-icon fallback |\n| `UnityHubListItem` | Consistent one/two-line list row with optional leading and trailing slots |\n| `UnityHubActionRow` | Touch-friendly icon-and-label secondary or destructive action |\n| `UnityHubSelectableCard` | Theme-aware selectable surface with explicit selected border; used for conversation selection |
+| `UnityHubStatusChip` | Compact semantic state label; used for unread notification and conversation counts |\n| `UnityHubExpandableCard` | Controlled expandable card with accessible expand/collapse action and optional leading slot |
 | `UnityHubSpacing` | Shared spacing tokens |
 | `UnityHubFeedbackTone` | Semantic feedback tone enum |
 
@@ -132,7 +141,10 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 ## 13. Calendar, service planning and tasks
 
 - Month/week/day/agenda calendars, event detail/editor, RSVP and attendance.
-- Service plans, run sheets, templates, rehearsal schedules and assignment views.
+- Service plans use shared section headers, search fields, status/view filter chips, service cards, status chips, inline error feedback, loading and empty states.
+- Service calendar day cards use shared surfaces and semantic status chips; selected-day empty states use the shared surface pattern.
+- Service detail uses shared offline/read-only surfaces, notes cards, run-sheet summary surfaces, setlist item cards, loading and permission-aware empty states. Team assignment sections use shared section headers, surface cards, semantic response chips, loading/empty/error feedback and shared ministry-role filter chips while retaining offline snapshots and assignment actions. Rehearsal list/calendar filters, cards, retry feedback and empty/loading states use the same shared component library.
+- Service plans, run sheets, templates, rehearsal schedules and assignment views retain their existing scheduling, editing, attendance and assignment behavior.
 - Task/checklist, status, priority, due date, assignment, completion progress and history.
 - Timeline and drag/reorder patterns only where they improve the planning workflow.
 
@@ -193,16 +205,28 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 
 | Screen / area | Shared components and patterns |
 |---|---|
-| Home | Section headers, metric cards, role/status chip, loading/empty/error feedback, pull-to-refresh |
-| Songs / Setlists | Primary action, search field, tabs/filters, status and offline states, empty/loading/feedback |
-| Services / Rehearsals | Headers, cards, filters, assignment states, offline/error feedback |
-| Team | Section header, search field, member rows, role/status chips, confirmation and feedback |
-| Team Chat | Conversation/message states, loading/empty/error feedback, composer and touch-friendly actions |
+| Home | Section headers, metric cards, shared service/assignment surface cards, semantic response and service-status chips, loading/empty/error feedback, pull-to-refresh |
+| Songs / Setlists | Shared search field, reusable filter chips, surface cards, semantic offline status surface, inline error feedback with retry, shared loading/empty states, permission-aware Add Song empty-state action |
+| Services / Rehearsals | Shared service surfaces/status, search, view/status filters, empty/loading/error feedback, standard create/edit fields and shared copy confirmations |
+| Team | Shared member/position surfaces, role and ownership status chips, search, position/sort filters, ownership-transfer surface, join-request section and empty state, loading/error feedback, validated position fields and role/removal confirmations |
+| Team Chat | Shared selectable conversation cards, list rows, unread count chips, message states, loading/empty/error feedback, composer and touch-friendly actions |
 | Community / Shared files | Search, category filters, file cards, upload progress, preview and confirmation |
-| Notifications | Unread badge, filter chips, inline errors, loading and empty states |
-| Profile | Avatar, profile sections, edit actions, activity loading/error/empty states |
+| Notifications | Shared bordered surface cards, semantic unread chips, filter chips, inline errors, loading and empty states |
+| Profile | Shared profile surfaces, section headers/dividers, role and ministry-position chips, social-link list rows, contribution metric cards, activity filters, loading/error/empty states and profile edit actions |
 | Settings / Account | Fields, toggles, selectors, section headers and destructive confirmation |
+| Account Settings | Shared account identity surface and role chip, reusable expandable section surfaces, shared appearance/font-size filter chips, settings toggles, aligned account values, standardized installed/latest release cards, loading/error/success feedback |
+| Assignment Overview | Shared response-summary surface and section header, metric cards, search, response filters, status chips, assignment cards and empty/loading/error feedback |
+| Service Assignments | Shared section header, assignment surface cards, response status chips, offline/error feedback, loading and permission-aware empty states, shared ministry-role selection chips |
+| Member Profile | Shared profile surface with consistent role and ministry-position chips, participation metric cards, semantic service/rehearsal status chips, activity empty states and loading/error feedback |
+| Rehearsals / Calendar | Shared rehearsal surfaces, search field, time/status/view filter chips, inline retry feedback, loading and permission-aware empty states; shared rehearsal list cards and calendar empty state |
+| Setlists / Templates | Shared search, access/status labels, surface cards, fields, destructive confirmations, empty/loading/error feedback and dialog states |
+| Offline Workspace | Shared offline status chip and surface card, preserving cached read-only behavior |
+| Song Chart | Shared performance-settings surface, chart-loading, chart-error and empty-chart feedback |
 | Authentication | Labeled fields, validation, primary action, loading and recovery feedback |
+
+### Songs library implementation note
+
+The Songs library screen now uses the shared section header, filter chips, surface cards, inline error feedback, loading state, and empty state. The offline-copy notice retains its semantic container color and read-only explanation. The empty-library action is shown only to members with song-edit permission. Search, sorting, category filtering, favorites, import, song editing/deletion, chart opening, and offline behavior remain on their existing handlers.
 
 ## 22. Regression and release checklist
 

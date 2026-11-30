@@ -1,4 +1,6 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubListItem
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import com.unityhub.app.ui.components.UnityHubPrimaryButton
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubSectionHeader
@@ -473,92 +475,71 @@ fun SharedFilesScreen(
                 }
             } else {
                 items(visibleFiles, key = { it.id }) { file ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable { openFile(file) },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
+                    UnityHubSurfaceCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(0.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier.size(42.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.InsertDriveFile,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(25.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(
-                                    file.fileName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2
-                                )
-                                Text(
-                                    "${SharedFileCategory.fromKey(file.category).label} · ${formatSharedFileSize(file.fileSize)} · ${membersByUserId[file.uploaderId]?.displayName ?: "Team member"}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2
-                                )
-                            }
-                            if (SharedFilePreviewRules.canManage(file, userId)) {
-                                Box {
-                                    IconButton(onClick = { fileMenuId = file.id }) {
-                                        Icon(
-                                            Icons.Default.MoreVert,
-                                            contentDescription = "Manage ${file.fileName}"
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = fileMenuId == file.id,
-                                        onDismissRequest = { fileMenuId = null }
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Rename or change category") },
-                                            leadingIcon = {
-                                                Icon(Icons.Default.Edit, contentDescription = null)
-                                            },
-                                            onClick = {
-                                                fileMenuId = null
-                                                editFileName = file.fileName
-                                                editCategory = SharedFileCategory.fromKey(file.category).key
-                                                editingFile = file
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Delete file") },
-                                            leadingIcon = {
-                                                Icon(Icons.Default.Delete, contentDescription = null)
-                                            },
-                                            onClick = {
-                                                fileMenuId = null
-                                                pendingDelete = file
-                                            }
-                                        )
-                                    }
+                        UnityHubListItem(
+                            title = file.fileName,
+                            subtitle = "${SharedFileCategory.fromKey(file.category).label} · ${formatSharedFileSize(file.fileSize)} · ${membersByUserId[file.uploaderId]?.displayName ?: "Team member"}",
+                            onClick = { openFile(file) },
+                            leadingContent = {
+                                Box(
+                                    modifier = Modifier.size(42.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.InsertDriveFile,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(25.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
                                 }
-                            } else if (openingFileId == file.id) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(
-                                    Icons.Default.OpenInNew,
-                                    contentDescription = "Open ${file.fileName}",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            },
+                            trailingContent = {
+                                if (SharedFilePreviewRules.canManage(file, userId)) {
+                                    Box {
+                                        IconButton(onClick = { fileMenuId = file.id }) {
+                                            Icon(
+                                                Icons.Default.MoreVert,
+                                                contentDescription = "Manage ${file.fileName}"
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = fileMenuId == file.id,
+                                            onDismissRequest = { fileMenuId = null }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Rename or change category") },
+                                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                                onClick = {
+                                                    fileMenuId = null
+                                                    editFileName = file.fileName
+                                                    editCategory = SharedFileCategory.fromKey(file.category).key
+                                                    editingFile = file
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Delete file") },
+                                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                                                onClick = {
+                                                    fileMenuId = null
+                                                    pendingDelete = file
+                                                }
+                                            )
+                                        }
+                                    }
+                                } else if (openingFileId == file.id) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(
+                                        Icons.Default.OpenInNew,
+                                        contentDescription = "Open ${file.fileName}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                        }
+                        )
                     }
                 }
             }

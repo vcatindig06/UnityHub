@@ -1,4 +1,16 @@
 package com.unityhub.app.ui
+
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSearchField
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
+import com.unityhub.app.ui.components.UnityHubConfirmDialog
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubLabeledTextField
+import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 
 import android.app.DatePickerDialog
@@ -450,21 +462,18 @@ fun ServicePlanningScreen(
                     }
                 }
                 if (usingOfflineCopy) {
-                    Card(
+                    UnityHubSurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = androidx.compose.material3.CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer
-                        )
+                        contentPadding = PaddingValues(12.dp)
                     ) {
                         Column(
-                            Modifier.fillMaxWidth().padding(12.dp),
+                            Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
                                 "Offline copy · Read only",
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 lastSyncedAtMillis?.let { timestamp ->
@@ -474,13 +483,16 @@ fun ServicePlanningScreen(
                                         .format(java.time.Instant.ofEpochMilli(timestamp))
                                 } ?: "This device has a saved copy of your service plans.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
                 if (error.isNotBlank() && !editorOpen) {
-                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    UnityHubInlineFeedback(
+                        message = error,
+                        tone = UnityHubFeedbackTone.Error
+                    )
                 }
             }
         }
@@ -516,41 +528,28 @@ fun ServicePlanningScreen(
 
         if (loading) {
             item {
-                Column(Modifier.fillMaxWidth().padding(28.dp)) {
-                    CircularProgressIndicator(Modifier.size(28.dp))
-                }
+                UnityHubLoadingState(
+                    label = "Loading services",
+                    modifier = Modifier.padding(vertical = 20.dp),
+                    centered = true
+                )
             }
         } else if (plans.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("No services planned", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (canManage) "Create a service to get started."
-                            else "A team leader can create a service plan.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                UnityHubEmptyState(
+                    title = "No services planned",
+                    description = if (canManage) "Create a service to get started."
+                    else "A team leader can create a service plan.",
+                    centered = false
+                )
             }
         } else {
             item {
-                OutlinedTextField(
+                UnityHubSearchField(
                     value = serviceSearch,
                     onValueChange = { serviceSearch = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Search services") },
-                    placeholder = { Text("Title, date, or notes") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = if (serviceSearch.isNotBlank()) {
-                        {
-                            IconButton(onClick = { serviceSearch = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search")
-                            }
-                        }
-                    } else null
+                    label = "Search services",
+                    enabled = !saving
                 )
             }
             item {
@@ -559,43 +558,33 @@ fun ServicePlanningScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ServicePlanStatusFilter.values().forEach { filter ->
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = serviceStatusFilter == filter,
                             onClick = { serviceStatusFilter = filter },
-                            label = { Text(filter.label) }
+                            label = filter.label
                         )
                     }
                 }
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = calendarView == "month", onClick = { calendarView = "month" }, label = { Text("Month") })
-                    FilterChip(selected = calendarView == "week", onClick = { calendarView = "week" }, label = { Text("Week") })
-                    FilterChip(selected = calendarView == "list", onClick = { calendarView = "list" }, label = { Text("List") })
+                    UnityHubFilterChip(selected = calendarView == "month", onClick = { calendarView = "month" }, label = "Month")
+                    UnityHubFilterChip(selected = calendarView == "week", onClick = { calendarView = "week" }, label = "Week")
+                    UnityHubFilterChip(selected = calendarView == "list", onClick = { calendarView = "list" }, label = "List")
                 }
             }
             if (filteredPlans.isEmpty()) {
                 item {
-                    Card(shape = RoundedCornerShape(18.dp)) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                "No services match these filters.",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            TextButton(
-                                onClick = {
-                                    serviceSearch = ""
-                                    serviceStatusFilter = ServicePlanStatusFilter.ALL
-                                }
-                            ) {
-                                Text("Clear filters")
-                            }
+                    UnityHubEmptyState(
+                        title = "No matching services",
+                        description = "Change your search or status filter to see more services.",
+                        actionLabel = "Clear filters",
+                        centered = false,
+                        onAction = {
+                            serviceSearch = ""
+                            serviceStatusFilter = ServicePlanStatusFilter.ALL
                         }
-                    }
+                    )
                 }
             } else if (calendarView == "list") {
                 items(filteredPlans, key = { it.id }) { plan ->
@@ -635,11 +624,11 @@ fun ServicePlanningScreen(
 
 @Composable
 private fun ServicePlanCard(plan: ServicePlanDto, onClick: () -> Unit) {
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(18.dp)
+        contentPadding = PaddingValues(16.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(plan.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 ServiceStatusLabel(plan.status)
@@ -664,16 +653,12 @@ private fun ServiceStatusLabel(status: String) {
         "cancelled" -> "Cancelled"
         else -> "Draft"
     }
-    Text(
-        label,
-        style = MaterialTheme.typography.labelMedium,
-        color = when (status) {
-            "published" -> MaterialTheme.colorScheme.primary
-            "completed" -> MaterialTheme.colorScheme.secondary
-            "cancelled" -> MaterialTheme.colorScheme.error
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        }
-    )
+    val tone = when (status) {
+        "published", "completed" -> UnityHubFeedbackTone.Success
+        "cancelled" -> UnityHubFeedbackTone.Error
+        else -> UnityHubFeedbackTone.Neutral
+    }
+    UnityHubStatusChip(label = label, tone = tone)
 }
 
 @Composable
@@ -694,12 +679,10 @@ private fun ServicePlanEditorDialog(
         title = { Text(if (plan == null) "Create service" else "Edit service") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = title,
                     onValueChange = { title = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Service title *") },
-                    singleLine = true,
+                    label = "Service title *",
                     enabled = !saving
                 )
                 NativeDatePickerField(
@@ -714,12 +697,12 @@ private fun ServicePlanEditorDialog(
                     enabled = !saving,
                     onValueChange = { time = it }
                 )
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Service notes") },
+                    label = "Service notes",
                     minLines = 2,
+                    singleLine = false,
                     enabled = !saving
                 )
                 if (errorMessage.isNotBlank()) {
@@ -1157,16 +1140,13 @@ private fun ServicePlanDetailScreen(
     ) {
         item {
             if (usingOfflineCopy) {
-                Card(
+                UnityHubSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = androidx.compose.material3.CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    )
+                    contentPadding = PaddingValues(12.dp),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
                         "Offline copy · Read only. This setlist reflects the last successful sync.",
-                        modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
@@ -1191,8 +1171,8 @@ private fun ServicePlanDetailScreen(
 
         if (plan.notes.isNotBlank()) {
             item {
-                Card(shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                UnityHubSurfaceCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Service notes", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         Text(plan.notes, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -1292,15 +1272,18 @@ private fun ServicePlanDetailScreen(
         }
 
         if (loading) {
-            item { CircularProgressIndicator(Modifier.size(26.dp)) }
+            item { UnityHubLoadingState(label = "Loading service order", centered = true) }
         } else if (items.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("Your service order is empty", fontWeight = FontWeight.SemiBold)
-                        Text("Add songs from your library or include prayers, readings and announcements.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
+                UnityHubSurfaceCard {
+                    UnityHubEmptyState(
+                        title = "Your service order is empty",
+                        description = "Add songs from your library or include prayers, readings and announcements.",
+                        actionLabel = if (effectiveCanManage && currentStatus != "completed" && currentStatus != "cancelled") "Add song" else null,
+                        onAction = if (effectiveCanManage && currentStatus != "completed" && currentStatus != "cancelled") {
+                            { songPickerOpen = true }
+                        } else null
+                    )
                 }
             }
         } else {
@@ -1403,7 +1386,14 @@ private fun ServicePlanDetailScreen(
         }
 
         if (error.isNotBlank()) {
-            item { Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            item {
+                UnityHubInlineFeedback(
+                    message = error,
+                    tone = UnityHubFeedbackTone.Error,
+                    actionLabel = "Retry",
+                    onAction = { reload() }
+                )
+            }
         }
         if (!offlineOnly) {
             item { TextButton(onClick = { reload() }, enabled = !loading && !saving) { Text("Refresh setlist") } }
@@ -1425,8 +1415,8 @@ private fun ServicePlanItemCard(
     onEditDuration: () -> Unit,
     onEditNotes: () -> Unit
 ) {
-    Card(shape = RoundedCornerShape(14.dp)) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    UnityHubSurfaceCard(contentPadding = PaddingValues(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(position.toString().padStart(2, '0'), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1472,12 +1462,10 @@ private fun ServicePlanItemCard(
 private fun ServiceRunSheetSummaryCard(
     summary: com.unityhub.app.data.ServiceRunSheetSummary
 ) {
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
+        contentPadding = PaddingValues(14.dp),
+        containerColor = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -1534,15 +1522,15 @@ private fun EditServiceItemNotesDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = notes,
                     onValueChange = { notes = it.take(501) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Notes and cues") },
-                    placeholder = { Text("e.g. Scripture reference, transition cue, or leader reminder") },
-                    supportingText = { Text("${notes.length}/500 characters") },
+                    label = "Notes and cues",
+                    placeholder = "e.g. Scripture reference, transition cue, or leader reminder",
+                    supportingText = "${notes.length}/500 characters",
                     minLines = 3,
                     maxLines = 6,
+                    singleLine = false,
                     enabled = !saving,
                     isError = !validNotes
                 )
@@ -1586,12 +1574,11 @@ private fun EditServiceItemDurationDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = duration,
                     onValueChange = { duration = it.filter(Char::isDigit).take(3) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Duration in minutes") },
-                    supportingText = { Text("Enter 0–600 minutes. Leave blank to remove the duration.") },
+                    label = "Duration in minutes",
+                    supportingText = "Enter 0–600 minutes. Leave blank to remove the duration.",
                     singleLine = true,
                     enabled = !saving,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1662,12 +1649,10 @@ private fun CustomServiceItemDialog(
                         }
                     }
                 }
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = title,
                     onValueChange = { title = it.take(200) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (customSelected) "Custom item name *" else "Item title *") },
-                    singleLine = true,
+                    label = if (customSelected) "Custom item name *" else "Item title *",
                     enabled = !saving
                 )
                 if (customSelected) {
@@ -1677,11 +1662,10 @@ private fun CustomServiceItemDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = duration,
                     onValueChange = { duration = it.filter(Char::isDigit).take(3) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Duration in minutes (optional)") },
+                    label = "Duration in minutes (optional)",
                     singleLine = true,
                     enabled = !saving,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -1774,29 +1758,20 @@ private fun ConfirmCopySetlistDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("Copy this setlist?") },
-        text = {
-            Text(
-                "Copy the ordered setlist from “${sourcePlan.title}” into “${targetPlan.title}”? " +
-                    "Items will be appended after the current items. Existing items will not be removed, " +
-                    "and saved ChordPro chart snapshots will be preserved."
-            )
-        },
-        confirmButton = {
-            Button(onClick = onConfirm, enabled = !saving) {
-                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text("Copy setlist")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
-        }
-    )
+    UnityHubConfirmDialog(
+        title = "Copy this setlist?",
+        confirmLabel = "Copy setlist",
+        onConfirm = onConfirm,
+        onDismissRequest = onDismiss,
+        loading = saving
+    ) {
+        Text(
+            "Copy the ordered setlist from “${sourcePlan.title}” into “${targetPlan.title}”? " +
+                "Items will be appended after the current items. Existing items will not be removed, " +
+                "and saved ChordPro chart snapshots will be preserved."
+        )
+    }
 }
-
-
 
 @Composable
 private fun NativeDatePickerField(
