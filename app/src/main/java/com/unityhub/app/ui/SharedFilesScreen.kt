@@ -248,6 +248,7 @@ fun SharedFilesScreen(
     }
 
     fun deletePendingFile() {
+        if (!canParticipate) return
         val file = pendingDelete ?: return
         scope.launch {
             deletingFileId = file.id
@@ -605,7 +606,7 @@ fun SharedFilesScreen(
         }
     }
 
-    if (editingFile != null) {
+    if (editingFile != null && canParticipate) {
         AlertDialog(
             onDismissRequest = { if (!savingFile) editingFile = null },
             title = { Text("Edit shared file") },
@@ -656,7 +657,7 @@ fun SharedFilesScreen(
         )
     }
 
-    if (pendingDelete != null) {
+    if (pendingDelete != null && canParticipate) {
         AlertDialog(
             onDismissRequest = { if (deletingFileId == null) pendingDelete = null },
             title = { Text("Delete shared file?") },
