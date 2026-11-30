@@ -298,6 +298,21 @@ class TeamChatRepository(private val client: SupabaseClient) {
         )
     }
 
+    suspend fun setGroupMemberRole(conversationId: String, userId: String, memberRole: String) {
+        require(conversationId.isNotBlank() && userId.isNotBlank())
+        require(memberRole in listOf("member", "moderator")) {
+            "Choose a valid group permission."
+        }
+        client.postgrest.rpc(
+            "set_group_chat_member_role",
+            buildJsonObject {
+                put("p_conversation_id", conversationId)
+                put("p_user_id", userId)
+                put("p_member_role", memberRole)
+            }
+        )
+    }
+
     suspend fun loadLatestMessages(
         organizationId: String,
         conversationId: String
