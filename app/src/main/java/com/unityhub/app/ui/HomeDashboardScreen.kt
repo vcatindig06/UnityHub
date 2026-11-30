@@ -689,12 +689,6 @@ private fun UpcomingServiceCard(
         "cancelled" -> "Cancelled"
         else -> "Draft"
     }
-    val statusColor = when (plan.status) {
-        "published" -> MaterialTheme.colorScheme.primary
-        "cancelled" -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
     UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
         contentPadding = PaddingValues(16.dp)
