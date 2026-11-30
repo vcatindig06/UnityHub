@@ -115,7 +115,7 @@ The database value `viewer` is displayed as **Guest**. Existing `worship_leader`
 
 Guest restrictions are enforced by Supabase row-level security, Storage policies, and authenticated conversation functions as well as by the Android interface. Personal account/profile updates, notification read state, and personal song/setlist bookmarks remain scoped to the signed-in member and do not grant write access to shared workspace content.
 
-The migrations `20261130130000_enforce_read_only_guest_permissions.sql` and `20261130131500_apply_app_roles_to_group_administration.sql` apply the read-only boundary to chat messages, reactions, attachments, shared files, service/rehearsal responses, conversation creation, and group administration. Organization Administrators retain full group administration access; the group owner cannot be removed or demoted through member-management actions.
+The migrations `20261130130000_enforce_read_only_guest_permissions.sql`, `20261130131500_apply_app_roles_to_group_administration.sql`, `20261130133000_allow_admin_group_management_without_membership.sql`, and `20261130134500_allow_admin_shared_file_management.sql` apply the read-only boundary to chat messages, reactions, attachments, shared files, service/rehearsal responses, conversation creation, and group administration. Organization Administrators have group-management and shared-file administration authority; group owners remain protected from removal or demotion. Reading private conversation history remains membership-scoped.
 
 ### Member profiles and participation
 
