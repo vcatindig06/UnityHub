@@ -88,6 +88,16 @@ class RehearsalRepository(private val client: SupabaseClient) {
         }.decodeList<RehearsalAssignmentDto>()
             .sortedBy { it.createdAt }
 
+    suspend fun loadAssignmentsForOrganization(
+        organizationId: String
+    ): List<RehearsalAssignmentDto> {
+        require(organizationId.isNotBlank())
+        return client.from("rehearsal_assignments").select {
+            filter { eq("organization_id", organizationId) }
+        }.decodeList<RehearsalAssignmentDto>()
+            .sortedBy { it.createdAt }
+    }
+
     /**
      * Loads attendance rosters for completed rehearsals in one organization-scoped
      * assignment query. Availability responses remain in the roster as unrecorded

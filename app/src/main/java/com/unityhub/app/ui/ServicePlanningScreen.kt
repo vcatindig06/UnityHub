@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.Role
 import com.unityhub.app.data.OfflineServiceCache
 import com.unityhub.app.data.OfflineRehearsalCache
 import com.unityhub.app.data.RehearsalDto
+import com.unityhub.app.data.RehearsalAssignmentDto
 import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.RehearsalRules
 import com.unityhub.app.data.ServiceRehearsalPreparationRules
@@ -801,6 +802,10 @@ private fun ServicePlanDetailScreen(
     val effectiveCanManage = canManage && !usingOfflineCopy
     var items by remember(plan.id) { mutableStateOf<List<ServicePlanItemDto>>(emptyList()) }
     var linkedRehearsals by remember(plan.id) { mutableStateOf<List<RehearsalDto>>(emptyList()) }
+    var linkedRehearsalAssignments by remember(plan.id) {
+        mutableStateOf<Map<String, List<RehearsalAssignmentDto>>>(emptyMap())
+    }
+    var linkedRehearsalRosterLoaded by remember(plan.id) { mutableStateOf(false) }
     var linkedRehearsalsLoading by remember(plan.id) { mutableStateOf(false) }
     var linkedRehearsalsError by remember(plan.id) { mutableStateOf("") }
     var songs by remember(plan.id) { mutableStateOf<List<SongDto>>(emptyList()) }
@@ -872,6 +877,8 @@ private fun ServicePlanDetailScreen(
                     linkedRehearsals = ServiceRehearsalPreparationRules.linkedToService(
                         cachedRehearsals, organizationId, plan.id
                     )
+                    linkedRehearsalAssignments = emptyMap()
+                    linkedRehearsalRosterLoaded = false
                     linkedRehearsalsLoading = false
                     items = offlineCache.loadPlanItems(currentUserId, organizationId, plan.id)
                     songs = emptyList()
@@ -893,6 +900,14 @@ private fun ServicePlanDetailScreen(
                         linkedRehearsals = organizationRehearsals?.let {
                             ServiceRehearsalPreparationRules.linkedToService(it, organizationId, plan.id)
                         }.orEmpty()
+                        val assignments = runCatching {
+                            rehearsalRepository.loadAssignmentsForOrganization(organizationId)
+                        }.getOrNull()
+                        val linkedIds = linkedRehearsals.mapTo(mutableSetOf()) { it.id }
+                        linkedRehearsalAssignments = assignments.orEmpty()
+                            .filter { it.rehearsalId in linkedIds }
+                            .groupBy { it.rehearsalId }
+                        linkedRehearsalRosterLoaded = assignments != null
                         linkedRehearsalsLoading = false
                         items = repository.loadPlanItems(plan.id, organizationId)
                         songs = repository.loadSongs(organizationId)
@@ -916,6 +931,8 @@ private fun ServicePlanDetailScreen(
                         linkedRehearsals = ServiceRehearsalPreparationRules.linkedToService(
                             cachedRehearsals, organizationId, plan.id
                         )
+                        linkedRehearsalAssignments = emptyMap()
+                        linkedRehearsalRosterLoaded = false
                         items = offlineCache.loadPlanItems(currentUserId, organizationId, plan.id)
                         songs = emptyList()
                         savedSongSetlists = emptyList()
@@ -1409,6 +1426,8 @@ private fun ServicePlanDetailScreen(
         item {
             ServiceRehearsalPreparationSection(
                 rehearsals = linkedRehearsals,
+                assignmentsByRehearsal = linkedRehearsalAssignments,
+                rosterSummaryAvailable = linkedRehearsalRosterLoaded,
                 loading = linkedRehearsalsLoading,
                 errorMessage = linkedRehearsalsError,
                 canManage = effectiveCanManage &&
@@ -1633,6 +1652,8 @@ private fun ServicePlanDetailScreen(
 @Composable
 private fun ServiceRehearsalPreparationSection(
     rehearsals: List<RehearsalDto>,
+    assignmentsByRehearsal: Map<String, List<RehearsalAssignmentDto>>,
+    rosterSummaryAvailable: Boolean,
     loading: Boolean,
     errorMessage: String,
     canManage: Boolean,
@@ -1721,6 +1742,21 @@ private fun ServiceRehearsalPreparationSection(
                         if (rehearsal.location.isNotBlank()) {
                             Text(
                                 rehearsal.location,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (rosterSummaryAvailable) {
+                            val summary = RehearsalRosterRules.summary(
+                                assignmentsByRehearsal[rehearsal.id].orEmpty()
+                            )
+                            val responseSummary = if (rehearsal.status == "completed") {
+                                "${summary.attended} attended · ${summary.absent} absent · ${summary.notRecorded} not recorded"
+                            } else {
+                                "${summary.available} available · ${summary.unavailable} unavailable · ${summary.awaiting} awaiting"
+                            }
+                            Text(
+                                "${summary.invited} invited · $responseSummary",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
