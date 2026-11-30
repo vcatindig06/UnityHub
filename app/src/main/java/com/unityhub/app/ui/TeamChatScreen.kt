@@ -1680,13 +1680,14 @@ fun TeamChatScreen(
         )
     }
 
-    pendingGroupRemoval?.let { memberToRemove ->
+    if (canParticipate) pendingGroupRemoval?.let { memberToRemove ->
         AlertDialog(
             onDismissRequest = { pendingGroupRemoval = null },
             title = { Text("Remove ${memberToRemove.displayName}?") },
             text = { Text("They will no longer be able to view or send messages in this group.") },
             confirmButton = {
                 TextButton(onClick = {
+                    if (!canParticipate) return@TextButton
                     val conversationId = activeConversationId
                     pendingGroupRemoval = null
                     if (conversationId != null) {
