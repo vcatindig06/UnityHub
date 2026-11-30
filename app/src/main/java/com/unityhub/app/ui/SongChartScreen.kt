@@ -1,5 +1,11 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -198,9 +204,11 @@ fun SongChartScreen(
             }
         }
         stickyHeader(key = "${song.id}:performance-settings") {
-            Card {
+            UnityHubSurfaceCard(
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
@@ -306,20 +314,16 @@ fun SongChartScreen(
         }
         when {
             isParsingDocument -> item(key = "${song.id}:chart-loading") {
-                Column(Modifier.fillMaxWidth().padding(vertical = 28.dp)) {
-                    CircularProgressIndicator()
-                    Text(
-                        "Preparing chart…",
-                        modifier = Modifier.padding(top = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                UnityHubLoadingState(
+                    label = "Preparing chart",
+                    modifier = Modifier.padding(vertical = 20.dp)
+                )
             }
             documentParseFailed -> item(key = "${song.id}:chart-error") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "UnityHub could not format this saved chart, so its original text is shown below. You can still return to Songs and edit the chart.",
-                        color = MaterialTheme.colorScheme.error
+                    UnityHubInlineFeedback(
+                        message = "UnityHub could not format this saved chart. The original text is shown below.",
+                        tone = UnityHubFeedbackTone.Error
                     )
                     Text(
                         safeRawChartText(song.chordpro),
@@ -330,9 +334,10 @@ fun SongChartScreen(
                 }
             }
             document?.lines.isNullOrEmpty() -> item(key = "${song.id}:chart-empty") {
-                Text(
-                    "No ChordPro content has been added to this song.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                UnityHubEmptyState(
+                    title = "No chart content",
+                    description = "Add ChordPro lyrics and chords to this song from the editor.",
+                    centered = false
                 )
             }
             else -> itemsIndexed(
