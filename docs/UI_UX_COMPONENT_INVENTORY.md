@@ -220,6 +220,10 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Song Chart | Shared performance-settings surface, chart-loading, chart-error and empty-chart feedback |
 | Authentication | Labeled fields, validation, primary action, loading and recovery feedback |
 
+### Songs library implementation note
+
+The Songs library screen now uses the shared section header, filter chips, surface cards, inline error feedback, loading state, and empty state. The offline-copy notice retains its semantic container color and read-only explanation. The empty-library action is shown only to members with song-edit permission. Search, sorting, category filtering, favorites, import, song editing/deletion, chart opening, and offline behavior remain on their existing handlers.
+
 ## 22. Regression and release checklist
 
 - [ ] Run unit tests and the debug APK build.
