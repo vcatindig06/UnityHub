@@ -2,6 +2,12 @@ package com.unityhub.app.ui
 
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSearchField
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -628,37 +634,23 @@ fun RehearsalManagementScreen(
         }
 
         if (error.isNotBlank()) {
-            item { Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            item {
+                UnityHubInlineFeedback(message = error, tone = UnityHubFeedbackTone.Error, actionLabel = "Retry", onAction = onRefresh)
+            }
         }
 
         if (loading) {
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(26.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CircularProgressIndicator(Modifier.size(28.dp))
-                    Text("Loading rehearsals", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            item { UnityHubLoadingState(label = "Loading rehearsals", centered = true) }
         } else if (rehearsals.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(18.dp)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
-                        Text("No rehearsals scheduled", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (canManage) "Create your first rehearsal and invite the team members who will attend."
+                UnityHubSurfaceCard {
+                    UnityHubEmptyState(
+                        title = "No rehearsals scheduled",
+                        description = if (canManage) "Create your first rehearsal and invite the team members who will attend."
                             else "Your worship leader can schedule rehearsals and invite you here.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                        actionLabel = if (canManage) "Schedule rehearsal" else null,
+                        onAction = if (canManage) ::startCreate else null
+                    )
                 }
             }
         } else {
@@ -674,31 +666,12 @@ fun RehearsalManagementScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     RehearsalTimeFilter.values().forEach { filter ->
-                        FilterChip(
-                            selected = timeFilter == filter,
-                            onClick = { updateTimeFilter(filter) },
-                            label = { Text(filter.label) }
-                        )
+                        UnityHubFilterChip(label = filter.label, selected = timeFilter == filter, onClick = { updateTimeFilter(filter) })
                     }
                 }
             }
             item {
-                OutlinedTextField(
-                    value = rehearsalSearch,
-                    onValueChange = { rehearsalSearch = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Search rehearsals") },
-                    placeholder = { Text("Title, location, or notes") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = if (rehearsalSearch.isNotBlank()) {
-                        {
-                            IconButton(onClick = { rehearsalSearch = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search")
-                            }
-                        }
-                    } else null
-                )
+                UnityHubSearchField(value = rehearsalSearch, onValueChange = { rehearsalSearch = it }, label = "Search rehearsals")
             }
             item {
                 Row(
@@ -708,11 +681,7 @@ fun RehearsalManagementScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     RehearsalStatusFilter.values().forEach { filter ->
-                        FilterChip(
-                            selected = statusFilter == filter,
-                            onClick = { statusFilter = filter },
-                            label = { Text(filter.label) }
-                        )
+                        UnityHubFilterChip(label = filter.label, selected = statusFilter == filter, onClick = { statusFilter = filter })
                     }
                 }
             }
@@ -721,22 +690,8 @@ fun RehearsalManagementScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
-                        selected = calendarViewMode == "calendar",
-                        onClick = { calendarViewMode = "calendar" },
-                        label = { Text("Calendar") },
-                        leadingIcon = if (calendarViewMode == "calendar") {
-                            { Icon(Icons.Default.CalendarMonth, contentDescription = null) }
-                        } else null
-                    )
-                    FilterChip(
-                        selected = calendarViewMode == "list",
-                        onClick = { calendarViewMode = "list" },
-                        label = { Text("List") },
-                        leadingIcon = if (calendarViewMode == "list") {
-                            { Icon(Icons.Default.Groups, contentDescription = null) }
-                        } else null
-                    )
+                    UnityHubFilterChip(label = "Calendar", selected = calendarViewMode == "calendar", onClick = { calendarViewMode = "calendar" })
+                    UnityHubFilterChip(label = "List", selected = calendarViewMode == "list", onClick = { calendarViewMode = "list" })
                 }
             }
 
@@ -755,40 +710,21 @@ fun RehearsalManagementScreen(
                 }
             } else if (filteredRehearsals.isEmpty()) {
                 item {
-                    Card(shape = RoundedCornerShape(16.dp)) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                if (rehearsalSearch.isNotBlank() ||
-                                    statusFilter != RehearsalStatusFilter.ALL
-                                ) {
-                                    "No rehearsals match these filters."
-                                } else {
-                                    when (timeFilter) {
-                                        RehearsalTimeFilter.UPCOMING -> "No upcoming rehearsals."
-                                        RehearsalTimeFilter.PAST -> "No past rehearsals yet."
-                                        RehearsalTimeFilter.ALL -> "No rehearsals are available."
-                                    }
+                    UnityHubSurfaceCard {
+                        UnityHubEmptyState(
+                            title = if (rehearsalSearch.isNotBlank() || statusFilter != RehearsalStatusFilter.ALL) "No rehearsals match these filters."
+                                else when (timeFilter) {
+                                    RehearsalTimeFilter.UPCOMING -> "No upcoming rehearsals."
+                                    RehearsalTimeFilter.PAST -> "No past rehearsals yet."
+                                    RehearsalTimeFilter.ALL -> "No rehearsals are available."
                                 },
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (rehearsalSearch.isNotBlank() ||
-                                statusFilter != RehearsalStatusFilter.ALL ||
-                                timeFilter != RehearsalTimeFilter.ALL
-                            ) {
-                                TextButton(
-                                    onClick = {
-                                        rehearsalSearch = ""
-                                        statusFilter = RehearsalStatusFilter.ALL
-                                        timeFilter = RehearsalTimeFilter.ALL
-                                    }
-                                ) {
-                                    Text("Clear filters")
-                                }
+                            actionLabel = if (rehearsalSearch.isNotBlank() || statusFilter != RehearsalStatusFilter.ALL || timeFilter != RehearsalTimeFilter.ALL) "Clear filters" else null,
+                            onAction = {
+                                rehearsalSearch = ""
+                                statusFilter = RehearsalStatusFilter.ALL
+                                timeFilter = RehearsalTimeFilter.ALL
                             }
-                        }
+                        )
                     }
                 }
             } else {
@@ -829,9 +765,8 @@ internal fun RehearsalListCard(
     servicePlan: ServicePlanDto?,
     onClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp)
+    UnityHubSurfaceCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(

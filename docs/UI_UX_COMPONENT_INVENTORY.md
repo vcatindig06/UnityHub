@@ -214,7 +214,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Account Settings | Reusable section surfaces, section headings, loading/error/success feedback, settings toggles and aligned account values |
 | Assignment Overview | Shared search, response filters, metric cards, response chips, assignment cards and empty/loading/error feedback |
 | Member Profile | Shared profile/activity surfaces, participation metric cards and activity loading/error states |
-| Rehearsals / Calendar | Shared rehearsal status chips and calendar empty state |
+| Rehearsals / Calendar | Shared rehearsal surfaces, search field, time/status/view filter chips, inline retry feedback, loading and permission-aware empty states; shared rehearsal list cards and calendar empty state |
 | Setlists / Templates | Shared search, access/status labels, surface cards, fields, destructive confirmations, empty/loading/error feedback and dialog states |
 | Offline Workspace | Shared offline status chip and surface card, preserving cached read-only behavior |
 | Song Chart | Shared performance-settings surface, chart-loading, chart-error and empty-chart feedback |
