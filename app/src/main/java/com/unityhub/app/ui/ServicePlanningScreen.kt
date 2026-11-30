@@ -253,7 +253,6 @@ fun ServicePlanningScreen(
             onOpenRehearsalHandled = {
                 if (pendingLinkedRehearsalRequestId > 0) {
                     pendingLinkedRehearsalId = null
-                    pendingLinkedRehearsalRequestId = 0
                 } else {
                     onOpenRehearsalHandled()
                 }
@@ -262,7 +261,6 @@ fun ServicePlanningScreen(
             createRequestId = createLinkedRehearsalRequestId,
             onCreateRequestHandled = {
                 createLinkedRehearsalServicePlanId = null
-                createLinkedRehearsalRequestId = 0
             },
             onOpenServicePlan = { servicePlanId ->
                 scope.launch {
