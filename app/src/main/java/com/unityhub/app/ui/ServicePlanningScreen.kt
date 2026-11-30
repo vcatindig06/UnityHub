@@ -903,6 +903,8 @@ private fun ServicePlanDetailScreen(
                         }.orEmpty()
                         val assignments = runCatching {
                             rehearsalRepository.loadAssignmentsForOrganization(organizationId)
+                        }.onFailure {
+                            linkedRehearsalsError = "Roster readiness could not be loaded. Open a rehearsal to refresh."
                         }.getOrNull()
                         val linkedIds = linkedRehearsals.mapTo(mutableSetOf()) { it.id }
                         linkedRehearsalAssignments = assignments.orEmpty()

@@ -149,6 +149,7 @@ fun RehearsalManagementScreen(
     var servicePlans by remember(organizationId) { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var assignments by remember { mutableStateOf<List<RehearsalAssignmentDto>>(emptyList()) }
     var selected by remember { mutableStateOf<RehearsalDto?>(null) }
+    var returnToServiceOnDetailBack by remember { mutableStateOf(false) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<RehearsalDto?>(null) }
     var createPrefillPlan by remember { mutableStateOf<ServicePlanDto?>(null) }
@@ -200,9 +201,17 @@ fun RehearsalManagementScreen(
     }
 
     BackHandler(enabled = selected != null) {
-        selected = null
-        assignments = emptyList()
-        error = ""
+        if (returnToServiceOnDetailBack) {
+            returnToServiceOnDetailBack = false
+            selected = null
+            assignments = emptyList()
+            error = ""
+            onBack()
+        } else {
+            selected = null
+            assignments = emptyList()
+            error = ""
+        }
     }
 
     fun reload() {
@@ -300,6 +309,7 @@ fun RehearsalManagementScreen(
     fun startCreate() {
         editing = null
         createPrefillPlan = null
+        returnToServiceOnDetailBack = false
         editorMemberIds = emptySet()
         error = ""
         editorOpen = true
@@ -308,6 +318,7 @@ fun RehearsalManagementScreen(
     fun startCreateForServicePlan(servicePlan: ServicePlanDto) {
         editing = null
         createPrefillPlan = servicePlan
+        returnToServiceOnDetailBack = true
         editorMemberIds = emptySet()
         error = ""
         editorOpen = true
@@ -537,6 +548,7 @@ fun RehearsalManagementScreen(
             consumedRequestId = null
         } else if (consumedRequestId != openRehearsalRequestId && !loading) {
             consumedRequestId = openRehearsalRequestId
+            returnToServiceOnDetailBack = openRehearsalRequestId.startsWith("service-plan-rehearsal-")
             rehearsals.firstOrNull { it.id == openRehearsalId }?.let(::openDetails)
                 ?: run { error = "The rehearsal linked to this notification is no longer available." }
             onOpenRehearsalHandled()
@@ -595,9 +607,17 @@ fun RehearsalManagementScreen(
             offlineSnapshot = offlineSnapshot,
             error = error,
             onBack = {
-                selected = null
-                assignments = emptyList()
-                error = ""
+                if (returnToServiceOnDetailBack) {
+                    returnToServiceOnDetailBack = false
+                    selected = null
+                    assignments = emptyList()
+                    error = ""
+                    onBack()
+                } else {
+                    selected = null
+                    assignments = emptyList()
+                    error = ""
+                }
             },
             onRefresh = { loadAssignments(rehearsal) },
             onEdit = {
