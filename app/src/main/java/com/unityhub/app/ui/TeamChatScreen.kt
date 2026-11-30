@@ -1,4 +1,8 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
 
 import android.content.Context
 import android.Manifest
@@ -1028,19 +1032,19 @@ fun TeamChatScreen(
         }
 
         if (errorMessage.isNotBlank()) {
-            Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            UnityHubInlineFeedback(
+                message = errorMessage,
+                tone = UnityHubFeedbackTone.Warning
+            )
         }
 
         if (showConversationList) {
             if (conversations.isEmpty()) {
-                Column(
+                UnityHubLoadingState(
+                    label = "Loading conversations",
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    CircularProgressIndicator(Modifier.size(28.dp))
-                    Text("Loading conversations", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                    centered = true
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -1094,33 +1098,17 @@ fun TeamChatScreen(
                 }
             }
         } else if (loading && messages.isEmpty()) {
-            Column(
+            UnityHubLoadingState(
+                label = "Loading messages",
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                CircularProgressIndicator(Modifier.size(28.dp))
-                Text("Loading messages", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+                centered = true
+            )
         } else if (messages.isEmpty()) {
-            Card(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text("Start the conversation", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Share an update, ask a question, or encourage your worship team.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
+            UnityHubEmptyState(
+                title = "Start the conversation",
+                description = "Share an update, ask a question, or encourage your worship team.",
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
