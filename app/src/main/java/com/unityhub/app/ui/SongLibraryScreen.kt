@@ -516,38 +516,23 @@ fun SongLibraryScreen(
         ) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Song library", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text(
-                                "${songs.size} songs in your team library",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (canEdit) {
-                            UnityHubPrimaryButton(
-                                label = "Add",
-                                onClick = { startNewSong() },
-                                enabled = !saving,
-                                leadingIcon = Icons.Default.Add
-                            )
-                        }
-                    }
+                    UnityHubSectionHeader(
+                        title = "Song library",
+                        supportingText = "${songs.size} songs in your team library",
+                        actionLabel = if (canEdit) "Add song" else null,
+                        actionEnabled = !saving,
+                        onAction = { startNewSong() }
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = true,
                             onClick = { showSetlists = false },
                             label = { Text("Songs") }
                         )
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = false,
                             onClick = { showSetlists = true },
                             label = { Text("Setlists") }
@@ -597,12 +582,12 @@ fun SongLibraryScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = !favoriteFilter,
                             onClick = { favoriteFilter = false },
                             label = { Text("All songs") }
                         )
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = favoriteFilter,
                             onClick = { favoriteFilter = true },
                             enabled = !usingOfflineCopy,
@@ -615,7 +600,7 @@ fun SongLibraryScreen(
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
                         Box {
-                            FilterChip(selected = categoryFilter != null, onClick = { categoryFilterMenuExpanded = true }, label = { Text(categoryFilter ?: "Categories") })
+                            UnityHubFilterChip(selected = categoryFilter != null, onClick = { categoryFilterMenuExpanded = true }, label = { Text(categoryFilter ?: "Categories") })
                             DropdownMenu(expanded = categoryFilterMenuExpanded, onDismissRequest = { categoryFilterMenuExpanded = false }) {
                                 DropdownMenuItem(text = { Text("All categories") }, onClick = { categoryFilter = null; categoryFilterMenuExpanded = false })
                                 songs.mapNotNull { ChordProParser.parse(it.chordpro).category?.takeIf(String::isNotBlank) }.distinct().sorted().forEach { option ->
