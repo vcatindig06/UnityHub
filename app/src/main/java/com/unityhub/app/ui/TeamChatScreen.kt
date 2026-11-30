@@ -1485,6 +1485,11 @@ fun TeamChatScreen(
                                 val memberProfile = membersByUserId[member.userId]
                                 val memberName = memberProfile?.displayName
                                     ?: if (member.userId == userId) "You" else "Team member"
+                                val memberRoleLabel = when (member.memberRole) {
+                                    "owner" -> "Owner"
+                                    "moderator" -> "Moderator"
+                                    else -> "Member"
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1493,7 +1498,7 @@ fun TeamChatScreen(
                                     Column(Modifier.weight(1f)) {
                                         Text(memberName, style = MaterialTheme.typography.bodyMedium)
                                         Text(
-                                            if (member.userId == userId) "You · ${member.memberRole}" else member.memberRole,
+                                            if (member.userId == userId) "You · $memberRoleLabel" else memberRoleLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
