@@ -14,6 +14,15 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] **State feedback baseline:** preserve visible loading, empty, offline, and retry/error states already implemented across the dashboard, songs, services, notifications, and team workflows.
 - [x] **Form feedback baseline:** preserve Material 3 labels, supporting text, invalid states, disabled submit states, and progress feedback in existing forms.
 
+## App-wide component system
+
+- [x] Create a documented UI/UX component inventory in `docs/UI_UX_COMPONENT_INVENTORY.md`.
+- [x] Add reusable section headers, surface cards, status chips, inline feedback, empty states, loading states, search fields, primary buttons and accessible icon buttons.
+- [x] Apply the shared components to Home, Songs, Team, Notifications, Profile and Team Chat.
+- [x] Keep the existing brand palette, Material 3 theme, typography, shapes, light/dark modes and font scaling.
+- [x] Make Profile the fourth core bottom destination; keep Community available from the top app bar as a secondary destination.
+- [ ] Manually verify the updated navigation and shared components on a physical Android device.
+
 ## Visual restraint and product credibility
 
 - Prefer clear hierarchy, alignment, and restrained surfaces over stacked cards, floating tiles, glass effects, or decorative gradients.
