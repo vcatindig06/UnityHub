@@ -102,6 +102,21 @@ The migration `supabase/migrations/20261106090000_secure_member_administration.s
 
 Only the authenticated organization owner can transfer ownership. Only authenticated administrators can change member roles or remove non-owner members. The Android UI mirrors these restrictions, while the database functions remain the authorization boundary.
 
+### App roles and read-only Guest access
+
+UnityHub uses four current app roles:
+
+- **Administrator** — full workspace access, including member administration, group administration, songs, setlists, services, rehearsals, files, and workspace settings.
+- **Song Editor** — create and maintain shared songs and reusable song setlists; other workspace areas follow team-member access.
+- **Team Member** — participate in Team Chat and shared files, view songs and service plans, and respond to their own service and rehearsal assignments.
+- **Guest** — read-only access to shared workspace content. Guests can view conversations, messages, shared files, songs, setlists, services, and schedules, but cannot send messages, react, upload files, create conversations, or submit assignment responses.
+
+The database value `viewer` is displayed as **Guest**. Existing `worship_leader` memberships remain supported as the legacy **Song Leader** role for backward compatibility. The authenticated organization creator continues to receive Administrator through the trusted organization-creation flow.
+
+Guest restrictions are enforced by Supabase row-level security, Storage policies, and authenticated conversation functions as well as by the Android interface. Personal account/profile updates, notification read state, and personal song/setlist bookmarks remain scoped to the signed-in member and do not grant write access to shared workspace content.
+
+The migrations `20261130130000_enforce_read_only_guest_permissions.sql` and `20261130131500_apply_app_roles_to_group_administration.sql` apply the read-only boundary to chat messages, reactions, attachments, shared files, service/rehearsal responses, conversation creation, and group administration. Organization Administrators retain full group administration access; the group owner cannot be removed or demoted through member-management actions.
+
 ### Member profiles and participation
 
 Team members can open a read-only profile from the Team directory. The profile shows the member's organization role, membership date, assigned ministry positions, recent service assignments, rehearsal invitations, and recorded attendance. A participation summary separates upcoming service roles, service responses, upcoming rehearsals, and completed rehearsal attendance. The profile uses existing organization-scoped membership and activity records; it does not expose email addresses or private service/rehearsal response notes. No additional database tables or client permissions are required.
