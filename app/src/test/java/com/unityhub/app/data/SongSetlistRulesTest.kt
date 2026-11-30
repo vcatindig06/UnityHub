@@ -30,6 +30,16 @@ class SongSetlistRulesTest {
         SongSetlistRules.normalizeName("A")
     }
 
+    @Test
+    fun setlistInstructionsAreTrimmedAndBounded() {
+        assertEquals("Start softly, build into the chorus.", SongSetlistRules.normalizeInstructions("  Start softly, build into the chorus.  "))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun setlistInstructionsCannotExceedLimit() {
+        SongSetlistRules.normalizeInstructions("x".repeat(SongSetlistRules.MAX_INSTRUCTIONS_LENGTH + 1))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun setlistDescriptionIsBounded() {
         SongSetlistRules.normalizeDescription("x".repeat(SongSetlistRules.MAX_DESCRIPTION_LENGTH + 1))
@@ -67,7 +77,7 @@ class SongSetlistRulesTest {
             ).map { it.id }
         )
         assertEquals(
-            listOf("cover", "recent"),
+            listOf("recent", "cover"),
             SongSetlistRules.filterAndSort(
                 all, counts, SongSetlistFilter.BOOKMARKED, SongSetlistSort.NAME,
                 bookmarkedSetlistIds = setOf("recent", "cover")

@@ -16,7 +16,8 @@ data class SongSetlistDto(
     @SerialName("created_by") val createdBy: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
-    @SerialName("artwork_path") val artworkPath: String? = null
+    @SerialName("artwork_path") val artworkPath: String? = null,
+    val instructions: String = ""
 )
 
 @Serializable
@@ -40,7 +41,8 @@ private data class NewSongSetlist(
     @SerialName("organization_id") val organizationId: String,
     val name: String,
     val description: String,
-    @SerialName("created_by") val createdBy: String
+    @SerialName("created_by") val createdBy: String,
+    val instructions: String = ""
 )
 
 @Serializable
@@ -78,6 +80,7 @@ internal object SongSetlistRules {
     const val MAX_NAME_LENGTH = 100
     const val MAX_DESCRIPTION_LENGTH = 500
     const val MAX_ITEM_NOTES_LENGTH = 500
+    const val MAX_INSTRUCTIONS_LENGTH = 1000
 
     fun filterAndSort(
         setlists: List<SongSetlistDto>,
@@ -106,6 +109,14 @@ internal object SongSetlistRules {
                     .thenBy { it.name.lowercase() }
             )
         }
+    }
+
+    fun normalizeInstructions(value: String): String {
+        val normalized = value.trim()
+        require(normalized.length <= MAX_INSTRUCTIONS_LENGTH) {
+            "Setlist instructions must be $MAX_INSTRUCTIONS_LENGTH characters or fewer."
+        }
+        return normalized
     }
 
     fun normalizeItemNotes(value: String): String {
@@ -396,7 +407,8 @@ class SongSetlistRepository(private val client: SupabaseClient) {
                 organizationId = organizationId,
                 name = normalizedName,
                 description = source.description,
-                createdBy = userId
+                createdBy = userId,
+                instructions = source.instructions
             )
         )
         try {
@@ -423,6 +435,20 @@ class SongSetlistRepository(private val client: SupabaseClient) {
         }
         return loadSetlists(organizationId).firstOrNull { it.id == newId }
             ?: error("The duplicate was saved but could not be loaded.")
+    }
+
+    suspend fun updateInstructions(setlistId: String, organizationId: String, instructions: String) {
+        require(setlistId.isNotBlank() && organizationId.isNotBlank())
+        val normalized = SongSetlistRules.normalizeInstructions(instructions)
+        client.from("song_setlists").update({
+            set("instructions", normalized)
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("id", setlistId)
+                eq("organization_id", organizationId)
+            }
+        }
     }
 
     suspend fun updateArtworkPath(

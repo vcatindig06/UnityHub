@@ -132,10 +132,12 @@ fun SongSetlistsScreen(
     var createDialogOpen by rememberSaveable { mutableStateOf(false) }
     var addSongsDialogOpen by rememberSaveable { mutableStateOf(false) }
     var renameDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var instructionsDialogOpen by rememberSaveable { mutableStateOf(false) }
     var duplicateDialogOpen by rememberSaveable { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<SongSetlistDto?>(null) }
     var setlistNameDraft by rememberSaveable { mutableStateOf("") }
     var setlistDescriptionDraft by rememberSaveable { mutableStateOf("") }
+    var instructionsDraft by rememberSaveable { mutableStateOf("") }
     var duplicateNameDraft by rememberSaveable { mutableStateOf("") }
     var pickerSearch by rememberSaveable { mutableStateOf("") }
     var selectedSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -698,6 +700,42 @@ fun SongSetlistsScreen(
                 }
             }
 
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Setlist instructions",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (canManage) {
+                            TextButton(
+                                onClick = {
+                                    instructionsDraft = currentSetlist.instructions
+                                    instructionsDialogOpen = true
+                                },
+                                enabled = !saving
+                            ) { Text(if (currentSetlist.instructions.isBlank()) "Add" else "Edit") }
+                        }
+                    }
+                    Text(
+                        currentSetlist.instructions.ifBlank { "No setlist-wide instructions added yet." },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (currentSetlist.instructions.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
             if (!canManage) {
                 Text(
                     "Read-only access",
@@ -1051,6 +1089,45 @@ fun SongSetlistsScreen(
                     selectIdAfter = currentSetlist.id
                 )
                 addSongsDialogOpen = false
+            }
+        )
+    }
+
+    if (instructionsDialogOpen && selectedSetlist != null) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) instructionsDialogOpen = false },
+            title = { Text("Setlist instructions") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Give the whole team guidance for this setlist: worship flow, transitions, dynamics, cues, or preparation notes. These instructions are separate from individual song arrangement notes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = instructionsDraft,
+                        onValueChange = { instructionsDraft = it.take(SongSetlistRules.MAX_INSTRUCTIONS_LENGTH) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Instructions") },
+                        minLines = 4,
+                        maxLines = 8,
+                        enabled = !saving,
+                        supportingText = { Text("${instructionsDraft.length}/${SongSetlistRules.MAX_INSTRUCTIONS_LENGTH}") }
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val current = selectedSetlist ?: return@Button
+                        performAction({ repository.updateInstructions(current.id, organizationId, instructionsDraft) })
+                        instructionsDialogOpen = false
+                    },
+                    enabled = !saving && instructionsDraft.length <= SongSetlistRules.MAX_INSTRUCTIONS_LENGTH
+                ) { Text("Save instructions") }
+            },
+            dismissButton = {
+                TextButton(onClick = { instructionsDialogOpen = false }, enabled = !saving) { Text("Cancel") }
             }
         )
     }
