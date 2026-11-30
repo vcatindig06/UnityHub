@@ -167,6 +167,8 @@ class TeamChatRulesTest {
     @Test
     fun ownerCanManageMembersAndAssignPermissions() {
         assertTrue(GroupChatPermissionRules.canManageMembers("owner"))
+        assertTrue(GroupChatPermissionRules.canRemoveMember("owner", "member"))
+        assertTrue(GroupChatPermissionRules.canRemoveMember("owner", "moderator"))
         assertTrue(GroupChatPermissionRules.canChangeMemberRole("owner", "member"))
         assertTrue(GroupChatPermissionRules.canChangeMemberRole("owner", "moderator"))
     }
