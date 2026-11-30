@@ -215,7 +215,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Profile | Avatar, profile sections, edit actions, activity loading/error/empty states |
 | Settings / Account | Fields, toggles, selectors, section headers and destructive confirmation |
 | Account Settings | Reusable section surfaces, section headings, loading/error/success feedback, settings toggles and aligned account values |
-| Assignment Overview | Shared search, response filters, metric cards, response chips, assignment cards and empty/loading/error feedback |
+| Assignment Overview | Shared response-summary surface and section header, metric cards, search, response filters, status chips, assignment cards and empty/loading/error feedback |
 | Service Assignments | Shared section header, assignment surface cards, response status chips, offline/error feedback, loading and permission-aware empty states, shared ministry-role selection chips |
 | Member Profile | Shared profile/activity surfaces, participation metric cards and activity loading/error states |
 | Rehearsals / Calendar | Shared rehearsal surfaces, search field, time/status/view filter chips, inline retry feedback, loading and permission-aware empty states; shared rehearsal list cards and calendar empty state |

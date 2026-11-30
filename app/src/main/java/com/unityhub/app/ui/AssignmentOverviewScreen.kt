@@ -132,18 +132,23 @@ fun AssignmentOverviewScreen(
         }
 
         item {
-            Card(
+            UnityHubSurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                contentPadding = PaddingValues(14.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AssignmentSummaryValue("Awaiting", awaitingCount, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
-                    AssignmentSummaryValue("Confirmed", confirmedCount, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    AssignmentSummaryValue("Can't serve", declinedCount, MaterialTheme.colorScheme.error, Modifier.weight(1f))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    UnityHubSectionHeader(
+                        title = "Response summary",
+                        supportingText = "${upcomingEntries.size} upcoming assigned roles"
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AssignmentSummaryValue("Awaiting", awaitingCount, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                        AssignmentSummaryValue("Confirmed", confirmedCount, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                        AssignmentSummaryValue("Can't serve", declinedCount, MaterialTheme.colorScheme.error, Modifier.weight(1f))
+                    }
                 }
             }
         }
