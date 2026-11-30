@@ -48,7 +48,7 @@ class ServicePlanSongSetlistImportRulesTest {
     }
 
     @Test
-    fun arrangementNotesAreTrimmedAndLimitedToOneThousandCharacters() {
+    fun arrangementNotesAreTrimmedAndLimitedToFiveHundredCharacters() {
         assertEquals("Transition cue", SongSetlistRules.normalizeItemNotes("  Transition cue  "))
         assertTrue(runCatching {
             SongSetlistRules.normalizeItemNotes("x".repeat(SongSetlistRules.MAX_ITEM_NOTES_LENGTH + 1))

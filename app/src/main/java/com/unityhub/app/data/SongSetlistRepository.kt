@@ -60,7 +60,7 @@ internal object SongSetlistRules {
     const val MIN_SONGS = 2
     const val MAX_NAME_LENGTH = 100
     const val MAX_DESCRIPTION_LENGTH = 500
-    const val MAX_ITEM_NOTES_LENGTH = 1000
+    const val MAX_ITEM_NOTES_LENGTH = 500
 
     fun normalizeItemNotes(value: String): String {
         val normalized = value.trim()
