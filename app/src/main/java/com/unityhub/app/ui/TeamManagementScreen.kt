@@ -644,12 +644,11 @@ fun TeamManagementScreen(
                         }
                         .distinct()
                         .sortedBy { it.lowercase() }
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    UnityHubSurfaceCard(
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -764,13 +763,12 @@ private fun TeamMemberProfileCard(
     val avatarUrl = remember(member.avatarPath) {
         AccountRepository(SupabaseClientProvider.client).publicMediaUrl(member.avatarPath)
     }
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenProfile),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Row(
@@ -1222,8 +1220,10 @@ private fun TeamJoinRequestCard(
     onApprove: () -> Unit,
     onDecline: () -> Unit
 ) {
-    Card(shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    UnityHubSurfaceCard(
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 request.requesterDisplayName.ifBlank { "UnityHub member" },
                 style = MaterialTheme.typography.titleMedium,
