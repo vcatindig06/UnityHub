@@ -1,4 +1,9 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -336,19 +341,26 @@ fun HomeDashboardScreen(
                 ) {
                     Text(greeting, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
-                Text(
-                    dateLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        dateLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (isAdmin) {
+                        UnityHubStatusChip(
+                            label = "Administrator",
+                            tone = UnityHubFeedbackTone.Neutral
+                        )
+                    }
+                }
             }
         }
 
         item {
-            Card(
+            UnityHubSurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                contentPadding = PaddingValues(0.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -369,26 +381,16 @@ fun HomeDashboardScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Next rehearsal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    }
-                    TextButton(onClick = { nextRehearsal?.let { onOpenRehearsal(it.id) } }, enabled = nextRehearsal != null) {
-                        Text("Open")
-                    }
-                }
+                UnityHubSectionHeader(
+                    title = "Next rehearsal",
+                    actionLabel = "Open",
+                    actionEnabled = nextRehearsal != null,
+                    onAction = { nextRehearsal?.let { onOpenRehearsal(it.id) } }
+                )
                 when {
-                    rehearsalsLoading -> Row(
-                        horizontalArrangement = Arrangement.spacedBy(9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text("Loading your rehearsal schedule", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    rehearsalsLoading -> UnityHubLoadingState(
+                        label = "Loading your rehearsal schedule"
+                    )
                     nextRehearsal != null -> Card(
                         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpenRehearsal(nextRehearsal.id) },
                         shape = RoundedCornerShape(16.dp),
