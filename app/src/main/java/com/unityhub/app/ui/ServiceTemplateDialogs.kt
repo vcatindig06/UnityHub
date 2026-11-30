@@ -1,5 +1,11 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,32 +68,25 @@ internal fun ServiceTemplateLibraryDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (errorMessage.isNotBlank()) {
-                    Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    UnityHubInlineFeedback(
+                        message = errorMessage,
+                        tone = UnityHubFeedbackTone.Error
+                    )
                 }
                 when {
                     loading && templates.isEmpty() -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            CircularProgressIndicator(Modifier.size(26.dp))
-                        }
+                        UnityHubLoadingState(
+                            label = "Loading templates",
+                            modifier = Modifier.padding(vertical = 16.dp),
+                            centered = true
+                        )
                     }
                     templates.isEmpty() -> {
-                        Card {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text("No templates saved yet", fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "Open a service with a setlist and choose “Save as template” to create your first reusable order.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        UnityHubEmptyState(
+                            title = "No templates saved yet",
+                            description = "Save a service setlist as a template to reuse it in another service.",
+                            centered = false
+                        )
                     }
                     else -> {
                         LazyColumn(
@@ -95,9 +94,11 @@ internal fun ServiceTemplateLibraryDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(templates, key = { it.id }) { template ->
-                                Card {
+                                UnityHubSurfaceCard(
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp)
+                                ) {
                                     Column(
-                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                         verticalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Text(template.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -271,7 +272,10 @@ internal fun SaveServiceTemplateDialog(
                     enabled = !saving
                 )
                 if (errorMessage.isNotBlank()) {
-                    Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    UnityHubInlineFeedback(
+                        message = errorMessage,
+                        tone = UnityHubFeedbackTone.Error
+                    )
                 }
             }
         },
@@ -311,7 +315,10 @@ internal fun ServiceTemplatePickerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (errorMessage.isNotBlank()) {
-                    Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    UnityHubInlineFeedback(
+                        message = errorMessage,
+                        tone = UnityHubFeedbackTone.Error
+                    )
                 }
                 when {
                     loading && templates.isEmpty() -> {
