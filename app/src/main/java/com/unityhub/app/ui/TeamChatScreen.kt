@@ -72,6 +72,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1876,6 +1877,14 @@ private fun TeamChatMessageBubble(
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        if (isPinned) {
+                            Text(
+                                "PINNED MESSAGE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         if (!isOwnMessage) {
                             Text(
                                 senderName,
@@ -2006,22 +2015,47 @@ private fun TeamChatMessageBubble(
                     }
                 }
 
-                if (groupedReactions.isNotEmpty()) {
+                if (!isDeleted) {
                     Row(
-                        modifier = Modifier.padding(top = 3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.padding(top = 3.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         groupedReactions.forEach { (emoji, rows) ->
-                            TextButton(
-                                onClick = { onReact(emoji) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                                modifier = Modifier.heightIn(min = 28.dp)
+                            val reactedByMe = rows.any { it.userId == currentUserId }
+                            Surface(
+                                modifier = Modifier.clickable { onReact(emoji) },
+                                shape = CircleShape,
+                                color = if (reactedByMe) MaterialTheme.colorScheme.secondaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant
                             ) {
-                                Text("$emoji ${rows.size}", style = MaterialTheme.typography.labelSmall)
-                                if (rows.any { it.userId == currentUserId }) {
-                                    Text(" ✓", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(emoji, style = MaterialTheme.typography.labelMedium)
+                                    Text(rows.size.toString(), style = MaterialTheme.typography.labelSmall,
+                                        color = if (reactedByMe) MaterialTheme.colorScheme.onSecondaryContainer
+                                            else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (reactedByMe) {
+                                        Text("✓", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    }
                                 }
                             }
+                        }
+                        Surface(
+                            modifier = Modifier.clickable { showEmojiPicker = true },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                "+",
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
