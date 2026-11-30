@@ -1,5 +1,13 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSearchField
+import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -231,55 +239,31 @@ fun SongSetlistsScreen(
         }
 
         if (errorMessage.isNotBlank()) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                )
-            ) {
-                Text(
-                    errorMessage,
-                    modifier = Modifier.padding(12.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
+            UnityHubInlineFeedback(
+                message = errorMessage,
+                modifier = Modifier.padding(horizontal = 20.dp),
+                tone = UnityHubFeedbackTone.Error
+            )
         }
 
         if (loading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            UnityHubLoadingState(
+                label = "Loading setlists",
+                modifier = Modifier.fillMaxSize(),
+                centered = true
+            )
         } else if (selectedSetlist == null) {
             if (setlists.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(28.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        Icons.Default.LibraryMusic,
-                        contentDescription = null,
-                        modifier = Modifier.size(34.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text("No setlists yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (canManage) {
-                            "Create a setlist and choose at least two songs from your team library. You can reorder or update it later."
-                        } else {
-                            "Your team’s saved song collections will appear here."
-                        },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    if (canManage) {
-                        Button(onClick = ::openCreateDialog, enabled = !saving) {
-                            Icon(Icons.Default.PlaylistAdd, contentDescription = null)
-                            Text("Create setlist")
-                        }
-                    }
-                }
+                UnityHubEmptyState(
+                    title = "No setlists yet",
+                    description = if (canManage) {
+                        "Create a setlist and choose at least two songs from your team library."
+                    } else {
+                        "Your team’s saved song collections will appear here."
+                    },
+                    actionLabel = if (canManage) "Create setlist" else null,
+                    onAction = if (canManage) ::openCreateDialog else null
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -381,19 +365,18 @@ fun SongSetlistsScreen(
             }
 
             if (!canManage) {
-                Text(
-                    "Read-only access",
+                UnityHubStatusChip(
+                    label = "Read-only access",
                     modifier = Modifier.padding(horizontal = 20.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall
+                    tone = UnityHubFeedbackTone.Neutral
                 )
             }
 
             if (selectedItems.isEmpty()) {
-                Text(
-                    "This setlist has no songs yet.",
-                    modifier = Modifier.padding(20.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                UnityHubEmptyState(
+                    title = "This setlist is empty",
+                    description = if (canManage) "Add songs from your team library to build this setlist." else "Songs added to this setlist will appear here.",
+                    centered = false
                 )
             } else {
                 LazyColumn(
@@ -842,12 +825,10 @@ private fun SongSetlistSongPickerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
-                OutlinedTextField(
+                UnityHubSearchField(
                     value = search,
                     onValueChange = onSearchChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Search songs") },
-                    singleLine = true,
+                    label = "Search songs",
                     enabled = !saving
                 )
                 LazyColumn(
