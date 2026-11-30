@@ -60,6 +60,7 @@ import com.unityhub.app.data.ServiceAssignmentRepository
 import com.unityhub.app.data.ServiceAssignmentRules
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.ServicePlanRepository
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.RehearsalDto
 import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.RehearsalRules
@@ -106,6 +107,7 @@ fun HomeDashboardScreen(
     val offlineSongCache = remember(context) { OfflineSongCache(context) }
     val responseQueue = remember(context) { PendingServiceAssignmentResponseQueue(context) }
     val scope = rememberCoroutineScope()
+    val canParticipate = TeamAccessRules.canParticipate(role)
     var plans by remember { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var songs by remember { mutableStateOf<List<SongDto>>(emptyList()) }
     var rehearsals by remember { mutableStateOf<List<RehearsalDto>>(emptyList()) }
@@ -240,6 +242,7 @@ fun HomeDashboardScreen(
         response: String,
         responseNote: String = ""
     ) {
+        if (!canParticipate) return
         scope.launch {
             respondingAssignmentId = item.assignment.id
             assignmentErrorMessage = ""
@@ -714,6 +717,7 @@ fun HomeDashboardScreen(
                             item = assignment,
                             today = today,
                             responding = respondingAssignmentId == assignment.assignment.id,
+                            canParticipate = canParticipate,
                             onOpen = { onOpenServicePlan(assignment.servicePlan.id) },
                             onConfirm = { respondToAssignment(assignment, "confirmed") },
                             onDecline = { decliningAssignment = assignment }
@@ -804,7 +808,7 @@ fun HomeDashboardScreen(
     }
     }
 
-    decliningAssignment?.let { item ->
+    if (canParticipate) decliningAssignment?.let { item ->
         DeclineServiceAssignmentDialog(
             assignment = item.assignment,
             saving = respondingAssignmentId == item.assignment.id,
@@ -824,12 +828,13 @@ private fun MyUpcomingAssignmentCard(
     item: MyServiceAssignment,
     today: LocalDate,
     responding: Boolean,
+    canParticipate: Boolean,
     onOpen: () -> Unit,
     onConfirm: () -> Unit,
     onDecline: () -> Unit
 ) {
     val status = item.assignment.responseStatus
-    val canRespond = ServiceAssignmentRules.canRespondToService(item.servicePlan.status)
+    val canRespond = canParticipate && ServiceAssignmentRules.canRespondToService(item.servicePlan.status)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
