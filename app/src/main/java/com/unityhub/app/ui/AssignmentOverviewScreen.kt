@@ -9,6 +9,7 @@ import com.unityhub.app.ui.components.UnityHubMetricCard
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubSectionHeader
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
