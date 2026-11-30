@@ -59,6 +59,14 @@ internal object TeamAccessRules {
     fun isReadOnlyGuest(role: String?): Boolean =
         role?.trim()?.lowercase() == "viewer"
 
+    fun canManageSharedFile(
+        role: String?,
+        uploaderUserId: String,
+        currentUserId: String
+    ): Boolean =
+        role?.trim()?.lowercase() == "admin" ||
+            (canParticipate(role) && uploaderUserId.isNotBlank() && uploaderUserId == currentUserId)
+
     fun normalizeRole(value: String): String {
         val normalized = value.trim().lowercase()
         require(normalized in availableRoles) { "Choose a valid team access role." }
