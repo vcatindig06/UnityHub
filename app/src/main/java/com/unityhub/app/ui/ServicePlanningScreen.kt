@@ -1,5 +1,12 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSearchField
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
 import com.unityhub.app.ui.components.UnityHubConfirmDialog
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubLabeledTextField
@@ -455,21 +462,18 @@ fun ServicePlanningScreen(
                     }
                 }
                 if (usingOfflineCopy) {
-                    Card(
+                    UnityHubSurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = androidx.compose.material3.CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer
-                        )
+                        contentPadding = PaddingValues(12.dp)
                     ) {
                         Column(
-                            Modifier.fillMaxWidth().padding(12.dp),
+                            Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
                                 "Offline copy · Read only",
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 lastSyncedAtMillis?.let { timestamp ->
@@ -479,13 +483,16 @@ fun ServicePlanningScreen(
                                         .format(java.time.Instant.ofEpochMilli(timestamp))
                                 } ?: "This device has a saved copy of your service plans.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
                 if (error.isNotBlank() && !editorOpen) {
-                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    UnityHubInlineFeedback(
+                        message = error,
+                        tone = UnityHubFeedbackTone.Error
+                    )
                 }
             }
         }
@@ -521,41 +528,28 @@ fun ServicePlanningScreen(
 
         if (loading) {
             item {
-                Column(Modifier.fillMaxWidth().padding(28.dp)) {
-                    CircularProgressIndicator(Modifier.size(28.dp))
-                }
+                UnityHubLoadingState(
+                    label = "Loading services",
+                    modifier = Modifier.padding(vertical = 20.dp),
+                    centered = true
+                )
             }
         } else if (plans.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("No services planned", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (canManage) "Create a service to get started."
-                            else "A team leader can create a service plan.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                UnityHubEmptyState(
+                    title = "No services planned",
+                    description = if (canManage) "Create a service to get started."
+                    else "A team leader can create a service plan.",
+                    centered = false
+                )
             }
         } else {
             item {
-                OutlinedTextField(
+                UnityHubSearchField(
                     value = serviceSearch,
                     onValueChange = { serviceSearch = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Search services") },
-                    placeholder = { Text("Title, date, or notes") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = if (serviceSearch.isNotBlank()) {
-                        {
-                            IconButton(onClick = { serviceSearch = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search")
-                            }
-                        }
-                    } else null
+                    label = "Search services",
+                    enabled = !saving
                 )
             }
             item {
@@ -564,43 +558,33 @@ fun ServicePlanningScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ServicePlanStatusFilter.values().forEach { filter ->
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = serviceStatusFilter == filter,
                             onClick = { serviceStatusFilter = filter },
-                            label = { Text(filter.label) }
+                            label = filter.label
                         )
                     }
                 }
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = calendarView == "month", onClick = { calendarView = "month" }, label = { Text("Month") })
-                    FilterChip(selected = calendarView == "week", onClick = { calendarView = "week" }, label = { Text("Week") })
-                    FilterChip(selected = calendarView == "list", onClick = { calendarView = "list" }, label = { Text("List") })
+                    UnityHubFilterChip(selected = calendarView == "month", onClick = { calendarView = "month" }, label = "Month")
+                    UnityHubFilterChip(selected = calendarView == "week", onClick = { calendarView = "week" }, label = "Week")
+                    UnityHubFilterChip(selected = calendarView == "list", onClick = { calendarView = "list" }, label = "List")
                 }
             }
             if (filteredPlans.isEmpty()) {
                 item {
-                    Card(shape = RoundedCornerShape(18.dp)) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                "No services match these filters.",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            TextButton(
-                                onClick = {
-                                    serviceSearch = ""
-                                    serviceStatusFilter = ServicePlanStatusFilter.ALL
-                                }
-                            ) {
-                                Text("Clear filters")
-                            }
+                    UnityHubEmptyState(
+                        title = "No matching services",
+                        description = "Change your search or status filter to see more services.",
+                        actionLabel = "Clear filters",
+                        centered = false,
+                        onAction = {
+                            serviceSearch = ""
+                            serviceStatusFilter = ServicePlanStatusFilter.ALL
                         }
-                    }
+                    )
                 }
             } else if (calendarView == "list") {
                 items(filteredPlans, key = { it.id }) { plan ->
