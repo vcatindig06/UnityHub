@@ -54,7 +54,7 @@ internal object TeamAccessRules {
     private val collaborativeRoles = setOf("admin", "song_editor", "team_member", "worship_leader")
 
     fun canParticipate(role: String?): Boolean =
-        role?.trim()?.lowercase() in collaborativeRoles
+        role?.trim()?.lowercase()?.let { it in collaborativeRoles } == true
 
     fun isReadOnlyGuest(role: String?): Boolean =
         role?.trim()?.lowercase() == "viewer"
