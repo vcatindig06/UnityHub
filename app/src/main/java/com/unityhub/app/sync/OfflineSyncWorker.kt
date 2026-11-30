@@ -83,10 +83,12 @@ class OfflineSyncWorker(
             if (!canSubmitMemberResponses) {
                 // Keep Guest offline reading available, but discard any queued write
                 // actions left from before the account became read-only.
-                PendingServiceAssignmentResponseQueue(applicationContext)
-                    .clearOrganization(requestedUserId, requestedOrganizationId)
-                PendingRehearsalAvailabilityResponseQueue(applicationContext)
-                    .clearOrganization(requestedUserId, requestedOrganizationId)
+                discardedPendingResponses += responseQueue
+                    .loadPending(requestedUserId, requestedOrganizationId).size
+                discardedPendingResponses += rehearsalResponseQueue
+                    .loadPending(requestedUserId, requestedOrganizationId).size
+                responseQueue.clearOrganization(requestedUserId, requestedOrganizationId)
+                rehearsalResponseQueue.clearOrganization(requestedUserId, requestedOrganizationId)
             } else {
                 // Send member responses saved offline before refreshing the cached snapshot.
                 // Each row is checked against the live session, organization, and membership ID.
