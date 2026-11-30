@@ -9,6 +9,8 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubMetricCard
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import com.unityhub.app.ui.components.UnityHubAvatar
+import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -160,7 +162,7 @@ fun MemberProfileScreen(
             item {
                 UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val avatarUrl = accountRepository.publicMediaUrl(publicProfile?.avatarPath)
@@ -176,7 +178,10 @@ fun MemberProfileScreen(
 
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(member.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(memberRoleLabel(member.teamRole), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                UnityHubStatusChip(
+                                    label = memberRoleLabel(member.teamRole),
+                                    tone = if (member.teamRole == "admin") UnityHubFeedbackTone.Success else UnityHubFeedbackTone.Neutral
+                                )
                                 Text("Member since ${formatMemberDate(data.joinedAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -191,17 +196,17 @@ fun MemberProfileScreen(
                                 color = MaterialTheme.colorScheme.secondary
                             )
                         }
-                        Text(
-                            "Team role: ${memberRoleLabel(member.teamRole)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            if (data.ministryPositions.isEmpty()) "No ministry positions assigned"
-                            else data.ministryPositions.joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
+                        UnityHubSectionHeader(title = "Ministry positions")
+                        if (data.ministryPositions.isEmpty()) {
+                            Text("No ministry positions assigned", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                data.ministryPositions.forEach { position -> UnityHubStatusChip(label = position) }
+                            }
+                        }
                     }
                 }
             }
@@ -236,11 +241,7 @@ fun MemberProfileScreen(
             }
             if (data.recentServices.isEmpty()) {
                 item {
-                    Text(
-                        "No service assignments have been recorded for this member yet.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    UnityHubEmptyState(title = "No service assignments yet", description = "Recorded service participation will appear here.", centered = false)
                 }
             } else {
                 items(data.recentServices, key = { it.assignmentId }) { activity ->
@@ -253,11 +254,7 @@ fun MemberProfileScreen(
             }
             if (data.recentRehearsals.isEmpty()) {
                 item {
-                    Text(
-                        "No rehearsal invitations have been recorded for this member yet.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    UnityHubEmptyState(title = "No rehearsal activity yet", description = "Rehearsal invitations and attendance will appear here.", centered = false)
                 }
             } else {
                 items(data.recentRehearsals, key = { it.assignmentId }) { activity ->
@@ -299,10 +296,13 @@ private fun MemberServiceActivityCard(activity: MemberServiceActivity) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(
-                "${MemberProfileRules.serviceResponseLabel(activity.responseStatus)} · ${MemberProfileRules.serviceStatusLabel(activity.serviceStatus)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+            UnityHubStatusChip(
+                label = "${MemberProfileRules.serviceResponseLabel(activity.responseStatus)} · ${MemberProfileRules.serviceStatusLabel(activity.serviceStatus)}",
+                tone = when (activity.responseStatus.lowercase()) {
+                    "confirmed", "accepted" -> UnityHubFeedbackTone.Success
+                    "declined", "unable" -> UnityHubFeedbackTone.Error
+                    else -> UnityHubFeedbackTone.Neutral
+                }
             )
         }
     }
@@ -328,10 +328,13 @@ private fun MemberRehearsalActivityCard(activity: MemberRehearsalActivity) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                MemberProfileRules.rehearsalResponseLabel(activity.rehearsalStatus, activity.responseStatus),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+            UnityHubStatusChip(
+                label = MemberProfileRules.rehearsalResponseLabel(activity.rehearsalStatus, activity.responseStatus),
+                tone = when (activity.responseStatus.lowercase()) {
+                    "confirmed", "accepted", "attended" -> UnityHubFeedbackTone.Success
+                    "declined", "unable", "absent" -> UnityHubFeedbackTone.Error
+                    else -> UnityHubFeedbackTone.Neutral
+                }
             )
         }
     }

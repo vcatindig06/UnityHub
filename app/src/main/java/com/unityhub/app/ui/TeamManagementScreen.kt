@@ -6,6 +6,7 @@ import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
 import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubStatusChip
 
 import com.unityhub.app.ui.components.UnityHubConfirmDialog
 import com.unityhub.app.ui.components.UnityHubLabeledTextField
@@ -576,16 +577,12 @@ fun TeamManagementScreen(
                 targetUserId = members.firstOrNull { it.userId != currentUserId }?.userId.orEmpty()
             )) {
             item {
-                Card(
+                UnityHubSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("Organization ownership", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        UnityHubSectionHeader(title = "Organization ownership")
                         Text(
                             "The new owner becomes an administrator. Your account remains a Team Member.",
                             style = MaterialTheme.typography.bodySmall,
@@ -716,11 +713,15 @@ fun TeamManagementScreen(
         if (workspace.role == "admin") {
             item {
                 Spacer(Modifier.height(4.dp))
-                Text("Join requests (${workspace.pendingRequests.size})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                UnityHubSectionHeader(title = "Join requests", supportingText = "${workspace.pendingRequests.size} pending")
             }
             if (workspace.pendingRequests.isEmpty()) {
                 item {
-                    Text("There are no pending join requests.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    UnityHubEmptyState(
+                        title = "No pending join requests",
+                        description = "New requests to join this workspace will appear here.",
+                        centered = false
+                    )
                 }
             } else {
                 items(workspace.pendingRequests, key = { it.id }) { request ->
@@ -797,18 +798,11 @@ private fun TeamMemberProfileCard(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            teamAccessLabel(member.teamRole),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                        UnityHubStatusChip(
+                            label = teamAccessLabel(member.teamRole),
+                            tone = if (member.teamRole == "admin") UnityHubFeedbackTone.Success else UnityHubFeedbackTone.Neutral
                         )
-                        if (isOrganizationOwner) {
-                            Text(
-                                "Owner",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        if (isOrganizationOwner) UnityHubStatusChip(label = "Organization owner")
                     }
                 }
             }

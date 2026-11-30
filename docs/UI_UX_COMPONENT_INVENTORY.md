@@ -208,7 +208,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Home | Section headers, metric cards, shared service/assignment surface cards, semantic response and service-status chips, loading/empty/error feedback, pull-to-refresh |
 | Songs / Setlists | Shared search field, reusable filter chips, surface cards, semantic offline status surface, inline error feedback with retry, shared loading/empty states, permission-aware Add Song empty-state action |
 | Services / Rehearsals | Shared service surfaces/status, search, view/status filters, empty/loading/error feedback, standard create/edit fields and shared copy confirmations |
-| Team | Shared member/position surfaces, search, position/sort filters, empty/loading/error feedback, validated position fields, role/removal confirmations and join-request cards |
+| Team | Shared member/position surfaces, role and ownership status chips, search, position/sort filters, ownership-transfer surface, join-request section and empty state, loading/error feedback, validated position fields and role/removal confirmations |
 | Team Chat | Shared selectable conversation cards, list rows, unread count chips, message states, loading/empty/error feedback, composer and touch-friendly actions |
 | Community / Shared files | Search, category filters, file cards, upload progress, preview and confirmation |
 | Notifications | Shared bordered surface cards, semantic unread chips, filter chips, inline errors, loading and empty states |
@@ -217,7 +217,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Account Settings | Reusable section surfaces, section headings, loading/error/success feedback, settings toggles and aligned account values |
 | Assignment Overview | Shared response-summary surface and section header, metric cards, search, response filters, status chips, assignment cards and empty/loading/error feedback |
 | Service Assignments | Shared section header, assignment surface cards, response status chips, offline/error feedback, loading and permission-aware empty states, shared ministry-role selection chips |
-| Member Profile | Shared profile/activity surfaces, participation metric cards and activity loading/error states |
+| Member Profile | Shared profile surface with consistent role and ministry-position chips, participation metric cards, semantic service/rehearsal status chips, activity empty states and loading/error feedback |
 | Rehearsals / Calendar | Shared rehearsal surfaces, search field, time/status/view filter chips, inline retry feedback, loading and permission-aware empty states; shared rehearsal list cards and calendar empty state |
 | Setlists / Templates | Shared search, access/status labels, surface cards, fields, destructive confirmations, empty/loading/error feedback and dialog states |
 | Offline Workspace | Shared offline status chip and surface card, preserving cached read-only behavior |
