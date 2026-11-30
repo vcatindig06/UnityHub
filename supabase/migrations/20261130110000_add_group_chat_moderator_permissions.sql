@@ -109,7 +109,7 @@ create policy chat_conversation_members_insert_group_owner
             select 1
               from public.chat_conversations as conversation
              where conversation.id = conversation_id
-               and conversation.organization_id = organization_id
+               and conversation.organization_id = chat_conversation_members.organization_id
                and conversation.conversation_type = 'group'
         )
     );
@@ -148,7 +148,7 @@ security invoker
 set search_path = ''
 as $function$
 begin
-    if p_member_role not in ('member', 'moderator')
+    if p_member_role is null or p_member_role not in ('member', 'moderator')
        or not private.is_group_chat_owner(p_conversation_id) then
         raise exception 'Only this group owner can assign member or moderator permissions.'
             using errcode = '42501';
