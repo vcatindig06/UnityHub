@@ -74,6 +74,7 @@ import com.unityhub.app.data.RehearsalDto
 import com.unityhub.app.data.RehearsalAssignmentDto
 import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.RehearsalRules
+import com.unityhub.app.data.RehearsalRosterRules
 import com.unityhub.app.data.ServiceRehearsalPreparationRules
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.ServicePlanFilterRules
