@@ -203,7 +203,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Screen / area | Shared components and patterns |
 |---|---|
 | Home | Section headers, metric cards, shared service/assignment surface cards, semantic response and service-status chips, loading/empty/error feedback, pull-to-refresh |
-| Songs / Setlists | Primary action, search field, tabs/filters, status and offline states, empty/loading/feedback |
+| Songs / Setlists | Shared search field, reusable filter chips, surface cards, semantic offline status surface, inline error feedback with retry, shared loading/empty states, permission-aware Add Song empty-state action |
 | Services / Rehearsals | Shared service surfaces/status, search, view/status filters, empty/loading/error feedback, standard create/edit fields and shared copy confirmations |
 | Team | Shared member/position surfaces, search, position/sort filters, empty/loading/error feedback, validated position fields, role/removal confirmations and join-request cards |
 | Team Chat | Shared selectable conversation cards, list rows, unread count chips, message states, loading/empty/error feedback, composer and touch-friendly actions |
