@@ -27,7 +27,7 @@ class ServicePlanSongSetlistImportRulesTest {
         assertEquals("{title: First Song}\\n[G]Worthy", prepared.first().chordproSnapshot)
         assertEquals("Hold the intro", prepared.first().notes)
         assertEquals("service-1", prepared.first().servicePlanId)
-        assertTrue(prepared.all { it.itemType == "song" && it.durationMinutes == null && it.notes.isEmpty() })
+        assertTrue(prepared.all { it.itemType == "song" && it.durationMinutes == null })
     }
 
     @Test
