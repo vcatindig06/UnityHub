@@ -57,6 +57,16 @@ class MemberAdministrationRulesTest {
     }
 
     @Test
+    fun administratorsCanManageSharedFilesAndMembersCanManageOnlyTheirOwn() {
+        assertTrue(TeamAccessRules.canManageSharedFile("admin", "uploader-1", "admin-1"))
+        assertTrue(TeamAccessRules.canManageSharedFile("team_member", "member-1", "member-1"))
+        assertTrue(TeamAccessRules.canManageSharedFile("song_editor", "editor-1", "editor-1"))
+        assertFalse(TeamAccessRules.canManageSharedFile("team_member", "other-1", "member-1"))
+        assertFalse(TeamAccessRules.canManageSharedFile("viewer", "guest-1", "guest-1"))
+        assertFalse(TeamAccessRules.canManageSharedFile(null, "member-1", "member-1"))
+    }
+
+    @Test
     fun onlyAdminsCanManageOtherMembersWhoAreNotTheOwner() {
         assertTrue(
             TeamAccessRules.canManageMember(
