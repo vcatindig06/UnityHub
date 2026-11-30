@@ -1,0 +1,365 @@
+package com.unityhub.app.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+/** Shared spacing values for UnityHub screens and reusable components. */
+object UnityHubSpacing {
+    val extraSmall = 4.dp
+    val small = 8.dp
+    val medium = 12.dp
+    val large = 16.dp
+    val extraLarge = 24.dp
+    val screenHorizontal = 20.dp
+}
+
+/** Keep state meaning consistent and never rely on color alone. */
+enum class UnityHubFeedbackTone {
+    Neutral,
+    Success,
+    Warning,
+    Error
+}
+
+private data class FeedbackColors(
+    val container: Color,
+    val content: Color
+)
+
+@Composable
+private fun feedbackColors(tone: UnityHubFeedbackTone): FeedbackColors =
+    when (tone) {
+        UnityHubFeedbackTone.Neutral -> FeedbackColors(
+            MaterialTheme.colorScheme.surfaceVariant,
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        UnityHubFeedbackTone.Success -> FeedbackColors(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer
+        )
+        UnityHubFeedbackTone.Warning -> FeedbackColors(
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer
+        )
+        UnityHubFeedbackTone.Error -> FeedbackColors(
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer
+        )
+    }
+
+/** Standard section heading with optional supporting text and an action. */
+@Composable
+fun UnityHubSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    actionLabel: String? = null,
+    actionEnabled: Boolean = true,
+    onAction: () -> Unit = {}
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (!supportingText.isNullOrBlank()) {
+                Text(
+                    text = supportingText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (!actionLabel.isNullOrBlank()) {
+            TextButton(
+                onClick = onAction,
+                enabled = actionEnabled,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+/** Low-elevation surface card with a consistent border, shape and content inset. */
+@Composable
+fun UnityHubSurfaceCard(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(contentPadding),
+            content = content
+        )
+    }
+}
+
+/** Compact status label with readable foreground/background pairing. */
+@Composable
+fun UnityHubStatusChip(
+    label: String,
+    modifier: Modifier = Modifier,
+    tone: UnityHubFeedbackTone = UnityHubFeedbackTone.Neutral
+) {
+    val colors = feedbackColors(tone)
+    Surface(
+        modifier = modifier,
+        color = colors.container,
+        contentColor = colors.content,
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+/** Inline feedback for success, warning, offline and error conditions. */
+@Composable
+fun UnityHubInlineFeedback(
+    message: String,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    tone: UnityHubFeedbackTone = UnityHubFeedbackTone.Neutral,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    val colors = feedbackColors(tone)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = colors.container,
+        contentColor = colors.content,
+        shape = MaterialTheme.shapes.small
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (!title.isNullOrBlank()) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Text(text = message, style = MaterialTheme.typography.bodySmall)
+            }
+            if (!actionLabel.isNullOrBlank() && onAction != null) {
+                TextButton(
+                    onClick = onAction,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(actionLabel)
+                }
+            }
+        }
+    }
+}
+
+/** Factual empty state with an optional primary next action. */
+@Composable
+fun UnityHubEmptyState(
+    title: String,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    actionLabel: String? = null,
+    centered: Boolean = true,
+    onAction: (() -> Unit)? = null
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (centered) Arrangement.Center else Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (!description.isNullOrBlank()) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (!actionLabel.isNullOrBlank() && onAction != null) {
+            Button(
+                onClick = onAction,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+/** Compact loading feedback that can be centered in a screen or aligned in a list. */
+@Composable
+fun UnityHubLoadingState(
+    label: String,
+    modifier: Modifier = Modifier,
+    centered: Boolean = false
+) {
+    Box(
+        modifier = modifier.fillMaxWidth().padding(16.dp),
+        contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** Shared search field with a labeled clear action and a 48 dp+ touch target. */
+@Composable
+fun UnityHubSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(label) },
+        leadingIcon = {
+            Icon(Icons.Default.Search, contentDescription = null)
+        },
+        trailingIcon = {
+            if (value.isNotEmpty()) {
+                IconButton(
+                    onClick = { onValueChange("") },
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Clear search")
+                }
+            }
+        },
+        enabled = enabled,
+        singleLine = true,
+        shape = MaterialTheme.shapes.small
+    )
+}
+
+/** Primary filled action with a consistent minimum touch target and loading state. */
+@Composable
+fun UnityHubPrimaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    leadingIcon: ImageVector? = null
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        enabled = enabled && !loading
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+        } else if (leadingIcon != null) {
+            Icon(leadingIcon, contentDescription = null)
+        }
+        Text(label)
+    }
+}
+
+/** Icon-only action with a consistent minimum touch target and required semantics. */
+@Composable
+fun UnityHubIconButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        enabled = enabled
+    ) {
+        Icon(icon, contentDescription = contentDescription)
+    }
+}
