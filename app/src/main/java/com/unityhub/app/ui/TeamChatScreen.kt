@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.unityhub.app.data.AccountRepository
 import com.unityhub.app.data.ChatConversationSummary
+import com.unityhub.app.data.GroupChatPermissionRules
 import com.unityhub.app.data.ChatFileRepository
 import com.unityhub.app.data.ChatMessageAttachment
 import com.unityhub.app.data.NotificationRules
