@@ -108,6 +108,7 @@ import com.unityhub.app.data.TeamChatReactionDto
 import com.unityhub.app.data.TeamChatRealtimeEvent
 import com.unityhub.app.data.TeamChatRepository
 import com.unityhub.app.data.TeamChatRules
+import com.unityhub.app.data.TeamAccessRules
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -128,6 +129,7 @@ fun TeamChatScreen(
     organizationId: String,
     organizationName: String,
     userId: String,
+    role: String?,
     openConversationId: String? = null,
     openMessageId: String? = null,
     onOpenMemberProfile: (ServiceMemberOption) -> Unit = {},
@@ -142,6 +144,7 @@ fun TeamChatScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val context = LocalContext.current
+    val canParticipate = TeamAccessRules.canParticipate(role)
 
     var conversations by remember(organizationId) { mutableStateOf<List<ChatConversationSummary>>(emptyList()) }
     var unreadByConversation by remember(organizationId) { mutableStateOf<Map<String, Int>>(emptyMap()) }
@@ -280,7 +283,7 @@ fun TeamChatScreen(
     }
 
     fun uploadPickedFile(uri: Uri) {
-        if (uploadingAttachment) return
+        if (!canParticipate || uploadingAttachment) return
         val conversationId = activeConversationId
         if (conversationId.isNullOrBlank()) {
             errorMessage = "Open a conversation before attaching a file."
@@ -330,6 +333,7 @@ fun TeamChatScreen(
 
     @Suppress("DEPRECATION")
     fun beginVoiceRecording() {
+        if (!canParticipate) return
         if (activeConversationId.isNullOrBlank()) {
             errorMessage = "Open a conversation before recording a voice message."
             return
@@ -483,6 +487,7 @@ fun TeamChatScreen(
     }
 
     fun sendVoicePreview() {
+        if (!canParticipate) return
         val output = recordingFile ?: return
         val conversationId = activeConversationId ?: run {
             discardVoiceRecording()
@@ -626,6 +631,7 @@ fun TeamChatScreen(
     }
 
     fun sendDraft() {
+        if (!canParticipate) return
         val content = draft.trim()
         if (
             content.isEmpty() ||
@@ -997,7 +1003,7 @@ fun TeamChatScreen(
                     Icon(Icons.Default.Info, contentDescription = "Conversation details")
                 }
             }
-            if (showConversationList) {
+            if (showConversationList && canParticipate) {
                 IconButton(onClick = { showNewConversationDialog = true }, enabled = membersByUserId.isNotEmpty()) {
                     Icon(Icons.Default.Add, contentDescription = "New message or group")
                 }
@@ -1144,6 +1150,7 @@ fun TeamChatScreen(
                         ),
                         reactions = reactions.filter { it.messageId == message.id },
                         currentUserId = userId,
+                        canInteract = canParticipate,
                         replyPreview = message.replyToMessageId?.let { replyId ->
                             messages.firstOrNull { it.id == replyId }?.let { parent ->
                                 "${membersByUserId[parent.senderId]?.displayName ?: "Team member"}: ${parent.content}"
@@ -1151,17 +1158,21 @@ fun TeamChatScreen(
                         },
                         onOpenProfile = { member?.let(onOpenMemberProfile) },
                         onReply = {
-                            if (editingMessageId != null) draft = ""
+                            if (canParticipate) {
+                                if (editingMessageId != null) draft = ""
                             editingMessageId = null
                             replyToMessageId = message.id
+                            }
                         },
                         onEdit = {
+                            if (canParticipate) {
                             editingMessageId = message.id
                             replyToMessageId = null
                             draft = message.content
+                            }
                         },
                         onDelete = {
-                            scope.launch {
+                            if (canParticipate) scope.launch {
                                 val conversationId = activeConversationId ?: return@launch
                                 runCatching {
                                     repository.deleteMessage(organizationId, message.id, userId)
@@ -1173,7 +1184,7 @@ fun TeamChatScreen(
                             }
                         },
                         onPin = { shouldPin ->
-                            scope.launch {
+                            if (canParticipate) scope.launch {
                                 val conversationId = activeConversationId ?: return@launch
                                 runCatching {
                                     repository.setPinned(organizationId, message.id, userId, shouldPin)
@@ -1185,7 +1196,7 @@ fun TeamChatScreen(
                             }
                         },
                         onReact = { emoji ->
-                            scope.launch {
+                            if (canParticipate) scope.launch {
                                 runCatching {
                                     repository.toggleReaction(organizationId, message.id, userId, emoji)
                                 }.onFailure {
@@ -1222,7 +1233,7 @@ fun TeamChatScreen(
             }
         }
 
-        if (!showConversationList) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!showConversationList && canParticipate) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val replyTarget = messages.firstOrNull { it.id == replyToMessageId }
             if (editingMessageId != null || replyToMessageId != null) {
                 Row(
@@ -1414,6 +1425,15 @@ fun TeamChatScreen(
         }
     }
     
+    if (!showConversationList && !canParticipate) {
+        Text(
+            "Guest access is read-only. You can view conversations and open shared attachments.",
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
     if (showConversationDetails) {
         val detailConversation = conversations.firstOrNull {
             it.conversation.id == activeConversationId
@@ -1618,7 +1638,7 @@ fun TeamChatScreen(
         )
     }
 
-    if (showNewConversationDialog) {
+    if (showNewConversationDialog && canParticipate) {
         NewChatConversationDialog(
             members = membersByUserId.values.sortedBy { it.displayName.lowercase() },
             currentUserId = userId,
@@ -1784,6 +1804,7 @@ private fun NewChatConversationDialog(
 @Composable
 private fun TeamChatMessageBubble(
     message: TeamChatMessageDto,
+    canInteract: Boolean,
     isOwnMessage: Boolean,
     senderName: String,
     avatarUrl: String?,
@@ -1845,7 +1866,7 @@ private fun TeamChatMessageBubble(
                                 change.consume()
                             },
                             onDragEnd = {
-                                if (kotlin.math.abs(horizontalDrag) > 72f && !isDeleted) onReply()
+                                if (canInteract && kotlin.math.abs(horizontalDrag) > 72f && !isDeleted) onReply()
                                 horizontalDrag = 0f
                             },
                             onDragCancel = { horizontalDrag = 0f }
@@ -1857,7 +1878,7 @@ private fun TeamChatMessageBubble(
                         .fillMaxWidth()
                         .combinedClickable(
                             onClick = {},
-                            onLongClick = { menuExpanded = true }
+                            onLongClick = { if (canInteract) menuExpanded = true }
                         ),
                     shape = RoundedCornerShape(
                         topStart = 16.dp,
@@ -2015,7 +2036,7 @@ private fun TeamChatMessageBubble(
                     }
                 }
 
-                if (!isDeleted) {
+                if (!isDeleted && canInteract) {
                     Row(
                         modifier = Modifier.padding(top = 3.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -2062,7 +2083,7 @@ private fun TeamChatMessageBubble(
             }
 
             DropdownMenu(
-                expanded = menuExpanded,
+                expanded = menuExpanded && canInteract,
                 onDismissRequest = { menuExpanded = false }
             ) {
                 if (!isDeleted) {
@@ -2132,7 +2153,7 @@ private fun TeamChatMessageBubble(
         }
     }
 
-    if (showEmojiPicker) {
+    if (showEmojiPicker && canInteract) {
         AlertDialog(
             onDismissRequest = { showEmojiPicker = false },
             title = { Text("Add a reaction") },
