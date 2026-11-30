@@ -12,7 +12,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.Card
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -153,14 +155,12 @@ fun ServiceCalendarContent(
         }
 
         if (selectedServices.isEmpty()) {
-            Surface(
+            UnityHubSurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
             ) {
                 Text(
                     "No services planned for this day.",
-                    modifier = Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -224,11 +224,10 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
         "cancelled" -> "Cancelled"
         else -> "Draft"
     }
-    val statusColor = when (plan.status) {
-        "published" -> MaterialTheme.colorScheme.primary
-        "completed" -> MaterialTheme.colorScheme.secondary
-        "cancelled" -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    val statusTone = when (plan.status) {
+        "published", "completed" -> UnityHubFeedbackTone.Success
+        "cancelled" -> UnityHubFeedbackTone.Error
+        else -> UnityHubFeedbackTone.Neutral
     }
     val timeLabel = plan.startTime?.let { value ->
         runCatching {
@@ -236,9 +235,8 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
         }.getOrDefault(value.take(5))
     } ?: "Time not set"
 
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp)
+    UnityHubSurfaceCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -249,7 +247,7 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(plan.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Text(statusLabel, style = MaterialTheme.typography.labelMedium, color = statusColor)
+                UnityHubStatusChip(label = statusLabel, tone = statusTone)
             }
             Text(
                 timeLabel,

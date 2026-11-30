@@ -1140,16 +1140,13 @@ private fun ServicePlanDetailScreen(
     ) {
         item {
             if (usingOfflineCopy) {
-                Card(
+                UnityHubSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = androidx.compose.material3.CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    )
+                    contentPadding = PaddingValues(12.dp),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
                         "Offline copy · Read only. This setlist reflects the last successful sync.",
-                        modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
@@ -1174,8 +1171,8 @@ private fun ServicePlanDetailScreen(
 
         if (plan.notes.isNotBlank()) {
             item {
-                Card(shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                UnityHubSurfaceCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Service notes", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         Text(plan.notes, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -1275,15 +1272,18 @@ private fun ServicePlanDetailScreen(
         }
 
         if (loading) {
-            item { CircularProgressIndicator(Modifier.size(26.dp)) }
+            item { UnityHubLoadingState(label = "Loading service order", centered = true) }
         } else if (items.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("Your service order is empty", fontWeight = FontWeight.SemiBold)
-                        Text("Add songs from your library or include prayers, readings and announcements.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
+                UnityHubSurfaceCard {
+                    UnityHubEmptyState(
+                        title = "Your service order is empty",
+                        description = "Add songs from your library or include prayers, readings and announcements.",
+                        actionLabel = if (effectiveCanManage && currentStatus != "completed" && currentStatus != "cancelled") "Add song" else null,
+                        onAction = if (effectiveCanManage && currentStatus != "completed" && currentStatus != "cancelled") {
+                            { songPickerOpen = true }
+                        } else null
+                    )
                 }
             }
         } else {
@@ -1386,7 +1386,14 @@ private fun ServicePlanDetailScreen(
         }
 
         if (error.isNotBlank()) {
-            item { Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            item {
+                UnityHubInlineFeedback(
+                    message = error,
+                    tone = UnityHubFeedbackTone.Error,
+                    actionLabel = "Retry",
+                    onAction = { reload() }
+                )
+            }
         }
         if (!offlineOnly) {
             item { TextButton(onClick = { reload() }, enabled = !loading && !saving) { Text("Refresh setlist") } }
@@ -1408,8 +1415,8 @@ private fun ServicePlanItemCard(
     onEditDuration: () -> Unit,
     onEditNotes: () -> Unit
 ) {
-    Card(shape = RoundedCornerShape(14.dp)) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    UnityHubSurfaceCard(contentPadding = PaddingValues(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(position.toString().padStart(2, '0'), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1455,12 +1462,10 @@ private fun ServicePlanItemCard(
 private fun ServiceRunSheetSummaryCard(
     summary: com.unityhub.app.data.ServiceRunSheetSummary
 ) {
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
+        contentPadding = PaddingValues(14.dp),
+        containerColor = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),

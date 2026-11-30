@@ -141,7 +141,10 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 ## 13. Calendar, service planning and tasks
 
 - Month/week/day/agenda calendars, event detail/editor, RSVP and attendance.
-- Service plans, run sheets, templates, rehearsal schedules and assignment views.
+- Service plans use shared section headers, search fields, status/view filter chips, service cards, status chips, inline error feedback, loading and empty states.
+- Service calendar day cards use shared surfaces and semantic status chips; selected-day empty states use the shared surface pattern.
+- Service detail uses shared offline/read-only surfaces, notes cards, run-sheet summary surfaces, setlist item cards, loading and permission-aware empty states. Rehearsal list/calendar filters, cards, retry feedback and empty/loading states use the same shared component library.
+- Service plans, run sheets, templates, rehearsal schedules and assignment views retain their existing scheduling, editing, attendance and assignment behavior.
 - Task/checklist, status, priority, due date, assignment, completion progress and history.
 - Timeline and drag/reorder patterns only where they improve the planning workflow.
 
