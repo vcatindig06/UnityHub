@@ -132,6 +132,9 @@ fun RehearsalManagementScreen(
     openRehearsalRequestId: String? = null,
     onOpenRehearsalHandled: () -> Unit = {},
     onOpenServicePlan: (String) -> Unit = {},
+    createForServicePlanId: String? = null,
+    createRequestId: Int = 0,
+    onCreateRequestHandled: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val repository = remember { RehearsalRepository(SupabaseClientProvider.client) }
@@ -148,6 +151,8 @@ fun RehearsalManagementScreen(
     var selected by remember { mutableStateOf<RehearsalDto?>(null) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<RehearsalDto?>(null) }
+    var createPrefillPlan by remember { mutableStateOf<ServicePlanDto?>(null) }
+    var consumedCreateRequestId by remember { mutableStateOf(0) }
     var editorMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var assignmentsLoading by remember { mutableStateOf(false) }
@@ -294,6 +299,15 @@ fun RehearsalManagementScreen(
 
     fun startCreate() {
         editing = null
+        createPrefillPlan = null
+        editorMemberIds = emptySet()
+        error = ""
+        editorOpen = true
+    }
+
+    fun startCreateForServicePlan(servicePlan: ServicePlanDto) {
+        editing = null
+        createPrefillPlan = servicePlan
         editorMemberIds = emptySet()
         error = ""
         editorOpen = true
@@ -301,6 +315,7 @@ fun RehearsalManagementScreen(
 
     fun startEdit(rehearsal: RehearsalDto) {
         editing = rehearsal
+        createPrefillPlan = null
         editorMemberIds = assignments.map { it.memberId }.toSet()
         error = ""
         editorOpen = true
@@ -528,9 +543,32 @@ fun RehearsalManagementScreen(
         }
     }
 
+    LaunchedEffect(createRequestId, createForServicePlanId, servicePlans, loading) {
+        if (createRequestId > 0 && createRequestId != consumedCreateRequestId && !loading) {
+            consumedCreateRequestId = createRequestId
+            val linkedService = servicePlans.firstOrNull {
+                it.id == createForServicePlanId && it.organizationId == organizationId
+            }
+            when {
+                !canManage || offlineSnapshot -> {
+                    error = "Connect to the internet with service-leader permissions to schedule a linked rehearsal."
+                }
+                linkedService == null -> {
+                    error = "The selected service is no longer available. Refresh and try again."
+                }
+                linkedService.status == "completed" || linkedService.status == "cancelled" -> {
+                    error = "A rehearsal cannot be added to a completed or cancelled service."
+                }
+                else -> startCreateForServicePlan(linkedService)
+            }
+            onCreateRequestHandled()
+        }
+    }
+
     if (editorOpen) {
         RehearsalEditorDialog(
             rehearsal = editing,
+            initialServicePlan = createPrefillPlan,
             members = members,
             servicePlans = servicePlans,
             selectedMemberIds = editorMemberIds,
@@ -1652,6 +1690,7 @@ internal fun RehearsalMemberInviteSelector(
 @Composable
 private fun RehearsalEditorDialog(
     rehearsal: RehearsalDto?,
+    initialServicePlan: ServicePlanDto? = null,
     members: List<ServiceMemberOption>,
     servicePlans: List<ServicePlanDto>,
     selectedMemberIds: Set<String>,
@@ -1661,13 +1700,19 @@ private fun RehearsalEditorDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String, String, String?) -> Unit
 ) {
-    var title by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.title.orEmpty()) }
-    var date by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.rehearsalDate ?: LocalDate.now().toString()) }
+    var title by rememberSaveable(rehearsal?.id, initialServicePlan?.id) {
+        mutableStateOf(rehearsal?.title ?: initialServicePlan?.title?.let { "${it.take(110)} rehearsal" }.orEmpty())
+    }
+    var date by rememberSaveable(rehearsal?.id, initialServicePlan?.id) {
+        mutableStateOf(rehearsal?.rehearsalDate ?: initialServicePlan?.serviceDate ?: LocalDate.now().toString())
+    }
     var startTime by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.startTime?.take(5) ?: "18:00") }
     var endTime by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.endTime?.take(5).orEmpty()) }
     var location by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.location.orEmpty()) }
     var notes by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.notes.orEmpty()) }
-    var selectedPlanId by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.servicePlanId.orEmpty()) }
+    var selectedPlanId by rememberSaveable(rehearsal?.id, initialServicePlan?.id) {
+        mutableStateOf(rehearsal?.servicePlanId ?: initialServicePlan?.id.orEmpty())
+    }
     var planMenuExpanded by remember { mutableStateOf(false) }
     var membersExpanded by rememberSaveable { mutableStateOf(true) }
     var memberQuery by rememberSaveable(rehearsal?.id) { mutableStateOf("") }
