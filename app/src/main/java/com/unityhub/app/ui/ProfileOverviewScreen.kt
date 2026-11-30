@@ -1,4 +1,7 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
 
 import android.content.Intent
 import android.net.Uri
@@ -277,19 +280,21 @@ fun ProfileOverviewScreen(
 
         if (loading) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text("Loading profile…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                UnityHubLoadingState(
+                    label = "Loading profile",
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
             }
         }
 
         if (errorMessage.isNotBlank()) {
-            item { Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            item {
+                UnityHubInlineFeedback(
+                    title = "Profile update",
+                    message = errorMessage,
+                    tone = UnityHubFeedbackTone.Error
+                )
+            }
         }
 
         item {

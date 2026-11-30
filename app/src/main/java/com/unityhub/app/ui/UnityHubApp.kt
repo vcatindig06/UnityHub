@@ -1,4 +1,5 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubPrimaryButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -93,13 +94,13 @@ private data class AppDestination(
 private const val HOME_TAB_INDEX = 0
 private const val SONGS_TAB_INDEX = 1
 private const val SERVICES_TAB_INDEX = 2
-private const val COMMUNITY_TAB_INDEX = 3
+private const val PROFILE_TAB_INDEX = 3
 
 private val destinations = listOf(
     AppDestination("Home", Icons.Default.Home),
     AppDestination("Songs", Icons.Default.LibraryMusic),
     AppDestination("Services", Icons.Default.CalendarMonth),
-    AppDestination("Community", Icons.Default.Groups)
+    AppDestination("Profile", Icons.Default.Person)
 )
 
 @Composable
@@ -268,7 +269,7 @@ private fun ErrorScreen(
         Spacer(Modifier.height(8.dp))
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onRetry) { Text("Try again") }
+        UnityHubPrimaryButton(label = "Try again", onClick = onRetry)
         TextButton(onClick = onSignOut) { Text("Sign out") }
     }
 }
@@ -735,6 +736,8 @@ private fun WorkspaceDashboard(
     var showPersonalProfile by rememberSaveable { mutableStateOf(false) }
     var showTeamChat by rememberSaveable { mutableStateOf(false) }
     var showSharedFiles by rememberSaveable { mutableStateOf(false) }
+    var showCommunityHub by rememberSaveable { mutableStateOf(false) }
+    var communityOverlayReturn by rememberSaveable { mutableStateOf(false) }
     var requestedChatConversationId by remember { mutableStateOf<String?>(null) }
     var requestedChatMessageId by remember { mutableStateOf<String?>(null) }
     var showMemberProfile by rememberSaveable { mutableStateOf(false) }
@@ -775,22 +778,40 @@ private fun WorkspaceDashboard(
         when (chatReturnDestination) {
             "team" -> showTeamManagement = true
             "notifications" -> showNotifications = true
-            "community" -> Unit
+            "community" -> showCommunityHub = true
+            "profile" -> navigateToTab(PROFILE_TAB_INDEX)
         }
         chatReturnDestination = "home"
     }
 
+    fun restoreCommunityIfNeeded() {
+        if (communityOverlayReturn) {
+            communityOverlayReturn = false
+            showCommunityHub = true
+        }
+    }
+
     BackHandler(
-        enabled = showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showPersonalProfile || showSettings ||
+        enabled = showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showCommunityHub || showPersonalProfile || showSettings ||
             tabHistory.isNotEmpty() || selectedTab != HOME_TAB_INDEX
     ) {
         when {
             showMemberProfile -> showMemberProfile = false
             showTeamChat -> returnFromTeamChat()
-            showSharedFiles -> showSharedFiles = false
+            showSharedFiles -> {
+                showSharedFiles = false
+                restoreCommunityIfNeeded()
+            }
+            showCommunityHub -> showCommunityHub = false
             showSettings -> showSettings = false
-            showPersonalProfile -> showPersonalProfile = false
-            showTeamManagement -> showTeamManagement = false
+            showPersonalProfile -> {
+                showPersonalProfile = false
+                restoreCommunityIfNeeded()
+            }
+            showTeamManagement -> {
+                showTeamManagement = false
+                restoreCommunityIfNeeded()
+            }
             showNotifications -> showNotifications = false
             else -> {
                 val previousTab = AppBackNavigationRules.previousTab(selectedTab, tabHistory)
@@ -813,6 +834,8 @@ private fun WorkspaceDashboard(
         val navigation = pushNavigation ?: return@LaunchedEffect
         showNotifications = false
         showSharedFiles = false
+        showCommunityHub = false
+        communityOverlayReturn = false
         showTeamManagement = false
         showPersonalProfile = false
         when {
@@ -858,16 +881,26 @@ private fun WorkspaceDashboard(
                     modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showPersonalProfile || showSettings) {
+                    if (showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showCommunityHub || showPersonalProfile || showSettings) {
                         IconButton(
                             onClick = {
                                 when {
                                     showMemberProfile -> showMemberProfile = false
                                     showTeamChat -> returnFromTeamChat()
-                                    showSharedFiles -> showSharedFiles = false
+                                    showSharedFiles -> {
+                                        showSharedFiles = false
+                                        restoreCommunityIfNeeded()
+                                    }
+                                    showCommunityHub -> showCommunityHub = false
                                     showSettings -> showSettings = false
-                                    showPersonalProfile -> showPersonalProfile = false
-                                    showTeamManagement -> showTeamManagement = false
+                                    showPersonalProfile -> {
+                                        showPersonalProfile = false
+                                        restoreCommunityIfNeeded()
+                                    }
+                                    showTeamManagement -> {
+                                        showTeamManagement = false
+                                        restoreCommunityIfNeeded()
+                                    }
                                     showNotifications -> showNotifications = false
                                 }
                             },
@@ -890,7 +923,8 @@ private fun WorkspaceDashboard(
                             showTeamManagement -> "Team"
                             showTeamChat -> "Team Chat"
                             showSharedFiles -> "Shared files"
-                            selectedTab == COMMUNITY_TAB_INDEX -> "Community"
+                            showCommunityHub -> "Community"
+                            selectedTab == PROFILE_TAB_INDEX -> "Profile"
                             selectedTab == SONGS_TAB_INDEX -> "Songs"
                             selectedTab == SERVICES_TAB_INDEX -> "Services"
                             else -> "Home"
@@ -900,15 +934,21 @@ private fun WorkspaceDashboard(
                         maxLines = 1
                     )
                     Spacer(Modifier.weight(1f))
-                    if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showPersonalProfile && !showSettings) {
+                    if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showCommunityHub && !showPersonalProfile && !showSettings) {
                         IconButton(
                             onClick = {
-                                chatReturnDestination = if (selectedTab == COMMUNITY_TAB_INDEX) "community" else "home"
+                                chatReturnDestination = if (selectedTab == PROFILE_TAB_INDEX) "profile" else "home"
                                 showTeamChat = true
                             },
                             modifier = Modifier.size(40.dp)
                         ) {
                             Icon(Icons.Default.ChatBubbleOutline, contentDescription = "Team Chat", modifier = Modifier.size(20.dp))
+                        }
+                        IconButton(
+                            onClick = { showCommunityHub = true },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(Icons.Default.Groups, contentDescription = "Community", modifier = Modifier.size(20.dp))
                         }
                         IconButton(
                             onClick = { showNotifications = true },
@@ -937,7 +977,7 @@ private fun WorkspaceDashboard(
             }
         },
         bottomBar = {
-            if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showPersonalProfile && !showSettings) {
+            if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showCommunityHub && !showPersonalProfile && !showSettings) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 3.dp
@@ -1023,8 +1063,8 @@ private fun WorkspaceDashboard(
                         )
                     )
                     NavigationBarItem(
-                        selected = selectedTab == COMMUNITY_TAB_INDEX,
-                        onClick = { navigateToTab(COMMUNITY_TAB_INDEX) },
+                        selected = selectedTab == PROFILE_TAB_INDEX,
+                        onClick = { navigateToTab(PROFILE_TAB_INDEX) },
                         icon = { Icon(destinations[3].icon, contentDescription = null) },
                         label = { Text(destinations[3].label) },
                         alwaysShowLabel = true,
@@ -1146,6 +1186,43 @@ private fun WorkspaceDashboard(
                 userId = userId,
                 modifier = Modifier.padding(innerPadding)
             )
+            showCommunityHub -> CommunityHubScreen(
+                organizationId = organization.id,
+                memberCount = workspace.members.size,
+                onOpenTeam = {
+                    communityOverlayReturn = true
+                    showCommunityHub = false
+                    showTeamManagement = true
+                },
+                onOpenChat = {
+                    showCommunityHub = false
+                    showSharedFiles = false
+                    chatReturnDestination = "community"
+                    showTeamChat = true
+                },
+                onOpenFiles = {
+                    communityOverlayReturn = true
+                    showCommunityHub = false
+                    showTeamChat = false
+                    showSharedFiles = true
+                },
+                onOpenProfile = {
+                    communityOverlayReturn = true
+                    showCommunityHub = false
+                    showPersonalProfile = true
+                },
+                onOpenServices = {
+                    showCommunityHub = false
+                    navigateToTab(SERVICES_TAB_INDEX)
+                },
+                onOpenServicePlan = { planId ->
+                    showCommunityHub = false
+                    requestedServicePlanId = planId
+                    serviceNavigationRequestId = null
+                    navigateToTab(SERVICES_TAB_INDEX)
+                },
+                modifier = Modifier.padding(innerPadding)
+            )
             else -> when (selectedTab) {
                 HOME_TAB_INDEX -> HomeDashboardScreen(
                     organizationId = organization.id,
@@ -1202,26 +1279,35 @@ private fun WorkspaceDashboard(
                     },
                     modifier = Modifier.padding(innerPadding)
                 )
-                else -> CommunityHubScreen(
+                PROFILE_TAB_INDEX -> ProfileOverviewScreen(
                     organizationId = organization.id,
+                    organizationName = organization.name,
+                    userId = userId,
+                    role = roleLabel(workspace.role),
+                    onOpenSettings = { showSettings = true },
+                    modifier = Modifier.padding(innerPadding)
+                )
+                else -> HomeDashboardScreen(
+                    organizationId = organization.id,
+                    userId = userId,
+                    role = workspace.role,
                     memberCount = workspace.members.size,
-                    onOpenTeam = { showTeamManagement = true },
-                    onOpenChat = {
-                        showSharedFiles = false
-                        chatReturnDestination = "community"
-                        showTeamChat = true
-                    },
-                    onOpenFiles = {
-                        showTeamChat = false
-                        showSharedFiles = true
-                    },
-                    onOpenProfile = { showPersonalProfile = true },
+                    pendingCount = workspace.pendingRequests.size,
+                    onOpenSongs = { navigateToTab(SONGS_TAB_INDEX) },
                     onOpenServices = { navigateToTab(SERVICES_TAB_INDEX) },
                     onOpenServicePlan = { planId ->
                         requestedServicePlanId = planId
+                        serviceNavigationRequestId = "dashboard-$planId"
+                        navigateToTab(SERVICES_TAB_INDEX)
+                    },
+                    onOpenRehearsal = { rehearsalId ->
+                        requestedRehearsalId = rehearsalId
+                        rehearsalNavigationRequestId = "dashboard-$rehearsalId"
+                        requestedServicePlanId = null
                         serviceNavigationRequestId = null
                         navigateToTab(SERVICES_TAB_INDEX)
                     },
+                    onRefreshWorkspace = onRefresh,
                     modifier = Modifier.padding(innerPadding)
                 )
             }

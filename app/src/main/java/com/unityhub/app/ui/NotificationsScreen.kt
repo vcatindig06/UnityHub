@@ -1,4 +1,9 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubIconButton
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -180,9 +185,12 @@ fun NotificationsScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Notifications", modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
-                IconButton(onClick = { reload() }, enabled = !loading) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh notifications")
-                }
+                UnityHubIconButton(
+                    onClick = { reload() },
+                    icon = Icons.Default.Refresh,
+                    contentDescription = "Refresh notifications",
+                    enabled = !loading
+                )
             }
         }
 
@@ -228,36 +236,28 @@ fun NotificationsScreen(
 
         if (errorMessage.isNotBlank()) {
             item {
-                Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                UnityHubInlineFeedback(
+                    title = "Couldn't load notifications",
+                    message = errorMessage,
+                    tone = UnityHubFeedbackTone.Error
+                )
             }
         }
 
         if (loading && notifications.isEmpty()) {
             item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CircularProgressIndicator(Modifier.size(28.dp))
-                    Text("Loading notifications", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                UnityHubLoadingState(
+                    label = "Loading notifications",
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    centered = true
+                )
             }
         } else if (visibleNotifications.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(18.dp)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            if (unreadOnly) "No unread notifications" else "No notifications yet",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                UnityHubEmptyState(
+                    title = if (unreadOnly) "No unread notifications" else "No notifications yet",
+                    centered = false
+                )
             }
         } else {
             items(visibleNotifications, key = { it.id }) { notification ->
