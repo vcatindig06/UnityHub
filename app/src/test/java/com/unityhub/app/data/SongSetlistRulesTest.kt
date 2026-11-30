@@ -66,6 +66,18 @@ class SongSetlistRulesTest {
                 all, counts, SongSetlistFilter.ALL, SongSetlistSort.MOST_SONGS
             ).map { it.id }
         )
+        assertEquals(
+            listOf("cover", "recent"),
+            SongSetlistRules.filterAndSort(
+                all, counts, SongSetlistFilter.BOOKMARKED, SongSetlistSort.NAME,
+                bookmarkedSetlistIds = setOf("recent", "cover")
+            ).map { it.id }
+        )
+        assertTrue(
+            SongSetlistRules.filterAndSort(
+                all, counts, SongSetlistFilter.BOOKMARKED, SongSetlistSort.NAME
+            ).isEmpty()
+        )
     }
 
     private fun setlist(

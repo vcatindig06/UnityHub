@@ -44,6 +44,20 @@ private data class NewSongSetlist(
 )
 
 @Serializable
+private data class NewSongSetlistBookmark(
+    @SerialName("user_id") val userId: String,
+    @SerialName("setlist_id") val setlistId: String,
+    @SerialName("organization_id") val organizationId: String
+)
+
+@Serializable
+private data class SongSetlistBookmarkDto(
+    @SerialName("user_id") val userId: String,
+    @SerialName("setlist_id") val setlistId: String,
+    @SerialName("organization_id") val organizationId: String
+)
+
+@Serializable
 private data class NewSongSetlistItem(
     @SerialName("organization_id") val organizationId: String,
     @SerialName("setlist_id") val setlistId: String,
@@ -56,7 +70,7 @@ private data class NewSongSetlistItem(
     val notes: String = ""
 )
 
-internal enum class SongSetlistFilter { ALL, WITH_COVER, WITHOUT_COVER, FIVE_OR_MORE_SONGS }
+internal enum class SongSetlistFilter { ALL, WITH_COVER, WITHOUT_COVER, FIVE_OR_MORE_SONGS, BOOKMARKED }
 internal enum class SongSetlistSort { RECENTLY_UPDATED, NAME, MOST_SONGS }
 
 internal object SongSetlistRules {
@@ -69,7 +83,8 @@ internal object SongSetlistRules {
         setlists: List<SongSetlistDto>,
         songCounts: Map<String, Int>,
         filter: SongSetlistFilter,
-        sort: SongSetlistSort
+        sort: SongSetlistSort,
+        bookmarkedSetlistIds: Set<String> = emptySet()
     ): List<SongSetlistDto> {
         val filtered = setlists.filter { setlist ->
             when (filter) {
@@ -77,6 +92,7 @@ internal object SongSetlistRules {
                 SongSetlistFilter.WITH_COVER -> !setlist.artworkPath.isNullOrBlank()
                 SongSetlistFilter.WITHOUT_COVER -> setlist.artworkPath.isNullOrBlank()
                 SongSetlistFilter.FIVE_OR_MORE_SONGS -> (songCounts[setlist.id] ?: 0) >= 5
+                SongSetlistFilter.BOOKMARKED -> setlist.id in bookmarkedSetlistIds
             }
         }
         return when (sort) {
@@ -122,6 +138,37 @@ internal object SongSetlistRules {
 }
 
 class SongSetlistRepository(private val client: SupabaseClient) {
+    suspend fun loadBookmarkedSetlistIds(
+        organizationId: String,
+        userId: String
+    ): Set<String> {
+        require(organizationId.isNotBlank() && userId.isNotBlank())
+        return client.from("setlist_bookmarks").select {
+            filter {
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+            }
+        }.decodeList<SongSetlistBookmarkDto>().mapTo(mutableSetOf()) { it.setlistId }
+    }
+
+    suspend fun addBookmark(organizationId: String, userId: String, setlistId: String) {
+        require(organizationId.isNotBlank() && userId.isNotBlank() && setlistId.isNotBlank())
+        client.from("setlist_bookmarks").insert(
+            NewSongSetlistBookmark(userId, setlistId, organizationId)
+        )
+    }
+
+    suspend fun removeBookmark(organizationId: String, userId: String, setlistId: String) {
+        require(organizationId.isNotBlank() && userId.isNotBlank() && setlistId.isNotBlank())
+        client.from("setlist_bookmarks").delete {
+            filter {
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+                eq("setlist_id", setlistId)
+            }
+        }
+    }
+
     suspend fun loadSetlists(organizationId: String): List<SongSetlistDto> {
         require(organizationId.isNotBlank())
         return client.from("song_setlists").select {

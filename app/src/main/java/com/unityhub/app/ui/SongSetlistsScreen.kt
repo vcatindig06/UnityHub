@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -108,6 +110,8 @@ fun SongSetlistsScreen(
     val scope = rememberCoroutineScope()
 
     var setlists by remember(organizationId) { mutableStateOf<List<SongSetlistDto>>(emptyList()) }
+    var bookmarkedSetlistIds by remember(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
+    var bookmarkingSetlistIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var setlistArtworkUrls by remember(organizationId) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var setlistSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     var setlistFilter by rememberSaveable(organizationId) { mutableStateOf(SongSetlistFilter.ALL) }
@@ -145,6 +149,7 @@ fun SongSetlistsScreen(
         try {
             val loadedSetlists = repository.loadSetlists(organizationId)
             val loadedItems = repository.loadAllItems(organizationId)
+            val loadedBookmarks = repository.loadBookmarkedSetlistIds(organizationId, userId)
             val groupedItems = loadedItems.groupBy { it.setlistId }
                 .mapValues { (_, rows) ->
                     rows.sortedWith(compareBy<SongSetlistItemDto> { it.itemOrder }
@@ -152,6 +157,7 @@ fun SongSetlistsScreen(
                         .thenBy { it.id })
                 }
             setlists = loadedSetlists
+            bookmarkedSetlistIds = loadedBookmarks
             itemsBySetlist = groupedItems
             selectedSetlist = selectedId?.let { id -> loadedSetlists.firstOrNull { it.id == id } }
             selectedItems = selectedSetlist?.let { groupedItems[it.id].orEmpty() }.orEmpty()
@@ -162,6 +168,28 @@ fun SongSetlistsScreen(
                 ?: "Setlists could not be loaded. Check your connection and try again."
         } finally {
             if (showLoader) loading = false
+        }
+    }
+
+    fun toggleBookmark(setlist: SongSetlistDto) {
+        if (setlist.id in bookmarkingSetlistIds) return
+        bookmarkingSetlistIds = bookmarkingSetlistIds + setlist.id
+        scope.launch {
+            try {
+                if (setlist.id in bookmarkedSetlistIds) {
+                    repository.removeBookmark(organizationId, userId, setlist.id)
+                    bookmarkedSetlistIds = bookmarkedSetlistIds - setlist.id
+                } else {
+                    repository.addBookmark(organizationId, userId, setlist.id)
+                    bookmarkedSetlistIds = bookmarkedSetlistIds + setlist.id
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                errorMessage = exception.message ?: "The setlist bookmark could not be updated."
+            } finally {
+                bookmarkingSetlistIds = bookmarkingSetlistIds - setlist.id
+            }
         }
     }
 
@@ -415,6 +443,11 @@ fun SongSetlistsScreen(
                                     onClick = { setlistFilter = SongSetlistFilter.FIVE_OR_MORE_SONGS },
                                     label = { Text("5+ songs") }
                                 )
+                                FilterChip(
+                                    selected = setlistFilter == SongSetlistFilter.BOOKMARKED,
+                                    onClick = { setlistFilter = SongSetlistFilter.BOOKMARKED },
+                                    label = { Text("Bookmarked") }
+                                )
                                 Spacer(Modifier.weight(1f))
                                 Box {
                                     TextButton(onClick = { setlistSortMenuExpanded = true }) {
@@ -461,7 +494,8 @@ fun SongSetlistsScreen(
                         setlists = setlists,
                         songCounts = itemsBySetlist.mapValues { it.value.size },
                         filter = setlistFilter,
-                        sort = setlistSort
+                        sort = setlistSort,
+                        bookmarkedSetlistIds = bookmarkedSetlistIds
                     )
                     val visibleSetlists = matchingSetlists.filter {
                         val query = setlistSearch.trim()
@@ -532,6 +566,16 @@ fun SongSetlistsScreen(
                                         "Open setlist",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { toggleBookmark(setlist) },
+                                    enabled = setlist.id !in bookmarkingSetlistIds
+                                ) {
+                                    Icon(
+                                        imageVector = if (setlist.id in bookmarkedSetlistIds) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                        contentDescription = if (setlist.id in bookmarkedSetlistIds) "Remove bookmark" else "Bookmark setlist",
+                                        tint = if (setlist.id in bookmarkedSetlistIds) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
