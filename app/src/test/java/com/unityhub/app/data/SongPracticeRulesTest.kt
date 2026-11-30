@@ -18,7 +18,7 @@ class SongPracticeRulesTest {
         assertNull(SongPracticeRules.youtubeVideoId("https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ"))
         assertNull(SongPracticeRules.youtubeVideoId("https://example.com/watch?v=dQw4w9WgXcQ"))
         assertNull(SongPracticeRules.youtubeVideoId("http://youtu.be/dQw4w9WgXcQ"))
-        assertNull(SongPracticeRules.youtubeVideoId("https://youtu.be/not-a-video"))
+        assertNull(SongPracticeRules.youtubeVideoId("https://youtu.be/not-a-video-id"))
     }
 
     @Test

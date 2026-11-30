@@ -29,7 +29,8 @@ data class SongDto(
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
     @SerialName("reference_audio_path") val referenceAudioPath: String? = null,
-    @SerialName("reference_youtube_url") val referenceYoutubeUrl: String? = null
+    @SerialName("reference_youtube_url") val referenceYoutubeUrl: String? = null,
+    @SerialName("artwork_path") val artworkPath: String? = null
 )
 
 @Serializable
@@ -59,7 +60,8 @@ private data class NewSong(
     @SerialName("created_by") val createdBy: String,
     @SerialName("updated_by") val updatedBy: String,
     @SerialName("reference_audio_path") val referenceAudioPath: String?,
-    @SerialName("reference_youtube_url") val referenceYoutubeUrl: String?
+    @SerialName("reference_youtube_url") val referenceYoutubeUrl: String?,
+    @SerialName("artwork_path") val artworkPath: String?
 )
 
 class SongRepository(private val client: SupabaseClient) {
@@ -149,7 +151,8 @@ class SongRepository(private val client: SupabaseClient) {
         chordpro: String,
         notes: String,
         referenceAudioPath: String?,
-        referenceYoutubeUrl: String?
+        referenceYoutubeUrl: String?,
+        artworkPath: String?
     ) {
         require(title.trim().length in 1..200) { "Enter a song title (up to 200 characters)." }
         require(tempo == null || tempo in 20..300) { "Tempo must be between 20 and 300 BPM." }
@@ -173,7 +176,8 @@ class SongRepository(private val client: SupabaseClient) {
                     createdBy = userId,
                     updatedBy = userId,
                     referenceAudioPath = referenceAudioPath,
-                    referenceYoutubeUrl = referenceYoutubeUrl
+                    referenceYoutubeUrl = referenceYoutubeUrl,
+                    artworkPath = artworkPath
                 )
             )
         } else {
@@ -188,6 +192,7 @@ class SongRepository(private val client: SupabaseClient) {
                 set("updated_by", userId)
                 set("reference_audio_path", referenceAudioPath)
                 set("reference_youtube_url", referenceYoutubeUrl)
+                set("artwork_path", artworkPath)
             }) {
                 filter {
                     eq("id", existingId)

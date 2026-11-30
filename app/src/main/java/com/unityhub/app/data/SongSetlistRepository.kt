@@ -15,7 +15,8 @@ data class SongSetlistDto(
     val description: String = "",
     @SerialName("created_by") val createdBy: String,
     @SerialName("created_at") val createdAt: String,
-    @SerialName("updated_at") val updatedAt: String
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("artwork_path") val artworkPath: String? = null
 )
 
 @Serializable
@@ -313,6 +314,23 @@ class SongSetlistRepository(private val client: SupabaseClient) {
         }
         return loadSetlists(organizationId).firstOrNull { it.id == newId }
             ?: error("The duplicate was saved but could not be loaded.")
+    }
+
+    suspend fun updateArtworkPath(
+        setlistId: String,
+        organizationId: String,
+        artworkPath: String?
+    ) {
+        require(setlistId.isNotBlank() && organizationId.isNotBlank())
+        client.from("song_setlists").update({
+            set("artwork_path", artworkPath)
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("id", setlistId)
+                eq("organization_id", organizationId)
+            }
+        }
     }
 
     suspend fun deleteSetlist(setlistId: String, organizationId: String) {
