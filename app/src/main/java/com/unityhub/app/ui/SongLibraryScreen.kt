@@ -1,4 +1,6 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubPrimaryButton
+import com.unityhub.app.ui.components.UnityHubSearchField
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -521,10 +523,12 @@ fun SongLibraryScreen(
                             )
                         }
                         if (canEdit) {
-                            Button(onClick = { startNewSong() }, enabled = !saving) {
-                                Icon(Icons.Default.Add, contentDescription = null)
-                                Text("Add")
-                            }
+                            UnityHubPrimaryButton(
+                                label = "Add",
+                                onClick = { startNewSong() },
+                                enabled = !saving,
+                                leadingIcon = Icons.Default.Add
+                            )
                         }
                     }
                     Row(
@@ -579,12 +583,10 @@ fun SongLibraryScreen(
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
+                    UnityHubSearchField(
                         value = search,
                         onValueChange = { search = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Search songs, lyrics, chords, or notes") },
-                        singleLine = true
+                        label = "Search songs, lyrics, chords, or notes"
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
