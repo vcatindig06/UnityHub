@@ -9,6 +9,17 @@ import org.junit.Test
 class TeamManagementRulesTest {
 
     @Test
+    fun requestedAppRolesUseTheCurrentLabelsAndNeverAllowSelfAssignedAdmin() {
+        assertEquals(listOf("song_editor", "team_member", "viewer"), TeamAccessRules.joinRequestRoles)
+        assertEquals("Administrator", TeamAccessRules.roleLabel("admin"))
+        assertEquals("Song Editor", TeamAccessRules.roleLabel("song_editor"))
+        assertEquals("Team Member", TeamAccessRules.roleLabel("team_member"))
+        assertEquals("Guest", TeamAccessRules.roleLabel("viewer"))
+        assertEquals("Song Leader", TeamAccessRules.roleLabel("worship_leader"))
+        assertTrue(TeamAccessRules.roleDescription("admin").contains("Full workspace access"))
+    }
+
+    @Test
     fun positionNameIsTrimmed() {
         assertEquals("Electric Guitar", TeamManagementRules.normalizePositionName("  Electric Guitar  "))
     }

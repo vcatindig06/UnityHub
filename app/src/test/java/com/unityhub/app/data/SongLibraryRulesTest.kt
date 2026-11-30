@@ -79,15 +79,15 @@ class SongLibraryRulesTest {
                 SongLibraryRules.filterSongs(
                     songs,
                     query,
-                    favoritesOnly = false,
-                    favoriteSongIds = emptySet()
+                    bookmarkedOnly = false,
+                    bookmarkedSongIds = emptySet()
                 ).map { it.id }
             )
         }
     }
 
     @Test
-    fun searchAndFavoritesFiltersCanBeCombined() {
+    fun searchAndBookmarkFiltersCanBeCombined() {
         val songs = listOf(
             testSong("1", "Great Are You Lord", "All Sons & Daughters", "A", "4/4"),
             testSong("2", "Build My Life", "Pat Barrett", "E", "6/8"),
@@ -99,8 +99,8 @@ class SongLibraryRulesTest {
             SongLibraryRules.filterSongs(
                 songs,
                 "pat barrett",
-                favoritesOnly = false,
-                favoriteSongIds = emptySet()
+                bookmarkedOnly = false,
+                bookmarkedSongIds = emptySet()
             ).map { it.id }
         )
         assertEquals(
@@ -108,8 +108,8 @@ class SongLibraryRulesTest {
             SongLibraryRules.filterSongs(
                 songs,
                 "4/4",
-                favoritesOnly = false,
-                favoriteSongIds = emptySet()
+                bookmarkedOnly = false,
+                bookmarkedSongIds = emptySet()
             ).map { it.id }
         )
         assertEquals(
@@ -117,8 +117,8 @@ class SongLibraryRulesTest {
             SongLibraryRules.filterSongs(
                 songs,
                 "",
-                favoritesOnly = true,
-                favoriteSongIds = setOf("2")
+                bookmarkedOnly = true,
+                bookmarkedSongIds = setOf("2")
             ).map { it.id }
         )
     }
@@ -134,14 +134,14 @@ class SongLibraryRulesTest {
         assertEquals(
             listOf("1", "2", "3"),
             SongLibraryRules.filterSongs(
-                songs, "", favoritesOnly = false, favoriteSongIds = emptySet(),
+                songs, "", bookmarkedOnly = false, bookmarkedSongIds = emptySet(),
                 sortOption = SongSortOption.TITLE
             ).map { it.id }
         )
         assertEquals(
             listOf("1", "3", "2"),
             SongLibraryRules.filterSongs(
-                songs, "", favoritesOnly = false, favoriteSongIds = emptySet(),
+                songs, "", bookmarkedOnly = false, bookmarkedSongIds = emptySet(),
                 sortOption = SongSortOption.ARTIST
             ).map { it.id }
         )
@@ -159,14 +159,14 @@ class SongLibraryRulesTest {
         assertEquals(
             listOf("newest", "middle", "old", "invalid"),
             SongLibraryRules.filterSongs(
-                songs, "", favoritesOnly = false, favoriteSongIds = emptySet(),
+                songs, "", bookmarkedOnly = false, bookmarkedSongIds = emptySet(),
                 sortOption = SongSortOption.RECENTLY_UPDATED
             ).map { it.id }
         )
     }
 
     @Test
-    fun sortingIsAppliedAfterSearchAndFavoritesFilters() {
+    fun sortingIsAppliedAfterSearchAndBookmarkFilters() {
         val songs = listOf(
             testSong("a", "Worship Song", "Zulu Band", "A", "4/4"),
             testSong("b", "Worship Song", "Alpha Band", "A", "4/4"),
@@ -178,8 +178,8 @@ class SongLibraryRulesTest {
             SongLibraryRules.filterSongs(
                 songs,
                 searchQuery = "worship",
-                favoritesOnly = true,
-                favoriteSongIds = setOf("b", "c"),
+                bookmarkedOnly = true,
+                bookmarkedSongIds = setOf("b", "c"),
                 sortOption = SongSortOption.ARTIST
             ).map { it.id }
         )

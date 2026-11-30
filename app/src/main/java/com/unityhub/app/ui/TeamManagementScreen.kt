@@ -88,7 +88,7 @@ import kotlinx.coroutines.launch
 fun TeamManagementScreen(
     workspace: OrganizationWorkspace,
     currentUserId: String,
-    onReviewRequest: (String, Boolean) -> Unit,
+    onReviewRequest: (String, Boolean, String) -> Unit,
     errorMessage: String,
     onWorkspaceChanged: () -> Unit = {},
     onOpenMemberProfile: (ServiceMemberOption) -> Unit = {},
@@ -746,8 +746,8 @@ fun TeamManagementScreen(
                     TeamJoinRequestCard(
                         request = request,
                         loading = saving,
-                        onApprove = { onReviewRequest(request.id, true) },
-                        onDecline = { onReviewRequest(request.id, false) }
+                        onApprove = { selectedRole -> onReviewRequest(request.id, true, selectedRole) },
+                        onDecline = { onReviewRequest(request.id, false, "team_member") }
                     )
                 }
             }
@@ -789,7 +789,7 @@ private fun TeamMemberProfileCard(
         AccountRepository(SupabaseClientProvider.client).publicMediaUrl(member.avatarPath)
     }
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenProfile),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenProfile),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
@@ -831,7 +831,6 @@ private fun TeamMemberProfileCard(
                         if (isCurrentUser) "${member.displayName} (You)" else member.displayName,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -890,7 +889,8 @@ private fun TeamMemberProfileCard(
                         TextButton(
                             onClick = onManagePositions,
                             enabled = !saving,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text("Positions")
                         }
@@ -899,7 +899,8 @@ private fun TeamMemberProfileCard(
                         TextButton(
                             onClick = onManageAccess,
                             enabled = !saving,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text("Manage access")
                         }
@@ -930,6 +931,11 @@ private fun ManageMemberAccessDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(member.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("Choose the member's access role.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    TeamAccessRules.roleDescription(selectedRole),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Box {
                     OutlinedButton(onClick = { roleMenuExpanded = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
                         Text(TeamAccessRules.roleLabel(selectedRole))
@@ -1256,9 +1262,14 @@ private fun ManageMemberPositionsDialog(
 private fun TeamJoinRequestCard(
     request: OrganizationJoinRequestDto,
     loading: Boolean,
-    onApprove: () -> Unit,
+    onApprove: (String) -> Unit,
     onDecline: () -> Unit
 ) {
+    var selectedRole by rememberSaveable(request.id) {
+        mutableStateOf(request.requestedRole.takeIf { it in TeamAccessRules.joinRequestRoles } ?: "team_member")
+    }
+    var roleMenuExpanded by remember { mutableStateOf(false) }
+
     Card(shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -1266,11 +1277,44 @@ private fun TeamJoinRequestCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
+            Text(
+                "Requested role: ${TeamAccessRules.roleLabel(request.requestedRole)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (request.message.isNotBlank()) {
                 Text(request.message, style = MaterialTheme.typography.bodyMedium)
             }
+            Box {
+                OutlinedButton(
+                    onClick = { roleMenuExpanded = true },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Approve as ${TeamAccessRules.roleLabel(selectedRole)}")
+                }
+                DropdownMenu(
+                    expanded = roleMenuExpanded,
+                    onDismissRequest = { roleMenuExpanded = false }
+                ) {
+                    TeamAccessRules.joinRequestRoles.forEach { role ->
+                        DropdownMenuItem(
+                            text = { Text(TeamAccessRules.roleLabel(role)) },
+                            onClick = {
+                                selectedRole = role
+                                roleMenuExpanded = false
+                            },
+                            enabled = !loading
+                        )
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onApprove, enabled = !loading, modifier = Modifier.weight(1f)) {
+                Button(
+                    onClick = { onApprove(selectedRole) },
+                    enabled = !loading,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text("Approve")
                 }
                 TextButton(onClick = onDecline, enabled = !loading, modifier = Modifier.weight(1f)) {

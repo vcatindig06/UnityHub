@@ -71,12 +71,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.OfflineRehearsalCache
 import com.unityhub.app.data.OfflineServiceCache
@@ -130,6 +132,9 @@ fun RehearsalManagementScreen(
     openRehearsalRequestId: String? = null,
     onOpenRehearsalHandled: () -> Unit = {},
     onOpenServicePlan: (String) -> Unit = {},
+    createForServicePlanId: String? = null,
+    createRequestId: Int = 0,
+    onCreateRequestHandled: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val repository = remember { RehearsalRepository(SupabaseClientProvider.client) }
@@ -144,8 +149,11 @@ fun RehearsalManagementScreen(
     var servicePlans by remember(organizationId) { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var assignments by remember { mutableStateOf<List<RehearsalAssignmentDto>>(emptyList()) }
     var selected by remember { mutableStateOf<RehearsalDto?>(null) }
+    var returnToServiceOnDetailBack by remember { mutableStateOf(false) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<RehearsalDto?>(null) }
+    var createPrefillPlan by remember { mutableStateOf<ServicePlanDto?>(null) }
+    var consumedCreateRequestId by remember { mutableStateOf(0) }
     var editorMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var assignmentsLoading by remember { mutableStateOf(false) }
@@ -164,7 +172,7 @@ fun RehearsalManagementScreen(
         mutableStateOf(RehearsalStatusFilter.ALL)
     }
     var rehearsalSearch by rememberSaveable(organizationId) { mutableStateOf("") }
-    var calendarViewMode by rememberSaveable(organizationId) { mutableStateOf("calendar") }
+    var calendarViewMode by rememberSaveable(organizationId) { mutableStateOf("list") }
     var selectedCalendarDate by rememberSaveable(organizationId) {
         mutableStateOf(LocalDate.now().toString())
     }
@@ -193,9 +201,17 @@ fun RehearsalManagementScreen(
     }
 
     BackHandler(enabled = selected != null) {
-        selected = null
-        assignments = emptyList()
-        error = ""
+        if (returnToServiceOnDetailBack) {
+            returnToServiceOnDetailBack = false
+            selected = null
+            assignments = emptyList()
+            error = ""
+            onBack()
+        } else {
+            selected = null
+            assignments = emptyList()
+            error = ""
+        }
     }
 
     fun reload() {
@@ -292,6 +308,17 @@ fun RehearsalManagementScreen(
 
     fun startCreate() {
         editing = null
+        createPrefillPlan = null
+        returnToServiceOnDetailBack = false
+        editorMemberIds = emptySet()
+        error = ""
+        editorOpen = true
+    }
+
+    fun startCreateForServicePlan(servicePlan: ServicePlanDto) {
+        editing = null
+        createPrefillPlan = servicePlan
+        returnToServiceOnDetailBack = true
         editorMemberIds = emptySet()
         error = ""
         editorOpen = true
@@ -299,6 +326,7 @@ fun RehearsalManagementScreen(
 
     fun startEdit(rehearsal: RehearsalDto) {
         editing = rehearsal
+        createPrefillPlan = null
         editorMemberIds = assignments.map { it.memberId }.toSet()
         error = ""
         editorOpen = true
@@ -520,20 +548,45 @@ fun RehearsalManagementScreen(
             consumedRequestId = null
         } else if (consumedRequestId != openRehearsalRequestId && !loading) {
             consumedRequestId = openRehearsalRequestId
+            returnToServiceOnDetailBack = openRehearsalRequestId.startsWith("service-plan-rehearsal-")
             rehearsals.firstOrNull { it.id == openRehearsalId }?.let(::openDetails)
                 ?: run { error = "The rehearsal linked to this notification is no longer available." }
             onOpenRehearsalHandled()
         }
     }
 
+    LaunchedEffect(createRequestId, createForServicePlanId, servicePlans, loading) {
+        if (createRequestId > 0 && createRequestId != consumedCreateRequestId && !loading) {
+            consumedCreateRequestId = createRequestId
+            val linkedService = servicePlans.firstOrNull {
+                it.id == createForServicePlanId && it.organizationId == organizationId
+            }
+            when {
+                !canManage || offlineSnapshot -> {
+                    error = "Connect to the internet with service-leader permissions to schedule a linked rehearsal."
+                }
+                linkedService == null -> {
+                    error = "The selected service is no longer available. Refresh and try again."
+                }
+                linkedService.status == "completed" || linkedService.status == "cancelled" -> {
+                    error = "A rehearsal cannot be added to a completed or cancelled service."
+                }
+                else -> startCreateForServicePlan(linkedService)
+            }
+            onCreateRequestHandled()
+        }
+    }
+
     if (editorOpen) {
         RehearsalEditorDialog(
             rehearsal = editing,
+            initialServicePlan = createPrefillPlan,
             members = members,
             servicePlans = servicePlans,
             selectedMemberIds = editorMemberIds,
             onSelectedMemberIdsChange = { editorMemberIds = it },
             saving = saving,
+            saveError = error,
             onDismiss = { if (!saving) editorOpen = false },
             onSave = ::saveRehearsal
         )
@@ -554,9 +607,17 @@ fun RehearsalManagementScreen(
             offlineSnapshot = offlineSnapshot,
             error = error,
             onBack = {
-                selected = null
-                assignments = emptyList()
-                error = ""
+                if (returnToServiceOnDetailBack) {
+                    returnToServiceOnDetailBack = false
+                    selected = null
+                    assignments = emptyList()
+                    error = ""
+                    onBack()
+                } else {
+                    selected = null
+                    assignments = emptyList()
+                    error = ""
+                }
             },
             onRefresh = { loadAssignments(rehearsal) },
             onEdit = {
@@ -827,7 +888,7 @@ internal fun RehearsalListCard(
     onClick: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -836,28 +897,34 @@ internal fun RehearsalListCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(rehearsal.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(rehearsal.title, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 RehearsalStatusPill(rehearsal.status)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-                Text(RehearsalRules.formatDate(rehearsal.rehearsalDate), style = MaterialTheme.typography.bodyMedium)
-                Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
-                Text(
-                    rehearsalTimeLabel(rehearsal),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                    Text(RehearsalRules.formatDate(rehearsal.rehearsalDate), style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
+                    Text(
+                        rehearsalTimeLabel(rehearsal),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             if (rehearsal.location.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
-                    Text(rehearsal.location, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(rehearsal.location, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (servicePlan != null) {
                 Text(
                     "For service: ${servicePlan.title}",
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -1046,7 +1113,7 @@ private fun RehearsalDetailContent(
             Card(shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(rehearsal.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(rehearsal.title, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         RehearsalStatusPill(rehearsal.status)
                     }
                     RehearsalDetailLine(Icons.Default.CalendarMonth, RehearsalRules.formatDate(rehearsal.rehearsalDate))
@@ -1138,43 +1205,13 @@ private fun RehearsalDetailContent(
 
         if (myAssignment != null && rehearsal.status == "scheduled") {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Your availability", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Current response: ${RehearsalRules.responseLabel(myAssignment.responseStatus)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                        if (myAssignment.id in pendingResponseIds) {
-                            Text(
-                                "Saved on this device · waiting to sync",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        if (offlineSnapshot) {
-                            Text(
-                                "Showing the last synced rehearsal details. Your response will be sent when the connection returns.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { onRespond(myAssignment, "available") },
-                                enabled = respondingId != myAssignment.id && myAssignment.responseStatus != "available"
-                            ) { Text("Available") }
-                            OutlinedButton(
-                                onClick = { onRespond(myAssignment, "unavailable") },
-                                enabled = respondingId != myAssignment.id && myAssignment.responseStatus != "unavailable"
-                            ) { Text("Can't attend") }
-                        }
-                    }
-                }
+                RehearsalAvailabilityResponseCard(
+                    assignment = myAssignment,
+                    pendingSync = myAssignment.id in pendingResponseIds,
+                    offlineSnapshot = offlineSnapshot,
+                    busy = respondingId == myAssignment.id,
+                    onRespond = { status -> onRespond(myAssignment, status) }
+                )
             }
         }
 
@@ -1244,6 +1281,7 @@ private fun RehearsalDetailContent(
                         FilterChip(
                             selected = rosterFilter == filter,
                             onClick = { rosterFilter = filter },
+                            modifier = Modifier.heightIn(min = 48.dp),
                             label = { Text(filter.label) }
                         )
                     }
@@ -1310,6 +1348,82 @@ private data class RehearsalRosterMetric(
     val value: Int,
     val color: androidx.compose.ui.graphics.Color
 )
+
+@Composable
+internal fun RehearsalAvailabilityResponseCard(
+    assignment: RehearsalAssignmentDto,
+    pendingSync: Boolean,
+    offlineSnapshot: Boolean,
+    busy: Boolean,
+    onRespond: (String) -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                "Your availability",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "Current response: ${RehearsalRules.responseLabel(assignment.responseStatus)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            if (pendingSync) {
+                Text(
+                    "Saved on this device · waiting to sync",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (offlineSnapshot) {
+                Text(
+                    "Showing the last synced rehearsal details. Your response will be sent when the connection returns.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { onRespond("available") },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    enabled = !busy && assignment.responseStatus != "available"
+                ) {
+                    Text("Available")
+                }
+                OutlinedButton(
+                    onClick = { onRespond("unavailable") },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    enabled = !busy && assignment.responseStatus != "unavailable"
+                ) {
+                    Text("Can't attend")
+                }
+            }
+            if (busy) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        "Saving response…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun RehearsalRosterSummaryCard(
@@ -1379,7 +1493,7 @@ private fun RehearsalRosterSummaryCard(
 }
 
 @Composable
-private fun RehearsalAssignmentCard(
+internal fun RehearsalAssignmentCard(
     assignment: RehearsalAssignmentDto,
     memberName: String,
     canManage: Boolean,
@@ -1387,34 +1501,208 @@ private fun RehearsalAssignmentCard(
     busy: Boolean,
     onMarkAttendance: (String) -> Unit
 ) {
+    val responseColor = when (assignment.responseStatus) {
+        "available", "attended" -> MaterialTheme.colorScheme.primary
+        "unavailable", "absent" -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Card(shape = RoundedCornerShape(14.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(memberName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    memberName,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Text(
                     RehearsalRules.responseLabel(assignment.responseStatus),
                     style = MaterialTheme.typography.labelMedium,
-                    color = when (assignment.responseStatus) {
-                        "available", "attended" -> MaterialTheme.colorScheme.primary
-                        "unavailable", "absent" -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    color = responseColor
                 )
             }
             if (assignment.responseNote.isNotBlank()) {
-                Text(assignment.responseNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    assignment.responseNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (canManage && attendanceEnabled) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onMarkAttendance("attended") }, enabled = !busy && assignment.responseStatus != "attended") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { onMarkAttendance("attended") },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        enabled = !busy && assignment.responseStatus != "attended"
+                    ) {
                         Text("Attended")
                     }
-                    OutlinedButton(onClick = { onMarkAttendance("absent") }, enabled = !busy && assignment.responseStatus != "absent") {
+                    OutlinedButton(
+                        onClick = { onMarkAttendance("absent") },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        enabled = !busy && assignment.responseStatus != "absent"
+                    ) {
                         Text("Absent")
                     }
                 }
             }
-            if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            if (busy) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        "Saving attendance…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+@Composable
+internal fun RehearsalMemberInviteSelector(
+    members: List<ServiceMemberOption>,
+    selectedMemberIds: Set<String>,
+    query: String,
+    enabled: Boolean,
+    onQueryChange: (String) -> Unit,
+    onSelectedMemberIdsChange: (Set<String>) -> Unit
+) {
+    val visibleMembers = remember(members, query) {
+        val normalizedQuery = query.trim().lowercase()
+        members
+            .filter { member ->
+                normalizedQuery.isBlank() ||
+                    member.displayName.lowercase().contains(normalizedQuery) ||
+                    member.teamRole.replace('_', ' ').lowercase().contains(normalizedQuery)
+            }
+            .sortedBy { it.displayName.lowercase() }
+    }
+    val visibleIds = remember(visibleMembers) { visibleMembers.map { it.memberId }.toSet() }
+    val allVisibleSelected = visibleMembers.isNotEmpty() &&
+        visibleMembers.all { it.memberId in selectedMemberIds }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (members.isNotEmpty()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth().testTag("rehearsal-member-search"),
+                label = { Text("Search team members") },
+                placeholder = { Text("Name or team role") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotBlank()) {
+                        IconButton(
+                            onClick = { onQueryChange("") },
+                            enabled = enabled
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear member search")
+                        }
+                    }
+                },
+                singleLine = true,
+                enabled = enabled
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "${visibleMembers.size} of ${members.size} members",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(
+                onClick = {
+                    onSelectedMemberIdsChange(
+                        if (allVisibleSelected) selectedMemberIds - visibleIds
+                        else selectedMemberIds + visibleIds
+                    )
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+                enabled = enabled && visibleMembers.isNotEmpty()
+            ) {
+                Text(if (allVisibleSelected) "Clear shown" else "Select shown")
+            }
+        }
+
+        when {
+            members.isEmpty() -> {
+                Text(
+                    "No team members found.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            visibleMembers.isEmpty() -> {
+                Text(
+                    "No members match this search.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            else -> {
+                visibleMembers.forEach { member ->
+                    val isSelected = member.memberId in selectedMemberIds
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = isSelected,
+                                enabled = enabled,
+                                role = Role.Checkbox
+                            ) { checked ->
+                                onSelectedMemberIdsChange(
+                                    if (checked) selectedMemberIds + member.memberId
+                                    else selectedMemberIds - member.memberId
+                                )
+                            }
+                            .semantics {
+                                stateDescription = if (isSelected) "Selected" else "Not selected"
+                            }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = isSelected,
+                            onCheckedChange = null,
+                            enabled = enabled
+                        )
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                member.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                member.teamRole.replace('_', ' '),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1422,23 +1710,56 @@ private fun RehearsalAssignmentCard(
 @Composable
 private fun RehearsalEditorDialog(
     rehearsal: RehearsalDto?,
+    initialServicePlan: ServicePlanDto? = null,
     members: List<ServiceMemberOption>,
     servicePlans: List<ServicePlanDto>,
     selectedMemberIds: Set<String>,
     onSelectedMemberIdsChange: (Set<String>) -> Unit,
     saving: Boolean,
+    saveError: String,
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String, String, String?) -> Unit
 ) {
-    var title by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.title.orEmpty()) }
-    var date by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.rehearsalDate ?: LocalDate.now().toString()) }
+    var title by rememberSaveable(rehearsal?.id, initialServicePlan?.id) {
+        mutableStateOf(rehearsal?.title ?: initialServicePlan?.title?.let { "${it.take(110)} rehearsal" }.orEmpty())
+    }
+    var date by rememberSaveable(rehearsal?.id, initialServicePlan?.id) {
+        mutableStateOf(rehearsal?.rehearsalDate ?: initialServicePlan?.serviceDate ?: LocalDate.now().toString())
+    }
     var startTime by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.startTime?.take(5) ?: "18:00") }
     var endTime by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.endTime?.take(5).orEmpty()) }
     var location by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.location.orEmpty()) }
     var notes by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.notes.orEmpty()) }
-    var selectedPlanId by rememberSaveable(rehearsal?.id) { mutableStateOf(rehearsal?.servicePlanId.orEmpty()) }
+    var selectedPlanId by rememberSaveable(rehearsal?.id, initialServicePlan?.id) {
+        mutableStateOf(rehearsal?.servicePlanId ?: initialServicePlan?.id.orEmpty())
+    }
     var planMenuExpanded by remember { mutableStateOf(false) }
     var membersExpanded by rememberSaveable { mutableStateOf(true) }
+    var memberQuery by rememberSaveable(rehearsal?.id) { mutableStateOf("") }
+    var validationMessage by rememberSaveable(rehearsal?.id) { mutableStateOf("") }
+
+    fun validateAndSave() {
+        val validation = runCatching {
+            RehearsalRules.normalizeTitle(title)
+            RehearsalRules.normalizeDate(date)
+            val normalizedStart = RehearsalRules.normalizeTime(startTime)
+            RehearsalRules.normalizeEndTime(normalizedStart, endTime)
+            RehearsalRules.normalizeLocation(location)
+            RehearsalRules.normalizeNotes(notes)
+        }
+        validationMessage = validation.exceptionOrNull()?.message.orEmpty()
+        if (validationMessage.isBlank()) {
+            onSave(
+                title,
+                date,
+                startTime,
+                endTime,
+                location,
+                notes,
+                selectedPlanId.takeIf(String::isNotBlank)
+            )
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1448,12 +1769,19 @@ private fun RehearsalEditorDialog(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(title, { title = it }, label = { Text("Rehearsal title") }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !saving)
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it; validationMessage = "" },
+                    label = { Text("Rehearsal title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !saving
+                )
                 NativeDatePickerField(
                     value = date,
                     label = "Rehearsal date",
                     enabled = !saving,
-                    onValueChange = { date = it }
+                    onValueChange = { date = it; validationMessage = "" }
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f)) {
@@ -1461,7 +1789,7 @@ private fun RehearsalEditorDialog(
                             value = startTime,
                             label = "Start",
                             enabled = !saving,
-                            onValueChange = { startTime = it }
+                            onValueChange = { startTime = it; validationMessage = "" }
                         )
                     }
                     Box(Modifier.weight(1f)) {
@@ -1469,14 +1797,25 @@ private fun RehearsalEditorDialog(
                             value = endTime.ifBlank { "18:00" },
                             label = if (endTime.isBlank()) "Set end" else "End",
                             enabled = !saving,
-                            onValueChange = { endTime = it }
+                            onValueChange = { endTime = it; validationMessage = "" }
                         )
                     }
                 }
-                OutlinedTextField(location, { location = it }, label = { Text("Location") }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !saving)
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it; validationMessage = "" },
+                    label = { Text("Location") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !saving
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Linked service", style = MaterialTheme.typography.labelLarge)
-                    OutlinedButton(onClick = { planMenuExpanded = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { planMenuExpanded = true },
+                        enabled = !saving,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
                         Text(servicePlans.firstOrNull { it.id == selectedPlanId }?.title ?: "No linked service")
                     }
                     DropdownMenu(expanded = planMenuExpanded, onDismissRequest = { planMenuExpanded = false }) {
@@ -1493,7 +1832,8 @@ private fun RehearsalEditorDialog(
                     }
                 }
                 OutlinedTextField(
-                    notes, { notes = it },
+                    value = notes,
+                    onValueChange = { notes = it; validationMessage = "" },
                     label = { Text("Rehearsal notes") },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
@@ -1520,49 +1860,41 @@ private fun RehearsalEditorDialog(
                     Text(if (membersExpanded) "Hide" else "Show", color = MaterialTheme.colorScheme.primary)
                 }
                 if (membersExpanded) {
-                    if (members.isEmpty()) {
-                        Text("No team members found.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        members.forEach { member ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .toggleable(
-                                        value = member.memberId in selectedMemberIds,
-                                        enabled = !saving,
-                                        role = Role.Checkbox
-                                    ) { checked ->
-                                        onSelectedMemberIdsChange(
-                                            if (checked) selectedMemberIds + member.memberId
-                                            else selectedMemberIds - member.memberId
-                                        )
-                                    }
-                                    .padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Checkbox(
-                                    checked = member.memberId in selectedMemberIds,
-                                    onCheckedChange = null,
-                                    enabled = !saving
-                                )
-                                Column(Modifier.weight(1f)) {
-                                    Text(member.displayName, style = MaterialTheme.typography.bodyMedium)
-                                    Text(member.teamRole.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
+                    RehearsalMemberInviteSelector(
+                        members = members,
+                        selectedMemberIds = selectedMemberIds,
+                        query = memberQuery,
+                        enabled = !saving,
+                        onQueryChange = { memberQuery = it },
+                        onSelectedMemberIdsChange = onSelectedMemberIdsChange
+                    )
+                }
+                if (validationMessage.isNotBlank() || saveError.isNotBlank()) {
+                    Text(
+                        validationMessage.ifBlank { saveError },
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(title, date, startTime, endTime, location, notes, selectedPlanId.takeIf(String::isNotBlank)) }, enabled = !saving) {
+            Button(
+                onClick = ::validateAndSave,
+                modifier = Modifier.heightIn(min = 48.dp),
+                enabled = !saving
+            ) {
                 if (saving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 else Text(if (rehearsal == null) "Schedule" else "Save changes")
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } }
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp),
+                enabled = !saving
+            ) { Text("Cancel") }
+        }
     )
 }
 
@@ -1631,7 +1963,7 @@ private fun NativeDatePickerField(
             ).show()
         },
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) {
         Icon(Icons.Default.CalendarMonth, contentDescription = null)
         Text("$label · " + runCatching {
@@ -1660,7 +1992,7 @@ private fun NativeTimePickerField(
             ).show()
         },
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) {
         Icon(Icons.Default.CalendarMonth, contentDescription = null)
         Text("$label · " + runCatching {

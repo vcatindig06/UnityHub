@@ -43,6 +43,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,10 +64,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import com.unityhub.app.data.OfflineServiceCache
+import com.unityhub.app.data.OfflineRehearsalCache
+import com.unityhub.app.data.RehearsalDto
+import com.unityhub.app.data.RehearsalAssignmentDto
+import com.unityhub.app.data.RehearsalRepository
+import com.unityhub.app.data.RehearsalRules
+import com.unityhub.app.data.RehearsalRosterRules
+import com.unityhub.app.data.ServiceRehearsalPreparationRules
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.ServicePlanFilterRules
 import com.unityhub.app.data.ServicePlanStatusFilter
@@ -77,6 +87,7 @@ import com.unityhub.app.data.ServiceTemplateRepository
 import com.unityhub.app.data.ServiceAssignmentRules
 import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongSetlistDto
+import com.unityhub.app.data.SongSetlistItemDto
 import com.unityhub.app.data.SongSetlistRepository
 import com.unityhub.app.data.SupabaseClientProvider
 import kotlinx.coroutines.async
@@ -88,6 +99,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServicePlanningScreen(
     organizationId: String,
@@ -114,15 +126,20 @@ fun ServicePlanningScreen(
     var plans by remember { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var selectedPlan by remember { mutableStateOf<ServicePlanDto?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var assignmentOverviewOpen by rememberSaveable { mutableStateOf(false) }
     var rehearsalsOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingLinkedRehearsalId by remember { mutableStateOf<String?>(null) }
+    var pendingLinkedRehearsalRequestId by remember { mutableStateOf(0) }
+    var createLinkedRehearsalServicePlanId by remember { mutableStateOf<String?>(null) }
+    var createLinkedRehearsalRequestId by remember { mutableStateOf(0) }
     var editingPlan by remember { mutableStateOf<ServicePlanDto?>(null) }
     var hasLoadedPlans by remember { mutableStateOf(false) }
     var consumedNavigationRequestId by remember { mutableStateOf<String?>(null) }
-    var calendarView by rememberSaveable { mutableStateOf("month") }
+    var calendarView by rememberSaveable { mutableStateOf("list") }
     var selectedCalendarDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var displayedCalendarMonth by rememberSaveable { mutableStateOf(java.time.YearMonth.now().toString()) }
     var serviceStatusFilter by rememberSaveable(organizationId) {
@@ -157,8 +174,9 @@ fun ServicePlanningScreen(
         scope.launch { loadTemplateLibrary() }
     }
 
-    fun reload() {
+    fun reload(showIndicator: Boolean = false) {
         scope.launch {
+            refreshing = showIndicator
             loading = true
             error = ""
             try {
@@ -201,6 +219,7 @@ fun ServicePlanningScreen(
                 error = "The saved service plans could not be opened on this device."
             } finally {
                 loading = false
+                refreshing = false
             }
         }
     }
@@ -226,9 +245,23 @@ fun ServicePlanningScreen(
             userId = userId,
             role = role,
             onBack = { rehearsalsOpen = false },
-            openRehearsalId = openRehearsalId,
-            openRehearsalRequestId = openRehearsalRequestId,
-            onOpenRehearsalHandled = onOpenRehearsalHandled,
+            openRehearsalId = pendingLinkedRehearsalId ?: openRehearsalId,
+            openRehearsalRequestId = pendingLinkedRehearsalRequestId
+                .takeIf { it > 0 }
+                ?.let { "service-plan-rehearsal-$it" }
+                ?: openRehearsalRequestId,
+            onOpenRehearsalHandled = {
+                if (pendingLinkedRehearsalRequestId > 0) {
+                    pendingLinkedRehearsalId = null
+                } else {
+                    onOpenRehearsalHandled()
+                }
+            },
+            createForServicePlanId = createLinkedRehearsalServicePlanId,
+            createRequestId = createLinkedRehearsalRequestId,
+            onCreateRequestHandled = {
+                createLinkedRehearsalServicePlanId = null
+            },
             onOpenServicePlan = { servicePlanId ->
                 scope.launch {
                     val availablePlans = runCatching {
@@ -305,6 +338,16 @@ fun ServicePlanningScreen(
                 error = ""
                 selectedPlan = null
                 editorOpen = true
+            },
+            onOpenRehearsal = { rehearsalId ->
+                pendingLinkedRehearsalId = rehearsalId
+                pendingLinkedRehearsalRequestId += 1
+                rehearsalsOpen = true
+            },
+            onScheduleRehearsal = { servicePlanId ->
+                createLinkedRehearsalServicePlanId = servicePlanId
+                createLinkedRehearsalRequestId += 1
+                rehearsalsOpen = true
             },
             modifier = modifier
         )
@@ -403,85 +446,90 @@ fun ServicePlanningScreen(
         )
     }
 
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { if (!offlineOnly && !loading && !saving) reload(showIndicator = true) },
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Service planning", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (hasActiveServiceFilters) "${filteredPlans.size} of ${plans.size} planned services" else "${plans.size} planned services",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (!usingOfflineCopy && !offlineOnly) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(
-                                onClick = {
-                                    templatesDialogOpen = true
-                                    reloadTemplateLibrary()
-                                },
-                                enabled = !saving
-                            ) { Text("Templates") }
-                            if (canManage) {
-                                Button(
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Service planning", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (hasActiveServiceFilters) "${filteredPlans.size} of ${plans.size} planned services" else "${plans.size} planned services",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (!usingOfflineCopy && !offlineOnly) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(
                                     onClick = {
-                                        editingPlan = null
-                                        error = ""
-                                        editorOpen = true
+                                        templatesDialogOpen = true
+                                        reloadTemplateLibrary()
                                     },
                                     enabled = !saving
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = null)
-                                    Text("New")
+                                ) { Text("Templates") }
+                                if (canManage) {
+                                    Button(
+                                        onClick = {
+                                            editingPlan = null
+                                            error = ""
+                                            editorOpen = true
+                                        },
+                                        enabled = !saving
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = null)
+                                        Text("New")
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                if (usingOfflineCopy) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = androidx.compose.material3.CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer
-                        )
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                    if (usingOfflineCopy) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                            )
                         ) {
-                            Text(
-                                "Offline copy · Read only",
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                lastSyncedAtMillis?.let { timestamp ->
-                                    "Last synced " + java.time.format.DateTimeFormatter
-                                        .ofPattern("MMM d, yyyy · h:mm a", Locale.getDefault())
-                                        .withZone(java.time.ZoneId.systemDefault())
-                                        .format(java.time.Instant.ofEpochMilli(timestamp))
-                                } ?: "This device has a saved copy of your service plans.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
+                            Column(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    "Offline copy · Read only",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    lastSyncedAtMillis?.let { timestamp ->
+                                        "Last synced " + java.time.format.DateTimeFormatter
+                                            .ofPattern("MMM d, yyyy · h:mm a", Locale.getDefault())
+                                            .withZone(java.time.ZoneId.systemDefault())
+                                            .format(java.time.Instant.ofEpochMilli(timestamp))
+                                    } ?: "This device has a saved copy of your service plans.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
                         }
                     }
+                    if (error.isNotBlank() && !editorOpen) {
+                        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
-                if (error.isNotBlank() && !editorOpen) {
-                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-            }
         }
 
         if (!offlineOnly && !usingOfflineCopy) {
@@ -615,19 +663,6 @@ fun ServicePlanningScreen(
             }
         }
 
-        item {
-            if (!offlineOnly) {
-                TextButton(onClick = { reload() }, enabled = !loading) {
-                    Text(if (usingOfflineCopy) "Retry online sync" else "Refresh services")
-                }
-            } else {
-                Text(
-                    "Offline · refresh when connected.",
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
         }
     }
 }
@@ -751,17 +786,27 @@ private fun ServicePlanDetailScreen(
     offlineOnly: Boolean,
     onBack: () -> Unit,
     onEditPlan: () -> Unit,
+    onOpenRehearsal: (String) -> Unit,
+    onScheduleRehearsal: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
     val templateRepository = remember { ServiceTemplateRepository(SupabaseClientProvider.client) }
     val songSetlistRepository = remember { SongSetlistRepository(SupabaseClientProvider.client) }
+    val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
     val context = LocalContext.current
     val offlineCache = remember(context) { OfflineServiceCache(context) }
     val scope = rememberCoroutineScope()
     var usingOfflineCopy by remember(plan.id, offlineOnly) { mutableStateOf(offlineOnly) }
     val effectiveCanManage = canManage && !usingOfflineCopy
     var items by remember(plan.id) { mutableStateOf<List<ServicePlanItemDto>>(emptyList()) }
+    var linkedRehearsals by remember(plan.id) { mutableStateOf<List<RehearsalDto>>(emptyList()) }
+    var linkedRehearsalAssignments by remember(plan.id) {
+        mutableStateOf<Map<String, List<RehearsalAssignmentDto>>>(emptyMap())
+    }
+    var linkedRehearsalRosterLoaded by remember(plan.id) { mutableStateOf(false) }
+    var linkedRehearsalsLoading by remember(plan.id) { mutableStateOf(false) }
+    var linkedRehearsalsError by remember(plan.id) { mutableStateOf("") }
     var songs by remember(plan.id) { mutableStateOf<List<SongDto>>(emptyList()) }
     var savedSongSetlists by remember(plan.id) { mutableStateOf<List<SongSetlistDto>>(emptyList()) }
     var songSetlistCounts by remember(plan.id) { mutableStateOf<Map<String, Int>>(emptyMap()) }
@@ -771,6 +816,10 @@ private fun ServicePlanDetailScreen(
     var error by remember { mutableStateOf("") }
     var songPickerOpen by rememberSaveable(plan.id) { mutableStateOf(false) }
     var songSetlistPickerOpen by rememberSaveable(plan.id) { mutableStateOf(false) }
+    var selectedSongSetlist by remember(plan.id) { mutableStateOf<SongSetlistDto?>(null) }
+    var songSetlistPreviewItems by remember(plan.id) { mutableStateOf<List<SongSetlistItemDto>>(emptyList()) }
+    var songSetlistPreviewLoading by remember(plan.id) { mutableStateOf(false) }
+    var songSetlistPreviewError by remember(plan.id) { mutableStateOf("") }
     var customItemOpen by rememberSaveable(plan.id) { mutableStateOf(false) }
     var durationEditingItem by remember(plan.id) { mutableStateOf<ServicePlanItemDto?>(null) }
     var notesEditingItem by remember(plan.id) { mutableStateOf<ServicePlanItemDto?>(null) }
@@ -819,6 +868,17 @@ private fun ServicePlanDetailScreen(
             error = ""
             try {
                 if (offlineOnly || usingOfflineCopy) {
+                    linkedRehearsalsLoading = true
+                    linkedRehearsalsError = ""
+                    val cachedRehearsals = runCatching {
+                        OfflineRehearsalCache(context).loadRehearsals(currentUserId, organizationId)
+                    }.getOrDefault(emptyList())
+                    linkedRehearsals = ServiceRehearsalPreparationRules.linkedToService(
+                        cachedRehearsals, organizationId, plan.id
+                    )
+                    linkedRehearsalAssignments = emptyMap()
+                    linkedRehearsalRosterLoaded = false
+                    linkedRehearsalsLoading = false
                     items = offlineCache.loadPlanItems(currentUserId, organizationId, plan.id)
                     songs = emptyList()
                     savedSongSetlists = emptyList()
@@ -829,6 +889,27 @@ private fun ServicePlanDetailScreen(
                     }
                 } else {
                     try {
+                        linkedRehearsalsLoading = true
+                        linkedRehearsalsError = ""
+                        val organizationRehearsals = runCatching {
+                            rehearsalRepository.loadRehearsals(organizationId)
+                        }.onFailure {
+                            linkedRehearsalsError = "Linked rehearsals could not be loaded. Refresh to try again."
+                        }.getOrNull()
+                        linkedRehearsals = organizationRehearsals?.let {
+                            ServiceRehearsalPreparationRules.linkedToService(it, organizationId, plan.id)
+                        }.orEmpty()
+                        val assignments = runCatching {
+                            rehearsalRepository.loadAssignmentsForOrganization(organizationId)
+                        }.onFailure {
+                            linkedRehearsalsError = "Roster readiness could not be loaded. Open a rehearsal to refresh."
+                        }.getOrNull()
+                        val linkedIds = linkedRehearsals.mapTo(mutableSetOf()) { it.id }
+                        linkedRehearsalAssignments = assignments.orEmpty()
+                            .filter { it.rehearsalId in linkedIds }
+                            .groupBy { it.rehearsalId }
+                        linkedRehearsalRosterLoaded = assignments != null
+                        linkedRehearsalsLoading = false
                         items = repository.loadPlanItems(plan.id, organizationId)
                         songs = repository.loadSongs(organizationId)
                         val storedSongLists = songSetlistRepository.loadSetlists(organizationId)
@@ -844,6 +925,15 @@ private fun ServicePlanDetailScreen(
                         usingOfflineCopy = false
                         refreshTemplates()
                     } catch (_: Exception) {
+                        linkedRehearsalsLoading = false
+                        val cachedRehearsals = runCatching {
+                            OfflineRehearsalCache(context).loadRehearsals(currentUserId, organizationId)
+                        }.getOrDefault(emptyList())
+                        linkedRehearsals = ServiceRehearsalPreparationRules.linkedToService(
+                            cachedRehearsals, organizationId, plan.id
+                        )
+                        linkedRehearsalAssignments = emptyMap()
+                        linkedRehearsalRosterLoaded = false
                         items = offlineCache.loadPlanItems(currentUserId, organizationId, plan.id)
                         songs = emptyList()
                         savedSongSetlists = emptyList()
@@ -875,6 +965,32 @@ private fun ServicePlanDetailScreen(
                 error = exception.message ?: "The change could not be saved."
             } finally {
                 saving = false
+            }
+        }
+    }
+
+    fun previewSongSetlist(setlist: SongSetlistDto) {
+        scope.launch {
+            songSetlistPreviewLoading = true
+            songSetlistPreviewError = ""
+            try {
+                val previewItems = songSetlistRepository.loadItems(setlist.id, organizationId)
+                require(previewItems.size >= 2) {
+                    "This saved song setlist needs at least two songs before it can be added."
+                }
+                require(previewItems.all {
+                    it.organizationId == organizationId && it.setlistId == setlist.id
+                }) {
+                    "The saved song setlist contains items outside this worship team."
+                }
+                selectedSongSetlist = setlist
+                songSetlistPreviewItems = previewItems
+                songSetlistPickerOpen = false
+            } catch (exception: Exception) {
+                songSetlistPreviewError = exception.message
+                    ?: "The saved song setlist could not be previewed."
+            } finally {
+                songSetlistPreviewLoading = false
             }
         }
     }
@@ -1040,27 +1156,25 @@ private fun ServicePlanDetailScreen(
             title = { Text("Add a saved song setlist") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Choose a setlist containing two or more songs.")
+                    Text("Choose a setlist to preview before adding its songs to this service.")
+                    if (songSetlistPreviewLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Loading setlist preview…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (songSetlistPreviewError.isNotBlank()) {
+                        Text(songSetlistPreviewError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                     if (savedSongSetlists.isEmpty()) {
                         Text("No eligible song setlists are available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(savedSongSetlists, key = { it.id }) { setlist ->
                                 TextButton(
-                                    onClick = {
-                                        songSetlistPickerOpen = false
-                                        runAction {
-                                            val added = repository.addSongSetlistToPlan(
-                                                planId = plan.id,
-                                                organizationId = organizationId,
-                                                songSetlistId = setlist.id
-                                            )
-                                            error = ""
-                                            copySuccessMessage = "Added $added songs from “${setlist.name}”."
-                                        }
-                                    },
+                                    onClick = { previewSongSetlist(setlist) },
                                     modifier = Modifier.fillMaxWidth(),
-                                    enabled = !saving
+                                    enabled = !saving && !songSetlistPreviewLoading
                                 ) {
                                     Column(Modifier.fillMaxWidth()) {
                                         Text(setlist.name, fontWeight = FontWeight.SemiBold)
@@ -1077,6 +1191,111 @@ private fun ServicePlanDetailScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { songSetlistPickerOpen = false }) { Text("Close") } }
+        )
+    }
+
+    if (selectedSongSetlist != null) {
+        val previewSetlist = selectedSongSetlist!!
+        AlertDialog(
+            onDismissRequest = {
+                if (!saving) {
+                    selectedSongSetlist = null
+                    songSetlistPreviewItems = emptyList()
+                    songSetlistPreviewError = ""
+                    songSetlistPickerOpen = true
+                }
+            },
+            title = { Text("Preview ${previewSetlist.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "These songs will be copied into “${plan.title}” in this order, including their arrangement notes. The saved song setlist stays unchanged, and later edits to it will not change this service.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (previewSetlist.description.isNotBlank()) {
+                        Text(previewSetlist.description, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        "${songSetlistPreviewItems.size} songs",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 340.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(songSetlistPreviewItems, key = { it.id }) { songItem ->
+                            val position = songSetlistPreviewItems.indexOfFirst { it.id == songItem.id } + 1
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("$position. ${songItem.title}", fontWeight = FontWeight.SemiBold)
+                                val details = listOf(songItem.artist, songItem.keySignature.takeIf { it.isNotBlank() }?.let { "Key $it" })
+                                    .filterNotNull().filter { it.isNotBlank() }
+                                if (details.isNotEmpty()) {
+                                    Text(
+                                        details.joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (songItem.notes.isNotBlank()) {
+                                    Text(
+                                        songItem.notes,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (songSetlistPreviewError.isNotBlank()) {
+                        Text(songSetlistPreviewError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            saving = true
+                            songSetlistPreviewError = ""
+                            try {
+                                val added = repository.addSongSetlistToPlan(
+                                    planId = plan.id,
+                                    organizationId = organizationId,
+                                    songSetlistId = previewSetlist.id
+                                )
+                                copySuccessMessage = "Added $added songs from “${previewSetlist.name}”."
+                                selectedSongSetlist = null
+                                songSetlistPreviewItems = emptyList()
+                                reload()
+                            } catch (exception: Exception) {
+                                songSetlistPreviewError = exception.message
+                                    ?: "The saved song setlist could not be added."
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    },
+                    enabled = !saving && !loading && songSetlistPreviewItems.size >= 2
+                ) {
+                    if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("Add ${songSetlistPreviewItems.size} songs")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        if (!saving) {
+                            selectedSongSetlist = null
+                            songSetlistPreviewItems = emptyList()
+                            songSetlistPreviewError = ""
+                            songSetlistPickerOpen = true
+                        }
+                    },
+                    enabled = !saving
+                ) { Text("Back to setlists") }
+            }
         )
     }
 
@@ -1176,7 +1395,13 @@ private fun ServicePlanDetailScreen(
                     Icon(Icons.Default.ArrowBack, contentDescription = "Back to services")
                 }
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                    Text(plan.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        plan.title,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(serviceDateTimeLabel(plan.serviceDate, plan.startTime), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ServiceStatusLabel(currentStatus)
@@ -1197,6 +1422,21 @@ private fun ServicePlanDetailScreen(
                     }
                 }
             }
+        }
+
+        item {
+            ServiceRehearsalPreparationSection(
+                rehearsals = linkedRehearsals,
+                assignmentsByRehearsal = linkedRehearsalAssignments,
+                rosterSummaryAvailable = linkedRehearsalRosterLoaded,
+                loading = linkedRehearsalsLoading,
+                errorMessage = linkedRehearsalsError,
+                canManage = effectiveCanManage &&
+                    currentStatus != "completed" && currentStatus != "cancelled",
+                offlineCopy = usingOfflineCopy || offlineOnly,
+                onSchedule = { onScheduleRehearsal(plan.id) },
+                onOpen = { onOpenRehearsal(it.id) }
+            )
         }
 
         item {
@@ -1411,6 +1651,144 @@ private fun ServicePlanDetailScreen(
 }
 
 @Composable
+private fun ServiceRehearsalPreparationSection(
+    rehearsals: List<RehearsalDto>,
+    assignmentsByRehearsal: Map<String, List<RehearsalAssignmentDto>>,
+    rosterSummaryAvailable: Boolean,
+    loading: Boolean,
+    errorMessage: String,
+    canManage: Boolean,
+    offlineCopy: Boolean,
+    onSchedule: () -> Unit,
+    onOpen: (RehearsalDto) -> Unit
+) {
+    Card(shape = RoundedCornerShape(14.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Rehearsal preparation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (rehearsals.isEmpty()) "No rehearsals linked to this service"
+                        else "${rehearsals.size} linked ${if (rehearsals.size == 1) "rehearsal" else "rehearsals"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (canManage) {
+                    OutlinedButton(onClick = onSchedule, enabled = !loading) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Text(if (rehearsals.isEmpty()) "Schedule" else "Add")
+                    }
+                }
+            }
+
+            if (loading) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Loading linked rehearsals…", style = MaterialTheme.typography.bodySmall)
+                }
+            } else if (rehearsals.isEmpty()) {
+                Text(
+                    if (offlineCopy) {
+                        "No linked rehearsal is available in the saved offline copy."
+                    } else {
+                        "Create a rehearsal here to keep its date, invited team and availability connected to this service."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                rehearsals.forEach { rehearsal ->
+                    val rehearsalTime = if (rehearsal.endTime.isNullOrBlank()) {
+                        RehearsalRules.formatTime(rehearsal.startTime)
+                    } else {
+                        "${RehearsalRules.formatTime(rehearsal.startTime)} – ${RehearsalRules.formatTime(rehearsal.endTime)}"
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                rehearsal.title,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                rehearsal.status.replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(
+                            listOf(
+                                RehearsalRules.formatDate(rehearsal.rehearsalDate),
+                                rehearsalTime
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (rehearsal.location.isNotBlank()) {
+                            Text(
+                                rehearsal.location,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (rosterSummaryAvailable) {
+                            val summary = RehearsalRosterRules.summary(
+                                assignmentsByRehearsal[rehearsal.id].orEmpty()
+                            )
+                            val responseSummary = if (rehearsal.status == "completed") {
+                                "${summary.attended} attended · ${summary.absent} absent · ${summary.notRecorded} not recorded"
+                            } else {
+                                "${summary.available} available · ${summary.unavailable} unavailable · ${summary.awaiting} awaiting"
+                            }
+                            Text(
+                                "${summary.invited} invited · $responseSummary",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(
+                            onClick = { onOpen(rehearsal) },
+                            enabled = !loading
+                        ) { Text("Open rehearsal roster") }
+                    }
+                }
+            }
+
+            if (errorMessage.isNotBlank()) {
+                Text(
+                    errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            if (offlineCopy) {
+                Text(
+                    "Offline copy · rehearsal scheduling and roster changes are read-only.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ServicePlanItemCard(
     item: ServicePlanItemDto,
     position: Int,
@@ -1441,10 +1819,18 @@ private fun ServicePlanItemCard(
                 }
                 if (canManage) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = onEditDuration, enabled = !saving) {
+                        TextButton(
+                            onClick = onEditDuration,
+                            enabled = !saving,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text(if (item.durationMinutes == null) "Set duration" else "Edit duration")
                         }
-                        TextButton(onClick = onEditNotes, enabled = !saving) {
+                        TextButton(
+                            onClick = onEditNotes,
+                            enabled = !saving,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text(if (item.notes.isBlank()) "Add notes" else "Edit notes")
                         }
                     }

@@ -65,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -83,6 +84,8 @@ import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.sync.OfflineSyncScheduler
 import com.unityhub.app.push.UnityHubPushNavigation
 import io.github.jan.supabase.auth.auth
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.launch
 
 private data class AppDestination(
@@ -114,6 +117,17 @@ fun UnityHubApp(
 ) {
     val client = remember { SupabaseClientProvider.client }
     val userId = remember { client.auth.currentSessionOrNull()?.user?.id.orEmpty() }
+    // Signup metadata is only a requested role. Database RPCs and RLS remain
+    // the authority for the role actually granted to a member.
+    val requestedJoinRole = remember(userId) {
+        runCatching {
+            client.auth.currentUserOrNull()
+                ?.userMetadata
+                ?.get("requested_role")
+                ?.jsonPrimitive
+                ?.contentOrNull
+        }.getOrNull()?.takeIf { it in listOf("song_editor", "team_member", "viewer") } ?: "team_member"
+    }
     val repository = remember { OrganizationRepository(client) }
     val context = LocalContext.current
     val offlineWorkspaceCache = remember(context) { OfflineWorkspaceCache(context) }
@@ -207,11 +221,12 @@ fun UnityHubApp(
             workspace = workspace!!,
             loading = actionInProgress,
             errorMessage = errorMessage,
+            requestedRole = requestedJoinRole,
             onCreateOrganization = { name ->
                 runAction { repository.createOrganization(name) }
             },
-            onRequestToJoin = { organizationId ->
-                runAction { repository.requestToJoin(organizationId) }
+            onRequestToJoin = { organizationId, requestedRole ->
+                runAction { repository.requestToJoin(organizationId, requestedRole) }
             },
             onRefresh = { reload() },
             onSignOut = onSignOut
@@ -221,8 +236,8 @@ fun UnityHubApp(
             userId = userId,
             loading = actionInProgress,
             errorMessage = errorMessage,
-            onReviewRequest = { requestId, approve ->
-                runAction { repository.reviewJoinRequest(requestId, approve) }
+            onReviewRequest = { requestId, approve, role ->
+                runAction { repository.reviewJoinRequest(requestId, approve, role) }
             },
             onRefresh = { reload() },
             onSignOut = onSignOut,
@@ -279,8 +294,9 @@ private fun OrganizationOnboardingScreen(
     workspace: OrganizationWorkspace,
     loading: Boolean,
     errorMessage: String,
+    requestedRole: String,
     onCreateOrganization: (String) -> Unit,
-    onRequestToJoin: (String) -> Unit,
+    onRequestToJoin: (String, String) -> Unit,
     onRefresh: () -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -626,7 +642,8 @@ private fun OrganizationOnboardingScreen(
                                 organization = organization,
                                 request = requestByOrganization[organization.organizationId],
                                 loading = loading,
-                                onRequest = { onRequestToJoin(organization.organizationId) }
+                                requestedRole = requestedRole,
+                                onRequest = { onRequestToJoin(organization.organizationId, requestedRole) }
                             )
                         }
                     }
@@ -668,6 +685,7 @@ private fun OrganizationDirectoryCard(
     organization: OrganizationDirectoryDto,
     request: OrganizationJoinRequestDto?,
     loading: Boolean,
+    requestedRole: String,
     onRequest: () -> Unit
 ) {
     Card(
@@ -679,6 +697,11 @@ private fun OrganizationDirectoryCard(
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Text(organization.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Requesting role: ${roleLabel(requestedRole)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
             when (request?.status) {
                 "pending" -> Text(
                     "Request sent · Waiting for administrator approval",
@@ -718,7 +741,7 @@ private fun WorkspaceDashboard(
     userId: String,
     loading: Boolean,
     errorMessage: String,
-    onReviewRequest: (String, Boolean) -> Unit,
+    onReviewRequest: (String, Boolean, String) -> Unit,
     onRefresh: () -> Unit,
     onSignOut: () -> Unit,
     pushNavigation: UnityHubPushNavigation?,
@@ -855,7 +878,7 @@ private fun WorkspaceDashboard(
                 shadowElevation = 1.dp
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showPersonalProfile || showSettings) {
@@ -871,7 +894,7 @@ private fun WorkspaceDashboard(
                                     showNotifications -> showNotifications = false
                                 }
                             },
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
                         }
@@ -895,24 +918,25 @@ private fun WorkspaceDashboard(
                             selectedTab == SERVICES_TAB_INDEX -> "Services"
                             else -> "Home"
                         },
+                        modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.weight(1f))
                     if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showPersonalProfile && !showSettings) {
                         IconButton(
                             onClick = {
                                 chatReturnDestination = if (selectedTab == COMMUNITY_TAB_INDEX) "community" else "home"
                                 showTeamChat = true
                             },
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(Icons.Default.ChatBubbleOutline, contentDescription = "Team Chat", modifier = Modifier.size(20.dp))
                         }
                         IconButton(
                             onClick = { showNotifications = true },
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             BadgedBox(
                                 badge = {
@@ -928,7 +952,7 @@ private fun WorkspaceDashboard(
                         }
                         IconButton(
                             onClick = { showSettings = true },
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(Icons.Default.Settings, contentDescription = "Settings", modifier = Modifier.size(20.dp))
                         }
@@ -938,105 +962,18 @@ private fun WorkspaceDashboard(
         },
         bottomBar = {
             if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showPersonalProfile && !showSettings) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 3.dp
-                ) {
-                    NavigationBarItem(
-                        selected = selectedTab == HOME_TAB_INDEX,
-                        onClick = { navigateToTab(HOME_TAB_INDEX) },
-                        icon = { Icon(destinations[0].icon, contentDescription = null) },
-                        label = { Text(destinations[0].label) },
-                        alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == SONGS_TAB_INDEX,
-                        onClick = { navigateToTab(SONGS_TAB_INDEX) },
-                        icon = { Icon(destinations[1].icon, contentDescription = null) },
-                        label = { Text(destinations[1].label) },
-                        alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                    Box(
-                        // Keep the center action constrained to the NavigationBar's compact row.
-                        // fillMaxHeight() here expands the bottomBar during Scaffold measurement,
-                        // consuming the space intended for the app bar and destination content.
-                        modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val setlistAction = selectedTab == SONGS_TAB_INDEX
-                        FloatingActionButton(
-                            onClick = {
-                                if (setlistAction) {
-                                    createSetlistRequestId += 1
-                                } else {
-                                    songEditorRequestId += 1
-                                    navigateToTab(SONGS_TAB_INDEX)
-                                }
-                            },
-                            modifier = Modifier.size(72.dp),
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(27.dp)
-                                )
-                                Text(
-                                    if (setlistAction) "Setlist" else "Song",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                WorkspaceBottomNavigationBar(
+                    selectedTab = selectedTab,
+                    onTabSelected = { destination -> navigateToTab(destination) },
+                    onPrimaryAction = {
+                        if (selectedTab == SONGS_TAB_INDEX) {
+                            createSetlistRequestId += 1
+                        } else {
+                            songEditorRequestId += 1
+                            navigateToTab(SONGS_TAB_INDEX)
                         }
                     }
-                    NavigationBarItem(
-                        selected = selectedTab == SERVICES_TAB_INDEX,
-                        onClick = { navigateToTab(SERVICES_TAB_INDEX) },
-                        icon = { Icon(destinations[2].icon, contentDescription = null) },
-                        label = { Text(destinations[2].label) },
-                        alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == COMMUNITY_TAB_INDEX,
-                        onClick = { navigateToTab(COMMUNITY_TAB_INDEX) },
-                        icon = { Icon(destinations[3].icon, contentDescription = null) },
-                        label = { Text(destinations[3].label) },
-                        alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                }
+                )
             }
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -1171,6 +1108,7 @@ private fun WorkspaceDashboard(
                         serviceNavigationRequestId = null
                         navigateToTab(SERVICES_TAB_INDEX)
                     },
+                    onOpenCommunity = { navigateToTab(COMMUNITY_TAB_INDEX) },
                     onRefreshWorkspace = onRefresh,
                     modifier = Modifier.padding(innerPadding)
                 )
@@ -1228,6 +1166,106 @@ private fun WorkspaceDashboard(
         }
     }
 }
+@Composable
+internal fun WorkspaceBottomNavigationBar(
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    onPrimaryAction: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NavigationBar(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 3.dp
+    ) {
+        NavigationBarItem(
+            selected = selectedTab == HOME_TAB_INDEX,
+            onClick = { onTabSelected(HOME_TAB_INDEX) },
+            icon = { Icon(destinations[0].icon, contentDescription = null) },
+            label = { Text(destinations[0].label) },
+            alwaysShowLabel = true,
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = MaterialTheme.colorScheme.primary,
+                selectedTextColor = MaterialTheme.colorScheme.primary,
+                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        )
+        NavigationBarItem(
+            selected = selectedTab == SONGS_TAB_INDEX,
+            onClick = { onTabSelected(SONGS_TAB_INDEX) },
+            icon = { Icon(destinations[1].icon, contentDescription = null) },
+            label = { Text(destinations[1].label) },
+            alwaysShowLabel = true,
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = MaterialTheme.colorScheme.primary,
+                selectedTextColor = MaterialTheme.colorScheme.primary,
+                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        )
+        Box(
+            // Keep this slot width-weighted only. Expanding its height can make
+            // Scaffold measure the bottom bar as tall as the whole window.
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            FloatingActionButton(
+                onClick = onPrimaryAction,
+                modifier = Modifier.size(72.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(27.dp)
+                    )
+                    Text(
+                        if (selectedTab == SONGS_TAB_INDEX) "Setlist" else "Song",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+        NavigationBarItem(
+            selected = selectedTab == SERVICES_TAB_INDEX,
+            onClick = { onTabSelected(SERVICES_TAB_INDEX) },
+            icon = { Icon(destinations[2].icon, contentDescription = null) },
+            label = { Text(destinations[2].label) },
+            alwaysShowLabel = true,
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = MaterialTheme.colorScheme.primary,
+                selectedTextColor = MaterialTheme.colorScheme.primary,
+                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        )
+        NavigationBarItem(
+            selected = selectedTab == COMMUNITY_TAB_INDEX,
+            onClick = { onTabSelected(COMMUNITY_TAB_INDEX) },
+            icon = { Icon(destinations[3].icon, contentDescription = null) },
+            label = { Text(destinations[3].label) },
+            alwaysShowLabel = true,
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = MaterialTheme.colorScheme.primary,
+                selectedTextColor = MaterialTheme.colorScheme.primary,
+                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        )
+    }
+}
+
 @Composable
 private fun HomeScreen(
     organizationName: String,
@@ -1420,9 +1458,9 @@ private fun PlaceholderScreen(title: String, description: String, modifier: Modi
 
 private fun roleLabel(role: String?): String = when (role) {
     "admin" -> "Administrator"
-    "worship_leader" -> "Worship Leader"
+    "worship_leader" -> "Song Leader"
     "song_editor" -> "Song Editor"
-    "viewer" -> "Viewer"
+    "viewer" -> "Guest"
     "team_member" -> "Team Member"
     else -> "Team Member"
 }

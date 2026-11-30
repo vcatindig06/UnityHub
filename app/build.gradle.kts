@@ -25,9 +25,12 @@ val firebaseProperties = Properties().apply {
 
 fun configurationValue(name: String): String =
     providers.environmentVariable(name).orNull
+        ?.trim()
         ?.takeIf(String::isNotBlank)
-        ?: localProperties.getProperty(name).orEmpty().takeIf(String::isNotBlank)
-        ?: firebaseProperties.getProperty(name).orEmpty()
+        ?: localProperties.getProperty(name)
+            ?.trim()
+            ?.takeIf(String::isNotBlank)
+        ?: firebaseProperties.getProperty(name).orEmpty().trim()
 
 fun String.asBuildConfigString(): String =
     "\"" + replace("\\", "\\\\")
@@ -69,10 +72,11 @@ android {
 
     defaultConfig {
         applicationId = "com.unityhub.app"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = 36
-        versionCode = 68
-        versionName = "0.68.0"
+        versionCode = 70
+        versionName = "0.70.0"
 
         buildConfigField("String", "SUPABASE_URL", supabaseUrl.asBuildConfigString())
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", supabasePublishableKey.asBuildConfigString())
@@ -130,6 +134,54 @@ android {
     }
 }
 
+tasks.register("verifySupabaseBuildConfig") {
+    group = "verification"
+    description = "Verify Supabase values are embedded in the generated debug BuildConfig."
+
+    dependsOn("generateDebugBuildConfig")
+    mustRunAfter("clean")
+
+    doLast {
+        check(supabaseUrl.isNotBlank()) {
+            "SUPABASE_URL is empty after trimming. Check the GitHub Actions secret value."
+        }
+        check(supabasePublishableKey.startsWith("sb_publishable_")) {
+            "SUPABASE_PUBLISHABLE_KEY is empty or is not a Supabase publishable key."
+        }
+
+        val projectHost = supabaseUrl
+            .removePrefix("https://")
+            .substringBefore('/')
+        check(supabaseUrl.startsWith("https://") && projectHost.endsWith(".supabase.co")) {
+            "SUPABASE_URL is not a valid Supabase project URL."
+        }
+
+        val generatedBuildConfig = layout.buildDirectory
+            .file("generated/source/buildConfig/debug/com/unityhub/app/BuildConfig.java")
+            .get()
+            .asFile
+        check(generatedBuildConfig.isFile) {
+            "The generated Android BuildConfig.java file was not found."
+        }
+
+        val generatedSource = generatedBuildConfig.readText()
+        check(generatedSource.contains("SUPABASE_URL = ${supabaseUrl.asBuildConfigString()};")) {
+            "The Supabase project URL was not embedded in the Android BuildConfig."
+        }
+        check(generatedSource.contains("SUPABASE_PUBLISHABLE_KEY = ${supabasePublishableKey.asBuildConfigString()};")) {
+            "The Supabase publishable key was not embedded in the Android BuildConfig."
+        }
+
+        println("Supabase BuildConfig verified for project host: $projectHost")
+    }
+}
+
+tasks.configureEach {
+    if (name == "assembleDebug") {
+        dependsOn("verifySupabaseBuildConfig")
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.room.runtime)
@@ -160,5 +212,11 @@ dependencies {
 
     testImplementation(libs.junit)
 
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

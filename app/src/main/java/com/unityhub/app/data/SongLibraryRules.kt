@@ -18,6 +18,7 @@ internal object SongEditorInputLimits {
     const val MAX_CHORDPRO_CHARACTERS = 1_048_576
     const val MAX_CHORDPRO_BYTES = 1_048_576
     const val MAX_NOTES_CHARACTERS = 2_000
+    const val MAX_REFERENCE_AUDIO_BYTES = 20 * 1024 * 1024
 
     fun limit(value: String, maximumCharacters: Int): String =
         value.take(maximumCharacters.coerceAtLeast(0))
@@ -36,8 +37,8 @@ internal object SongLibraryRules {
     fun filterSongs(
         songs: List<SongDto>,
         searchQuery: String,
-        favoritesOnly: Boolean,
-        favoriteSongIds: Set<String>,
+        bookmarkedOnly: Boolean,
+        bookmarkedSongIds: Set<String>,
         sortOption: SongSortOption = SongSortOption.TITLE
     ): List<SongDto> {
         val query = searchQuery.trim()
@@ -50,7 +51,7 @@ internal object SongLibraryRules {
                 song.chordpro.contains(query, ignoreCase = true) ||
                 song.notes.contains(query, ignoreCase = true)
 
-            matchesSearch && (!favoritesOnly || song.id in favoriteSongIds)
+            matchesSearch && (!bookmarkedOnly || song.id in bookmarkedSongIds)
         }
 
         return when (sortOption) {

@@ -1,6 +1,7 @@
 package com.unityhub.app.ui
 
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,10 +29,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,6 +41,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +62,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -74,11 +78,15 @@ import com.unityhub.app.data.SongEditorInputLimits
 import com.unityhub.app.data.SongLibraryRules
 import com.unityhub.app.data.SongSortOption
 import com.unityhub.app.data.SongRepository
+import com.unityhub.app.data.SongPracticeRules
+import com.unityhub.app.data.SongArtworkRepository
+import com.unityhub.app.data.SongArtworkRules
 import com.unityhub.app.data.OfflineSongCache
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.domain.chordpro.ChordProParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import coil.compose.AsyncImage
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -86,6 +94,7 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 
 private const val SAMPLE_CHORDPRO = """{title: Sample Worship Song}
@@ -101,6 +110,7 @@ private const val SAMPLE_CHORDPRO = """{title: Sample Worship Song}
 [G]We will [D]sing, we will [Em]praise
 [C]Your name is [G]worthy
 {end_of_chorus}"""
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongLibraryScreen(
     organizationId: String,
@@ -114,6 +124,7 @@ fun SongLibraryScreen(
     modifier: Modifier = Modifier
 ) {
     val repository = remember { SongRepository(SupabaseClientProvider.client) }
+    val artworkRepository = remember { SongArtworkRepository(SupabaseClientProvider.client) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val hapticFeedback = LocalHapticFeedback.current
@@ -125,19 +136,21 @@ fun SongLibraryScreen(
     var songs by remember { mutableStateOf<List<SongDto>>(emptyList()) }
     var filteredSongs by remember { mutableStateOf<List<SongDto>>(emptyList()) }
     var filteringSongs by remember { mutableStateOf(true) }
-    var favoriteSongIds by remember(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
-    var favoriteFilter by rememberSaveable { mutableStateOf(false) }
+    var bookmarkedSongIds by remember(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
+    var bookmarkedFilter by rememberSaveable { mutableStateOf(false) }
     var songSortOption by rememberSaveable { mutableStateOf(SongSortOption.TITLE) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
-    var favoriteSavingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var favoriteError by remember { mutableStateOf("") }
+    var bookmarkSavingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var bookmarkError by remember { mutableStateOf("") }
     var selectedSong by remember { mutableStateOf<SongDto?>(null) }
     var showSetlists by rememberSaveable(organizationId) { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editingSong by remember { mutableStateOf<SongDto?>(null) }
+    var pendingSongId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteCandidate by remember { mutableStateOf<SongDto?>(null) }
     var title by rememberSaveable { mutableStateOf("") }
     var artist by rememberSaveable { mutableStateOf("") }
@@ -152,6 +165,16 @@ fun SongLibraryScreen(
     var categoryFilterMenuExpanded by remember { mutableStateOf(false) }
     var chordpro by remember { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
+    var referenceAudioPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var referenceAudioName by rememberSaveable { mutableStateOf("") }
+    var referenceAudioBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var referenceYoutubeUrl by rememberSaveable { mutableStateOf("") }
+    var songArtworkPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var songArtworkBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var songArtworkFileName by rememberSaveable { mutableStateOf("") }
+    var songArtworkMimeType by rememberSaveable { mutableStateOf("") }
+    var songArtworkPreviewUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var songArtworkUrls by remember(organizationId) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var error by remember { mutableStateOf("") }
     var importMessage by remember { mutableStateOf("") }
 
@@ -163,17 +186,18 @@ fun SongLibraryScreen(
         }
     }
 
-    fun reload() {
+    fun reload(showIndicator: Boolean = false) {
         scope.launch {
+            refreshing = showIndicator
             loading = true
             error = ""
             try {
                 if (offlineOnly) {
                     val cached = offlineCache.loadSongs(userId, organizationId)
                     songs = cached.songs
-                    favoriteSongIds = emptySet()
-                    favoriteFilter = false
-                    favoriteError = "Favorites are available when you are online."
+                    bookmarkedSongIds = emptySet()
+                    bookmarkedFilter = false
+                    bookmarkError = "Bookmarks are available when you are online."
                     lastSyncedAtMillis = cached.syncedAtMillis
                     usingOfflineCopy = true
                     if (songs.isEmpty()) {
@@ -184,11 +208,11 @@ fun SongLibraryScreen(
                         val remoteSongs = repository.loadSongs(organizationId)
                         songs = remoteSongs
                         usingOfflineCopy = false
-                        favoriteError = ""
-                        favoriteSongIds = runCatching {
-                            repository.loadFavoriteSongIds(userId)
+                        bookmarkError = ""
+                        bookmarkedSongIds = runCatching {
+                            repository.loadBookmarkedSongIds(userId)
                         }.getOrElse {
-                            favoriteError = "Your favorites could not be loaded. Check your connection and refresh."
+                            bookmarkError = "Your bookmarks could not be loaded. Check your connection and refresh."
                             emptySet()
                         }
                         lastSyncedAtMillis = runCatching {
@@ -198,32 +222,34 @@ fun SongLibraryScreen(
                         val cached = offlineCache.loadSongs(userId, organizationId)
                         if (cached.songs.isNotEmpty()) {
                             songs = cached.songs
-                            favoriteSongIds = emptySet()
-                            favoriteFilter = false
-                            favoriteError = "Favorites are unavailable while using an offline copy."
+                            bookmarkedSongIds = emptySet()
+                            bookmarkedFilter = false
+                            bookmarkError = "Bookmarks are unavailable while using an offline copy."
                             lastSyncedAtMillis = cached.syncedAtMillis
                             usingOfflineCopy = true
                         } else {
                             songs = emptyList()
-                            favoriteSongIds = emptySet()
-                            favoriteFilter = false
+                            bookmarkedSongIds = emptySet()
+                            bookmarkedFilter = false
                             usingOfflineCopy = false
                             error = "Could not load songs and no offline copy is saved. Check your internet connection."
                         }
                     }
                 }
             } catch (_: Exception) {
-                favoriteSongIds = emptySet()
-                favoriteFilter = false
+                bookmarkedSongIds = emptySet()
+                bookmarkedFilter = false
                 error = "The saved song library could not be opened on this device."
             } finally {
                 loading = false
+                refreshing = false
             }
         }
     }
 
     fun startNewSong() {
         editingSong = null
+        pendingSongId = null
         title = ""
         artist = ""
         keySignature = ""
@@ -233,6 +259,15 @@ fun SongLibraryScreen(
         category = ""
         chordpro = ""
         notes = ""
+        referenceAudioPath = null
+        referenceAudioName = ""
+        referenceAudioBytes = null
+        referenceYoutubeUrl = ""
+        songArtworkPath = null
+        songArtworkBytes = null
+        songArtworkFileName = ""
+        songArtworkMimeType = ""
+        songArtworkPreviewUri = null
         error = ""
         importMessage = ""
         editorOpen = true
@@ -251,6 +286,7 @@ fun SongLibraryScreen(
 
     fun startEditing(song: SongDto) {
         editingSong = song
+        pendingSongId = null
         title = song.title
         artist = song.artist
         keySignature = song.keySignature
@@ -260,30 +296,39 @@ fun SongLibraryScreen(
         category = ChordProParser.parse(song.chordpro).category.orEmpty()
         chordpro = song.chordpro
         notes = song.notes
+        referenceAudioPath = song.referenceAudioPath
+        referenceAudioName = if (song.referenceAudioPath.isNullOrBlank()) "" else "Saved reference MP3"
+        referenceAudioBytes = null
+        referenceYoutubeUrl = song.referenceYoutubeUrl.orEmpty()
+        songArtworkPath = song.artworkPath
+        songArtworkBytes = null
+        songArtworkFileName = ""
+        songArtworkMimeType = ""
+        songArtworkPreviewUri = null
         error = ""
         importMessage = ""
         editorOpen = true
     }
 
-    fun toggleFavorite(song: SongDto) {
-        if (offlineOnly || usingOfflineCopy || song.id in favoriteSavingIds) return
+    fun toggleBookmark(song: SongDto) {
+        if (offlineOnly || usingOfflineCopy || song.id in bookmarkSavingIds) return
 
-        val wasFavorite = song.id in favoriteSongIds
-        favoriteSavingIds = favoriteSavingIds + song.id
+        val wasBookmarked = song.id in bookmarkedSongIds
+        bookmarkSavingIds = bookmarkSavingIds + song.id
         scope.launch {
-            favoriteError = ""
+            bookmarkError = ""
             try {
-                if (wasFavorite) {
-                    repository.removeSongFavorite(userId, song.id)
-                    favoriteSongIds = favoriteSongIds - song.id
+                if (wasBookmarked) {
+                    repository.removeSongBookmark(userId, song.id)
+                    bookmarkedSongIds = bookmarkedSongIds - song.id
                 } else {
-                    repository.addSongFavorite(userId, song.id)
-                    favoriteSongIds = favoriteSongIds + song.id
+                    repository.addSongBookmark(userId, song.id)
+                    bookmarkedSongIds = bookmarkedSongIds + song.id
                 }
             } catch (_: Exception) {
-                favoriteError = "That favorite could not be updated. Check your connection and try again."
+                bookmarkError = "That bookmark could not be updated. Check your connection and try again."
             } finally {
-                favoriteSavingIds = favoriteSavingIds - song.id
+                bookmarkSavingIds = bookmarkSavingIds - song.id
             }
         }
     }
@@ -304,6 +349,16 @@ fun SongLibraryScreen(
                         ChordProParser.parse(source)
                     }
                     editingSong = null
+                    pendingSongId = null
+                    referenceAudioPath = null
+                    referenceAudioName = ""
+                    referenceAudioBytes = null
+                    referenceYoutubeUrl = ""
+                    songArtworkPath = null
+                    songArtworkBytes = null
+                    songArtworkFileName = ""
+                    songArtworkMimeType = ""
+                    songArtworkPreviewUri = null
                     title = SongEditorInputLimits.limit(
                         document.title ?: importedFileTitle(uri),
                         SongEditorInputLimits.MAX_TITLE_CHARACTERS
@@ -336,17 +391,85 @@ fun SongLibraryScreen(
         }
     }
 
+    val referenceAudioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val fileName = contentDisplayName(context.contentResolver, uri)
+                require(fileName.endsWith(".mp3", ignoreCase = true)) {
+                    "Choose an MP3 file. Other audio formats are not supported yet."
+                }
+                val bytes = context.contentResolver.openInputStream(uri)?.use {
+                    readLimitedBytes(it, SongEditorInputLimits.MAX_REFERENCE_AUDIO_BYTES)
+                } ?: error("The selected MP3 file could not be opened.")
+                require(bytes.isNotEmpty()) { "The selected MP3 file is empty." }
+                referenceAudioBytes = bytes
+                referenceAudioName = fileName
+                error = ""
+            }.onFailure {
+                error = it.message ?: "The reference MP3 could not be read."
+            }
+        }
+    }
+
+    val songArtworkLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val mimeType = context.contentResolver.getType(uri)
+                    ?.substringBefore(';')
+                    ?.trim()
+                    ?.lowercase()
+                    ?: error("The selected image type could not be identified.")
+                val fileName = contentDisplayName(context.contentResolver, uri, "artwork")
+                val bytes = context.contentResolver.openInputStream(uri)?.use {
+                    readLimitedBytes(
+                        it,
+                        SongArtworkRules.MAX_FILE_SIZE_BYTES,
+                        "Artwork images must be 5 MB or smaller."
+                    )
+                } ?: error("The selected artwork image could not be opened.")
+                SongArtworkRules.validate(fileName, mimeType, bytes)
+                songArtworkBytes = bytes
+                songArtworkFileName = fileName
+                songArtworkMimeType = mimeType
+                songArtworkPreviewUri = uri
+                error = ""
+            }.onFailure {
+                error = it.message ?: "The artwork image could not be read."
+            }
+        }
+    }
+
+    LaunchedEffect(songs, offlineOnly) {
+        songArtworkUrls = if (offlineOnly) {
+            emptyMap()
+        } else {
+            buildMap {
+                songs.forEach { song ->
+                    val path = song.artworkPath
+                    if (!path.isNullOrBlank()) {
+                        runCatching { artworkRepository.createSignedUrl(path) }
+                            .onSuccess { put(song.id, it) }
+                    }
+                }
+            }
+        }
+    }
+
     LaunchedEffect(organizationId, userId, offlineOnly) { reload() }
 
-    LaunchedEffect(songs, search, favoriteFilter, favoriteSongIds, songSortOption, categoryFilter) {
+    LaunchedEffect(songs, search, bookmarkedFilter, bookmarkedSongIds, songSortOption, categoryFilter) {
         filteringSongs = true
         try {
             filteredSongs = withContext(Dispatchers.Default) {
                 SongLibraryRules.filterSongs(
                     songs = songs,
                     searchQuery = search,
-                    favoritesOnly = favoriteFilter,
-                    favoriteSongIds = favoriteSongIds,
+                    bookmarkedOnly = bookmarkedFilter,
+                    bookmarkedSongIds = bookmarkedSongIds,
                     sortOption = songSortOption
                 ).filter { song ->
                     categoryFilter == null || ChordProParser.parse(song.chordpro).category == categoryFilter
@@ -392,6 +515,12 @@ fun SongLibraryScreen(
                         scope.launch {
                             saving = true
                             try {
+                                song.artworkPath?.let { path ->
+                                    runCatching { artworkRepository.deleteArtwork(path) }
+                                }
+                                song.referenceAudioPath?.let { path ->
+                                    runCatching { repository.deleteReferenceAudio(path) }
+                                }
                                 repository.deleteSong(song.id, organizationId)
                                 reload()
                             } catch (_: Exception) {
@@ -462,193 +591,306 @@ fun SongLibraryScreen(
             onNotesChange = {
                 notes = SongEditorInputLimits.limit(it, SongEditorInputLimits.MAX_NOTES_CHARACTERS)
             },
+            referenceAudioName = referenceAudioName,
+            referenceAudioAttached = !referenceAudioPath.isNullOrBlank() || referenceAudioBytes != null,
+            referenceYoutubeUrl = referenceYoutubeUrl,
+            onReferenceYoutubeUrlChange = { referenceYoutubeUrl = it.take(500) },
+            onPickReferenceAudio = { referenceAudioLauncher.launch(arrayOf("audio/mpeg", "audio/mp3")) },
+            onRemoveReferenceAudio = {
+                referenceAudioPath = null
+                referenceAudioBytes = null
+                referenceAudioName = ""
+            },
+            artworkPreviewUri = songArtworkPreviewUri,
+            artworkUrl = editingSong?.let { songArtworkUrls[it.id] },
+            artworkAttached = !songArtworkPath.isNullOrBlank() || songArtworkBytes != null,
+            onPickArtwork = { songArtworkLauncher.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+            onRemoveArtwork = {
+                songArtworkPath = null
+                songArtworkBytes = null
+                songArtworkFileName = ""
+                songArtworkMimeType = ""
+                songArtworkPreviewUri = null
+            },
             error = error,
             importMessage = importMessage,
             onCancel = { editorOpen = false },
             onSave = {
+                val normalizedYoutubeUrl = SongPracticeRules.normalizeYoutubeUrl(referenceYoutubeUrl)
                 val parsedTempo = tempo.toIntOrNull()
-                if (tempoInvalid || (tempo.isNotBlank() && parsedTempo == null)) {
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                } else {
-                    scope.launch {
-                        saving = true
-                        error = ""
-                        try {
-                            repository.saveSong(
-                                organizationId = organizationId,
-                                userId = userId,
-                                existingId = editingSong?.id,
-                                title = title,
-                                artist = artist,
-                                keySignature = keySignature,
-                                tempo = parsedTempo,
-                                timeSignature = timeSignature,
-                                chordpro = updateChordProCategory(updateChordProCapo(chordpro, capo), category),
-                                notes = notes
-                            )
-                            editorOpen = false
-                            importMessage = ""
-                            reload()
-                        } catch (exception: Exception) {
-                            error = exception.message ?: "The song could not be saved."
-                        } finally {
-                            saving = false
+                when {
+                    referenceYoutubeUrl.isNotBlank() && normalizedYoutubeUrl == null -> {
+                        error = "Enter a valid YouTube video link (youtube.com or youtu.be)."
+                    }
+                    tempoInvalid || (tempo.isNotBlank() && parsedTempo == null) -> {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                    else -> {
+                        scope.launch {
+                            saving = true
+                            error = ""
+                            var newlyUploadedAudioPath: String? = null
+                            var newlyUploadedArtworkPath: String? = null
+                            val previousAudioPath = editingSong?.referenceAudioPath
+                            val previousArtworkPath = editingSong?.artworkPath
+                            val existingSongId = editingSong?.id ?: pendingSongId
+                            val songId = existingSongId ?: UUID.randomUUID().toString()
+                            val chart = updateChordProCategory(updateChordProCapo(chordpro, capo), category)
+                            try {
+                                // Persist the song row before uploading media so storage RLS can
+                                // verify that the song belongs to this organization.
+                                repository.saveSong(
+                                    organizationId = organizationId,
+                                    userId = userId,
+                                    existingId = existingSongId,
+                                    songId = songId,
+                                    title = title,
+                                    artist = artist,
+                                    keySignature = keySignature,
+                                    tempo = parsedTempo,
+                                    timeSignature = timeSignature,
+                                    chordpro = chart,
+                                    notes = notes,
+                                    referenceAudioPath = previousAudioPath,
+                                    referenceYoutubeUrl = normalizedYoutubeUrl,
+                                    artworkPath = previousArtworkPath
+                                )
+                                pendingSongId = songId
+
+                                var nextAudioPath = referenceAudioPath
+                                var nextArtworkPath = songArtworkPath
+                                if (referenceAudioBytes != null) {
+                                    nextAudioPath = repository.uploadReferenceAudio(
+                                        organizationId = organizationId,
+                                        songId = songId,
+                                        fileName = referenceAudioName,
+                                        data = referenceAudioBytes!!
+                                    ).also { newlyUploadedAudioPath = it }
+                                }
+                                if (songArtworkBytes != null) {
+                                    nextArtworkPath = artworkRepository.uploadArtwork(
+                                        organizationId = organizationId,
+                                        ownerType = SongArtworkRepository.SONG_FOLDER,
+                                        ownerId = songId,
+                                        fileName = songArtworkFileName,
+                                        mimeType = songArtworkMimeType,
+                                        bytes = songArtworkBytes!!
+                                    ).also { newlyUploadedArtworkPath = it }
+                                }
+
+                                if (nextAudioPath != previousAudioPath || nextArtworkPath != previousArtworkPath) {
+                                    repository.saveSong(
+                                        organizationId = organizationId,
+                                        userId = userId,
+                                        existingId = songId,
+                                        songId = songId,
+                                        title = title,
+                                        artist = artist,
+                                        keySignature = keySignature,
+                                        tempo = parsedTempo,
+                                        timeSignature = timeSignature,
+                                        chordpro = chart,
+                                        notes = notes,
+                                        referenceAudioPath = nextAudioPath,
+                                        referenceYoutubeUrl = normalizedYoutubeUrl,
+                                        artworkPath = nextArtworkPath
+                                    )
+                                }
+
+                                if (!previousAudioPath.isNullOrBlank() && previousAudioPath != nextAudioPath) {
+                                    runCatching { repository.deleteReferenceAudio(previousAudioPath) }
+                                }
+                                if (!previousArtworkPath.isNullOrBlank() && previousArtworkPath != nextArtworkPath) {
+                                    runCatching { artworkRepository.deleteArtwork(previousArtworkPath) }
+                                }
+
+                                referenceAudioPath = nextAudioPath
+                                referenceAudioBytes = null
+                                songArtworkPath = nextArtworkPath
+                                songArtworkBytes = null
+                                songArtworkPreviewUri = null
+                                pendingSongId = null
+                                editorOpen = false
+                                importMessage = ""
+                                reload()
+                            } catch (exception: Exception) {
+                                newlyUploadedAudioPath?.let { path ->
+                                    runCatching { repository.deleteReferenceAudio(path) }
+                                }
+                                newlyUploadedArtworkPath?.let { path ->
+                                    runCatching { artworkRepository.deleteArtwork(path) }
+                                }
+                                if (editingSong == null) {
+                                    editingSong = runCatching {
+                                        repository.loadSongs(organizationId).firstOrNull { it.id == songId }
+                                    }.getOrNull()
+                                }
+                                error = exception.message ?: "The song could not be saved."
+                            } finally {
+                                saving = false
+                            }
                         }
                     }
                 }
             }
         )
     } else {
-        val favoriteCount = songs.count { it.id in favoriteSongIds }
+        val bookmarkCount = songs.count { it.id in bookmarkedSongIds }
 
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = { if (!offlineOnly && !loading && !saving) reload(showIndicator = true) },
             modifier = modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Song library", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text(
-                                "${songs.size} songs in your team library",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (canEdit) {
-                            Button(onClick = { startNewSong() }, enabled = !saving) {
-                                Icon(Icons.Default.Add, contentDescription = null)
-                                Text("Add")
-                            }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = true,
-                            onClick = { showSetlists = false },
-                            label = { Text("Songs") }
-                        )
-                        FilterChip(
-                            selected = false,
-                            onClick = { showSetlists = true },
-                            label = { Text("Setlists") }
-                        )
-                    }
-                    if (usingOfflineCopy) {
-                        Spacer(Modifier.height(8.dp))
-                        Card(
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer
-                            )
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Offline copy · Read only", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Column(Modifier.weight(1f)) {
+                                Text("Song library", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                                 Text(
-                                    lastSyncedAtMillis?.let(::formatOfflineSyncTime)
-                                        ?: "This device has a saved copy of the team's song library.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                Text(
-                                    "Song charts remain available without internet. Reconnect to edit or refresh.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    "${songs.size} songs in your team library",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-                    }
-                    if (canEdit) {
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { importLauncher.launch(arrayOf("text/*", "application/octet-stream")) },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !saving
-                        ) {
-                            Icon(Icons.Default.FileOpen, contentDescription = null)
-                            Text("Import ChordPro file")
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = search,
-                        onValueChange = { search = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Search songs, lyrics, chords, or notes") },
-                        singleLine = true
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = !favoriteFilter,
-                            onClick = { favoriteFilter = false },
-                            label = { Text("All songs") }
-                        )
-                        FilterChip(
-                            selected = favoriteFilter,
-                            onClick = { favoriteFilter = true },
-                            enabled = !usingOfflineCopy,
-                            label = { Text("Favorites (" + favoriteCount + ")") }
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        Box {
-                            FilterChip(selected = categoryFilter != null, onClick = { categoryFilterMenuExpanded = true }, label = { Text(categoryFilter ?: "Categories") })
-                            DropdownMenu(expanded = categoryFilterMenuExpanded, onDismissRequest = { categoryFilterMenuExpanded = false }) {
-                                DropdownMenuItem(text = { Text("All categories") }, onClick = { categoryFilter = null; categoryFilterMenuExpanded = false })
-                                songs.mapNotNull { ChordProParser.parse(it.chordpro).category?.takeIf(String::isNotBlank) }.distinct().sorted().forEach { option ->
-                                    DropdownMenuItem(text = { Text(option) }, onClick = { categoryFilter = option; categoryFilterMenuExpanded = false })
+                            if (canEdit) {
+                                Button(onClick = { startNewSong() }, enabled = !saving) {
+                                    Icon(Icons.Default.Add, contentDescription = null)
+                                    Text("Add")
                                 }
                             }
                         }
-                        Box {
-                            IconButton(onClick = { sortMenuExpanded = true }) {
-                                Icon(Icons.Default.Sort, contentDescription = "Sort songs: ${songSortOption.label}")
-                            }
-                            DropdownMenu(
-                                expanded = sortMenuExpanded,
-                                onDismissRequest = { sortMenuExpanded = false }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = true,
+                                onClick = { showSetlists = false },
+                                label = { Text("Songs") }
+                            )
+                            FilterChip(
+                                selected = false,
+                                onClick = { showSetlists = true },
+                                label = { Text("Setlists") }
+                            )
+                        }
+                        if (usingOfflineCopy) {
+                            Spacer(Modifier.height(8.dp))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                )
                             ) {
-                                SongSortOption.values().forEach { option ->
-                                    DropdownMenuItem(
-                                        text = { Text(option.label) },
-                                        onClick = {
-                                            songSortOption = option
-                                            sortMenuExpanded = false
-                                        }
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Offline copy · Read only", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    Text(
+                                        lastSyncedAtMillis?.let(::formatOfflineSyncTime)
+                                            ?: "This device has a saved copy of the team's song library.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    Text(
+                                        "Song charts remain available without internet. Reconnect to edit or refresh.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                 }
                             }
                         }
-                    }
-                    if (favoriteError.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            favoriteError,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
+                        if (canEdit) {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { importLauncher.launch(arrayOf("text/*", "application/octet-stream")) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !saving
+                            ) {
+                                Icon(Icons.Default.FileOpen, contentDescription = null)
+                                Text("Import ChordPro file")
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = search,
+                            onValueChange = { search = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Search songs, lyrics, chords, or notes") },
+                            singleLine = true
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = !bookmarkedFilter,
+                                onClick = { bookmarkedFilter = false },
+                                label = { Text("All songs") }
+                            )
+                            FilterChip(
+                                selected = bookmarkedFilter,
+                                onClick = { bookmarkedFilter = true },
+                                enabled = !usingOfflineCopy,
+                                label = { Text("Bookmarks (" + bookmarkCount + ")") }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Box {
+                                FilterChip(selected = categoryFilter != null, onClick = { categoryFilterMenuExpanded = true }, label = { Text(categoryFilter ?: "Categories") })
+                                DropdownMenu(expanded = categoryFilterMenuExpanded, onDismissRequest = { categoryFilterMenuExpanded = false }) {
+                                    DropdownMenuItem(text = { Text("All categories") }, onClick = { categoryFilter = null; categoryFilterMenuExpanded = false })
+                                    songs.mapNotNull { ChordProParser.parse(it.chordpro).category?.takeIf(String::isNotBlank) }.distinct().sorted().forEach { option ->
+                                        DropdownMenuItem(text = { Text(option) }, onClick = { categoryFilter = option; categoryFilterMenuExpanded = false })
+                                    }
+                                }
+                            }
+                            Box {
+                                IconButton(onClick = { sortMenuExpanded = true }) {
+                                    Icon(Icons.Default.Sort, contentDescription = "Sort songs: ${songSortOption.label}")
+                                }
+                                DropdownMenu(
+                                    expanded = sortMenuExpanded,
+                                    onDismissRequest = { sortMenuExpanded = false }
+                                ) {
+                                    SongSortOption.values().forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Text(option.label) },
+                                            onClick = {
+                                                songSortOption = option
+                                                sortMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (bookmarkError.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                bookmarkError,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        if (error.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
-                    if (error.isNotBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
             }
             if (loading || filteringSongs) {
                 item {
@@ -672,7 +914,7 @@ fun SongLibraryScreen(
                         Text(
                             when {
                                 songs.isEmpty() -> "Your song library is empty"
-                                favoriteFilter -> "No favorite songs yet"
+                                bookmarkedFilter -> "No bookmarked songs yet"
                                 else -> "No matching songs"
                             }
                         )
@@ -680,7 +922,7 @@ fun SongLibraryScreen(
                             when {
                                 songs.isEmpty() && canEdit -> "Add a song manually or import a ChordPro file to start building your team's chart library."
                                 songs.isEmpty() -> "A song editor or administrator can add songs for your team."
-                                favoriteFilter -> "Tap the star beside any song to save it to your personal favorites."
+                                bookmarkedFilter -> "Tap the bookmark icon beside any song to save it to your bookmarks."
                                 else -> "Try another title, artist, key, or time signature."
                             },
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -699,6 +941,31 @@ fun SongLibraryScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(68.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                            ) {
+                                val artworkUrl = songArtworkUrls[song.id]
+                                if (artworkUrl != null) {
+                                    AsyncImage(
+                                        model = artworkUrl,
+                                        contentDescription = "${song.title} artwork",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Surface(
+                                        modifier = Modifier.fillMaxSize(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                    ) {
+                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        }
+                                    }
+                                }
+                            }
                             Column(Modifier.weight(1f).clickable(role = Role.Button) { selectedSong = song }) {
                                 Text(song.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(
@@ -721,19 +988,19 @@ fun SongLibraryScreen(
                             }
                             Row {
                                 androidx.compose.material3.IconButton(
-                                    onClick = { toggleFavorite(song) },
-                                    enabled = !usingOfflineCopy && song.id !in favoriteSavingIds
+                                    onClick = { toggleBookmark(song) },
+                                    enabled = !usingOfflineCopy && song.id !in bookmarkSavingIds
                                 ) {
-                                    if (song.id in favoriteSongIds) {
+                                    if (song.id in bookmarkedSongIds) {
                                         Icon(
-                                            Icons.Filled.Star,
-                                            contentDescription = "Remove " + song.title + " from favorites",
+                                            Icons.Filled.Bookmark,
+                                            contentDescription = "Remove " + song.title + " from bookmarks",
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     } else {
                                         Icon(
-                                            Icons.Outlined.StarBorder,
-                                            contentDescription = "Add " + song.title + " to favorites"
+                                            Icons.Outlined.BookmarkBorder,
+                                            contentDescription = "Add " + song.title + " to bookmarks"
                                         )
                                     }
                                 }
@@ -750,20 +1017,6 @@ fun SongLibraryScreen(
                     }
                 }
             }
-            item {
-                if (!offlineOnly) {
-                    TextButton(onClick = { reload() }, enabled = !loading && !saving, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (usingOfflineCopy) "Retry online sync" else "Refresh song library")
-                    }
-                } else {
-                    Text(
-                        "Reconnect and refresh your workspace to sync the latest songs.",
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -794,6 +1047,17 @@ private fun SongEditor(
     onChordproChange: (String) -> Unit,
     notes: String,
     onNotesChange: (String) -> Unit,
+    referenceAudioName: String,
+    referenceAudioAttached: Boolean,
+    referenceYoutubeUrl: String,
+    onReferenceYoutubeUrlChange: (String) -> Unit,
+    onPickReferenceAudio: () -> Unit,
+    onRemoveReferenceAudio: () -> Unit,
+    artworkPreviewUri: Uri?,
+    artworkUrl: String?,
+    artworkAttached: Boolean,
+    onPickArtwork: () -> Unit,
+    onRemoveArtwork: () -> Unit,
     error: String,
     importMessage: String,
     onCancel: () -> Unit,
@@ -915,6 +1179,100 @@ private fun SongEditor(
                 }
             }
         }
+        item(key = "song-editor-artwork") {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Song artwork", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(104.dp).clip(RoundedCornerShape(14.dp))
+                    ) {
+                        if (artworkPreviewUri != null || artworkUrl != null) {
+                            AsyncImage(
+                                model = artworkPreviewUri ?: artworkUrl,
+                                contentDescription = "Song artwork preview",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxSize(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(onClick = onPickArtwork, enabled = !saving) {
+                            Text(if (artworkAttached) "Replace artwork" else "Add artwork")
+                        }
+                        if (artworkAttached) {
+                            TextButton(onClick = onRemoveArtwork, enabled = !saving) {
+                                Text("Remove artwork")
+                            }
+                        }
+                        Text(
+                            "JPG, PNG or WebP · 5 MB maximum",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "song-editor-reference-audio") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Practice reference", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("MP3 reference", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (referenceAudioAttached) referenceAudioName.ifBlank { "Reference MP3 attached" }
+                            else "Upload an MP3 so your team can practice with the same recording.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onPickReferenceAudio, enabled = !saving) {
+                                Text(if (referenceAudioAttached) "Replace MP3" else "Choose MP3")
+                            }
+                            if (referenceAudioAttached) {
+                                TextButton(onClick = onRemoveReferenceAudio, enabled = !saving) {
+                                    Text("Remove")
+                                }
+                            }
+                        }
+                        Text("MP3 only · 20 MB maximum · available to members of this church", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                OutlinedTextField(
+                    value = referenceYoutubeUrl,
+                    onValueChange = onReferenceYoutubeUrlChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("YouTube reference link (optional)") },
+                    placeholder = { Text("https://youtu.be/...") },
+                    singleLine = true,
+                    enabled = !saving,
+                    supportingText = {
+                        Text("Played with the official YouTube embedded player. UnityHub does not extract or download YouTube audio.")
+                    }
+                )
+            }
+        }
         item(key = "song-editor-capo") {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 OutlinedButton(onClick = { capoMenuExpanded = true }, modifier = Modifier.fillMaxWidth(), enabled = !saving) {
@@ -1005,6 +1363,38 @@ private fun SongEditor(
         item(key = "song-editor-item-9") { Spacer(Modifier.height(16.dp)) }
     }
     }
+}
+
+private fun readLimitedBytes(
+    input: InputStream,
+    maximumBytes: Int,
+    limitMessage: String = "Reference MP3 files must be 20 MB or smaller."
+): ByteArray {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var totalBytes = 0
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        totalBytes += count
+        require(totalBytes <= maximumBytes) { limitMessage }
+        output.write(buffer, 0, count)
+    }
+    return output.toByteArray()
+}
+
+private fun contentDisplayName(
+    resolver: android.content.ContentResolver,
+    uri: Uri,
+    fallbackName: String = "reference.mp3"
+): String {
+    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0) cursor.getString(index)?.takeIf(String::isNotBlank)?.let { return it }
+        }
+    }
+    return uri.lastPathSegment.orEmpty().substringAfterLast('/').ifBlank { fallbackName }
 }
 
 private fun readLimitedText(input: InputStream): String {

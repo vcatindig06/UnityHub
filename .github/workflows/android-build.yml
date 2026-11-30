@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -56,14 +55,43 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         shell: bash
         run: |
-          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
-            if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-              echo "::warning::Supabase secrets are unavailable to this pull request. The APK will compile with empty Supabase settings."
-            else
-              echo "::error::Missing GitHub Actions secrets SUPABASE_URL and/or SUPABASE_PUBLISHABLE_KEY."
-              exit 1
-            fi
+          # Trim only the edges before checking. A whitespace-only Actions secret
+          # must never pass CI and produce an APK with empty BuildConfig values.
+          SUPABASE_URL_TRIMMED="$(printf '%s' "$SUPABASE_URL" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          SUPABASE_PUBLISHABLE_KEY_TRIMMED="$(printf '%s' "$SUPABASE_PUBLISHABLE_KEY" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+
+          if [[ -z "$SUPABASE_URL_TRIMMED" || -z "$SUPABASE_PUBLISHABLE_KEY_TRIMMED" ]]; then
+            echo "::error::SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY is empty or whitespace-only. Check the existing repository secret values."
+            exit 1
           fi
+
+          if [[ "$SUPABASE_URL_TRIMMED" != https://* ]]; then
+            echo "::error::SUPABASE_URL must use HTTPS."
+            exit 1
+          fi
+
+          SUPABASE_URL_HOST="${SUPABASE_URL_TRIMMED#https://}"
+          SUPABASE_URL_HOST="${SUPABASE_URL_HOST%%/*}"
+          if [[ "$SUPABASE_URL_HOST" != *.supabase.co ]]; then
+            echo "::error::SUPABASE_URL must point to a Supabase project host."
+            exit 1
+          fi
+
+          if [[ ! "$SUPABASE_PUBLISHABLE_KEY_TRIMMED" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]]; then
+            echo "::error::SUPABASE_PUBLISHABLE_KEY must contain the Supabase publishable API key (sb_publishable_...)."
+            exit 1
+          fi
+
+          echo "Supabase Actions secrets are present and have the expected format."
+
+          # Gradle also reads local.properties. Writing the same trimmed values
+          # here provides a runner-local fallback if a Gradle provider cannot
+          # resolve the process environment. This file is never committed or
+          # uploaded as a workflow artifact.
+          umask 077
+          printf 'SUPABASE_URL=%s\nSUPABASE_PUBLISHABLE_KEY=%s\n' \
+            "$SUPABASE_URL_TRIMMED" "$SUPABASE_PUBLISHABLE_KEY_TRIMMED" > local.properties
+          chmod 600 local.properties
 
       - name: Prepare stable UnityHub update signing key
         id: prepare-update-signing
@@ -109,6 +137,32 @@ jobs:
           UNITYHUB_KEY_ALIAS: ${{ secrets.UNITYHUB_KEY_ALIAS }}
           UNITYHUB_KEY_PASSWORD: ${{ secrets.UNITYHUB_KEY_PASSWORD }}
         run: ./gradlew --no-daemon clean testDebugUnitTest assembleDebug
+
+      - name: Enable KVM for Android emulator
+        shell: bash
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+          fi
+
+          if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+            echo "KVM is available to the runner; the emulator can use hardware acceleration."
+          else
+            echo "KVM is unavailable. Allow the emulator to use QEMU TCG software emulation."
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run workspace navigation Compose UI tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          disable-linux-hw-accel: auto
+          disable-animations: true
+          script: ./gradlew --no-daemon connectedDebugAndroidTest
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

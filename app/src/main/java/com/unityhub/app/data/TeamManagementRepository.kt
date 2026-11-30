@@ -47,7 +47,10 @@ private data class TransferOrganizationOwnershipParams(
 )
 
 internal object TeamAccessRules {
-    val availableRoles = listOf("worship_leader", "song_editor", "team_member", "viewer", "admin")
+    // worship_leader remains supported for existing workspaces and is displayed
+    // as Song Leader. New registrations request one of the four current app roles.
+    val availableRoles = listOf("admin", "song_editor", "team_member", "viewer", "worship_leader")
+    val joinRequestRoles = listOf("song_editor", "team_member", "viewer")
 
     fun normalizeRole(value: String): String {
         val normalized = value.trim().lowercase()
@@ -57,10 +60,20 @@ internal object TeamAccessRules {
 
     fun roleLabel(role: String): String = when (role) {
         "admin" -> "Administrator"
-        "worship_leader" -> "Worship Leader"
         "song_editor" -> "Song Editor"
-        "viewer" -> "Viewer"
+        "team_member" -> "Team Member"
+        "viewer" -> "Guest"
+        "worship_leader" -> "Song Leader"
         else -> "Team Member"
+    }
+
+    fun roleDescription(role: String): String = when (role) {
+        "admin" -> "Full workspace access, including member roles, join approvals, songs, setlists, services, files, and team settings."
+        "song_editor" -> "Create and maintain shared songs and setlists. Other workspace areas follow member access rules."
+        "team_member" -> "Use team chat and files, view songs and service plans, and respond to your own assignments."
+        "viewer" -> "Read-only access to the shared workspace."
+        "worship_leader" -> "Legacy Song Leader access, including the existing worship-leader service and rehearsal permissions."
+        else -> "Standard team access."
     }
 
     fun canManageMember(

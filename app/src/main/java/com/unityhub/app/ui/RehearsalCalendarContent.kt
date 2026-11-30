@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -18,6 +19,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -81,6 +87,8 @@ fun RehearsalCalendarContent(
             Text(
                 monthLabel,
                 modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium
             )
             IconButton(onClick = { moveMonth(1) }) {
@@ -133,7 +141,7 @@ fun RehearsalCalendarContent(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(selectedDateLabel, style = MaterialTheme.typography.titleMedium)
+            Text(selectedDateLabel, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             Text(
                 when (selectedRehearsals.size) {
                     0 -> when (timeFilter) {
@@ -172,11 +180,12 @@ fun RehearsalCalendarContent(
             }
         }
 
-        Text(
-            "${monthRehearsalCount} rehearsals in ${monthLabel}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("$monthRehearsalCount rehearsals · $monthLabel", modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            RehearsalStatusLegend()
+        }
     }
 }
 
@@ -200,9 +209,27 @@ private fun RehearsalMonthCalendarDayCell(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val dateDescription = day.date.format(
+        DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault())
+    )
+    val rehearsalCountDescription = when (day.rehearsals.size) {
+        0 -> "No rehearsals"
+        1 -> "1 rehearsal"
+        else -> "${day.rehearsals.size} rehearsals"
+    }
+    val dayStateDescription = buildList {
+        if (selected) add("Selected")
+        if (today) add("Today")
+        if (!day.isInDisplayedMonth) add("Outside displayed month")
+    }.joinToString(", ")
+
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = "$dateDescription, $rehearsalCountDescription"
+            this.selected = selected
+            if (dayStateDescription.isNotBlank()) stateDescription = dayStateDescription
+        },
         shape = RoundedCornerShape(10.dp),
         color = background
     ) {
@@ -213,18 +240,40 @@ private fun RehearsalMonthCalendarDayCell(
         ) {
             Text(day.date.dayOfMonth.toString(), style = MaterialTheme.typography.labelMedium, color = foreground)
             if (day.rehearsals.isNotEmpty()) {
-                Text(
-                    if (day.rehearsals.size > 9) "9+" else day.rehearsals.size.toString(),
+                Text(if (day.rehearsals.size > 9) "9+" else day.rehearsals.size.toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.primary
+                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    day.rehearsals.map { it.status }.distinct().take(3).forEach { status ->
+                        Surface(Modifier.size(5.dp), shape = CircleShape, color = rehearsalStatusColor(status)) {}
                     }
-                )
+                }
             } else {
                 Box(Modifier.size(12.dp))
             }
         }
     }
+}
+
+@Composable
+private fun RehearsalStatusLegend() {
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+        RehearsalLegendItem("Scheduled", MaterialTheme.colorScheme.primary)
+        RehearsalLegendItem("Completed", MaterialTheme.colorScheme.secondary)
+        RehearsalLegendItem("Cancelled", MaterialTheme.colorScheme.error)
+    }
+}
+@Composable
+private fun RehearsalLegendItem(label: String, color: androidx.compose.ui.graphics.Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Surface(Modifier.size(6.dp), shape = CircleShape, color = color) {}
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+@Composable
+private fun rehearsalStatusColor(status: String) = when (status) {
+    "scheduled" -> MaterialTheme.colorScheme.primary
+    "completed" -> MaterialTheme.colorScheme.secondary
+    "cancelled" -> MaterialTheme.colorScheme.error
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
 }

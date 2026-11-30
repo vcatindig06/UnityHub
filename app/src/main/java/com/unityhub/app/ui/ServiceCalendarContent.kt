@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -19,6 +21,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +101,7 @@ fun ServiceCalendarContent(
                     contentDescription = if (mode == "week") "Previous week" else "Previous month"
                 )
             }
-            Text(periodLabel, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(periodLabel, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             IconButton(onClick = { movePeriod(1) }) {
                 Icon(
                     Icons.Default.ChevronRight,
@@ -193,9 +201,27 @@ private fun CalendarDayCell(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val dateDescription = day.date.format(
+        DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault())
+    )
+    val serviceCountDescription = when (day.services.size) {
+        0 -> "No planned services"
+        1 -> "1 planned service"
+        else -> "${day.services.size} planned services"
+    }
+    val dayStateDescription = buildList {
+        if (selected) add("Selected")
+        if (today) add("Today")
+        if (!day.isInDisplayedMonth) add("Outside displayed month")
+    }.joinToString(", ")
+
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = "$dateDescription, $serviceCountDescription"
+            this.selected = selected
+            if (dayStateDescription.isNotBlank()) stateDescription = dayStateDescription
+        },
         shape = RoundedCornerShape(10.dp),
         color = background
     ) {
@@ -206,11 +232,13 @@ private fun CalendarDayCell(
         ) {
             Text(day.date.dayOfMonth.toString(), style = MaterialTheme.typography.labelMedium, color = foreground)
             if (day.services.isNotEmpty()) {
-                Text(
-                    day.services.size.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
-                )
+                Text(day.services.size.toString(), style = MaterialTheme.typography.labelSmall,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    day.services.map { it.status }.distinct().take(3).forEach { status ->
+                        Surface(Modifier.size(5.dp), shape = CircleShape, color = serviceStatusColor(status)) {}
+                    }
+                }
             }
         }
     }
@@ -224,12 +252,7 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
         "cancelled" -> "Cancelled"
         else -> "Draft"
     }
-    val statusColor = when (plan.status) {
-        "published" -> MaterialTheme.colorScheme.primary
-        "completed" -> MaterialTheme.colorScheme.secondary
-        "cancelled" -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val statusColor = serviceStatusColor(plan.status)
     val timeLabel = plan.startTime?.let { value ->
         runCatching {
             LocalTime.parse(value).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
@@ -237,7 +260,7 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
     } ?: "Time not set"
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(
@@ -248,8 +271,11 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(plan.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Text(statusLabel, style = MaterialTheme.typography.labelMedium, color = statusColor)
+                Text(plan.title, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Surface(shape = RoundedCornerShape(50), color = statusColor.copy(alpha = 0.12f)) {
+                    Text(statusLabel, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall, color = statusColor)
+                }
             }
             Text(
                 timeLabel,
@@ -267,4 +293,12 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
             Text("Open service plan", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
+}
+
+@Composable
+private fun serviceStatusColor(status: String) = when (status) {
+    "published" -> MaterialTheme.colorScheme.primary
+    "completed" -> MaterialTheme.colorScheme.secondary
+    "cancelled" -> MaterialTheme.colorScheme.error
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
