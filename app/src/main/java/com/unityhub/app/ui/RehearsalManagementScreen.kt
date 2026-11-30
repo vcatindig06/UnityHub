@@ -94,6 +94,7 @@ import com.unityhub.app.data.RehearsalRules
 import com.unityhub.app.data.RehearsalRosterFilter
 import com.unityhub.app.data.RehearsalRosterRules
 import com.unityhub.app.data.ServiceMemberOption
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.sync.OfflineSyncScheduler
@@ -143,6 +144,7 @@ fun RehearsalManagementScreen(
     val responseQueue = remember(context) { PendingRehearsalAvailabilityResponseQueue(context) }
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
+    val canRespond = TeamAccessRules.canParticipate(role)
 
     var rehearsals by remember(organizationId) { mutableStateOf<List<RehearsalDto>>(emptyList()) }
     var members by remember(organizationId) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
@@ -453,6 +455,7 @@ fun RehearsalManagementScreen(
     }
 
     fun respond(assignment: RehearsalAssignmentDto, response: String) {
+        if (!canRespond) return
         val rehearsal = selected ?: return
         if (!RehearsalRules.canRespond(rehearsal.status)) {
             error = "This rehearsal is no longer accepting availability responses."
@@ -600,6 +603,7 @@ fun RehearsalManagementScreen(
             servicePlans = servicePlans,
             currentUserId = userId,
             canManage = canManage,
+            canRespond = canRespond,
             loading = assignmentsLoading,
             saving = saving,
             respondingId = respondingId,
@@ -941,6 +945,7 @@ private fun RehearsalDetailContent(
     servicePlans: List<ServicePlanDto>,
     currentUserId: String,
     canManage: Boolean,
+    canRespond: Boolean,
     loading: Boolean,
     saving: Boolean,
     respondingId: String?,
@@ -1203,7 +1208,7 @@ private fun RehearsalDetailContent(
             }
         }
 
-        if (myAssignment != null && rehearsal.status == "scheduled") {
+        if (canRespond && myAssignment != null && rehearsal.status == "scheduled") {
             item {
                 RehearsalAvailabilityResponseCard(
                     assignment = myAssignment,
