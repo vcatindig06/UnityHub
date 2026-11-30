@@ -1,4 +1,7 @@
 package com.unityhub.app.ui
+
+import com.unityhub.app.ui.components.UnityHubConfirmDialog
+import com.unityhub.app.ui.components.UnityHubLabeledTextField
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 
@@ -1027,16 +1030,15 @@ private fun CreateMinistryPositionDialog(
         title = { Text("Add ministry position") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = name,
                     onValueChange = { name = it.take(60) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Position name") },
-                    placeholder = { Text("Example: Electric Guitar") },
+                    label = "Position name",
+                    placeholder = "Example: Electric Guitar",
                     singleLine = true,
                     enabled = !saving,
                     isError = normalizedLength > 0 && normalizedLength !in 2..60,
-                    supportingText = { Text("$normalizedLength/60 characters") },
+                    supportingText = "$normalizedLength/60 characters",
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words
                     )
@@ -1085,21 +1087,16 @@ private fun EditMinistryPositionDialog(
         title = { Text("Edit ministry position") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = name,
                     onValueChange = { name = it.take(60) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Position name") },
+                    label = "Position name",
                     singleLine = true,
                     enabled = !saving,
                     isError = normalizedLength !in 2..60 || duplicate,
-                    supportingText = {
-                        Text(
-                            when {
-                                duplicate -> "Another ministry position already uses this name."
-                                else -> "$normalizedLength/60 characters"
-                            }
-                        )
+                    supportingText = when {
+                        duplicate -> "Another ministry position already uses this name."
+                        else -> "$normalizedLength/60 characters"
                     },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words
@@ -1133,40 +1130,33 @@ private fun DeleteMinistryPositionDialog(
     onDelete: () -> Unit
 ) {
     val assignedMemberLabel = if (assignedCount == 1) "member" else "members"
-    AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("Delete ministry position?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Delete \"" + position.name + "\" from this team's ministry positions?")
-                Text(
-                    if (assignedCount == 0) {
-                        "This position is not currently assigned to any team member."
-                    } else {
-                        "This position is assigned to $assignedCount team $assignedMemberLabel. Deleting it will also remove it from those member profiles."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (assignedCount > 0) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "This action cannot be undone. Existing service assignments keep their saved role text.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDelete, enabled = !saving) {
-                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text("Delete position", color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
-        }
-    )
+    UnityHubConfirmDialog(
+        title = "Delete ministry position?",
+        confirmLabel = "Delete position",
+        onConfirm = onDelete,
+        onDismissRequest = onDismiss,
+        loading = saving,
+        destructive = true
+    ) {
+        Text("Delete \"" + position.name + "\" from this team's ministry positions?")
+        Text(
+            if (assignedCount == 0) {
+                "This position is not currently assigned to any team member."
+            } else {
+                "This position is assigned to $assignedCount team $assignedMemberLabel. Deleting it will also remove it from those member profiles."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (assignedCount > 0) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            "This action cannot be undone. Existing service assignments keep their saved role text.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
+
 @Composable
 private fun ManageMemberPositionsDialog(
     member: ServiceMemberOption,
