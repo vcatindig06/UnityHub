@@ -81,6 +81,7 @@ import com.unityhub.app.data.ServicePlanFilterRules
 import com.unityhub.app.data.ServicePlanStatusFilter
 import com.unityhub.app.data.ServicePlanItemDto
 import com.unityhub.app.data.ServicePlanRepository
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.ServiceRunSheetRules
 import com.unityhub.app.data.ServiceTemplateDto
 import com.unityhub.app.data.ServiceTemplateRepository
@@ -1445,7 +1446,8 @@ private fun ServicePlanDetailScreen(
                 organizationId = organizationId,
                 currentUserId = currentUserId,
                 canManage = effectiveCanManage && currentStatus != "completed" && currentStatus != "cancelled",
-                allowResponses = ServiceAssignmentRules.canRespondToService(currentStatus),
+                allowResponses = TeamAccessRules.canParticipate(role) &&
+                    ServiceAssignmentRules.canRespondToService(currentStatus),
                 offlineOnly = offlineOnly || usingOfflineCopy
             )
         }
