@@ -2,6 +2,7 @@ package com.unityhub.app.ui
 
 import com.unityhub.app.ui.components.UnityHubSectionDivider
 
+import com.unityhub.app.ui.components.UnityHubExpandableCard
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInfoRow
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
@@ -976,38 +977,15 @@ private fun SettingsSection(
     var expanded by rememberSaveable(title) {
         mutableStateOf(title == "ACCOUNT MANAGEMENT")
     }
-    UnityHubSurfaceCard(
+    UnityHubExpandableCard(
+        title = title,
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+        leadingContent = icon
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .heightIn(min = 48.dp)
-                    .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                icon()
-                Text(
-                    title,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Icon(
-                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) "Collapse $title" else "Expand $title",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (expanded) {
-                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                content()
-            }
-        }
+        Spacer(Modifier.height(8.dp))
+        content()
     }
 }
 
