@@ -152,6 +152,7 @@ fun TeamChatScreen(
     var pendingGroupRemoval by remember { mutableStateOf<ServiceMemberOption?>(null) }
     var groupTitleDraft by remember(activeConversationId) { mutableStateOf("") }
     var uploadingAttachment by remember { mutableStateOf(false) }
+    var showAttachmentMenu by remember { mutableStateOf(false) }
     var isRecordingVoice by remember { mutableStateOf(false) }
     var voiceRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingFile by remember { mutableStateOf<File?>(null) }
@@ -1149,6 +1150,7 @@ fun TeamChatScreen(
                         },
                         onOpenProfile = { member?.let(onOpenMemberProfile) },
                         onReply = {
+                            if (editingMessageId != null) draft = ""
                             editingMessageId = null
                             replyToMessageId = message.id
                         },
@@ -1220,6 +1222,7 @@ fun TeamChatScreen(
         }
 
         if (!showConversationList) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val replyTarget = messages.firstOrNull { it.id == replyToMessageId }
             if (editingMessageId != null || replyToMessageId != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1228,14 +1231,20 @@ fun TeamChatScreen(
                 ) {
                     Text(
                         if (editingMessageId != null) "Editing your message"
-                        else "Replying to ${messages.firstOrNull { it.id == replyToMessageId }?.let { "message from " + (membersByUserId[it.senderId]?.displayName ?: "team member") } ?: "an earlier message"}",
+                        else if (replyTarget != null) {
+                            val author = membersByUserId[replyTarget.senderId]?.displayName ?: "team member"
+                            val snippet = replyTarget.content.replace('\n', ' ').take(72)
+                            "Replying to $author · $snippet"
+                        } else "Replying to an earlier message",
+                        maxLines = 2,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
                     TextButton(onClick = {
+                        val wasEditing = editingMessageId != null
                         editingMessageId = null
                         replyToMessageId = null
-                        draft = ""
+                        if (wasEditing) draft = ""
                     }) { Text("Cancel") }
                 }
             }
@@ -1244,15 +1253,33 @@ fun TeamChatScreen(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (draft.isBlank() && editingMessageId == null && !isRecordingVoice) {
-                    IconButton(onClick = { documentPicker.launch(arrayOf("*/*")) },
-                        enabled = !sending && !uploadingAttachment) {
-                        Icon(Icons.Default.AttachFile, contentDescription = "Attach a file")
-                    }
-                    IconButton(onClick = {
-                        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }, enabled = !sending && !uploadingAttachment) {
-                        Icon(Icons.Default.Image, contentDescription = "Choose a photo")
+                if (editingMessageId == null && !isRecordingVoice && !voicePreviewReady) {
+                    Box {
+                        IconButton(
+                            onClick = { showAttachmentMenu = true },
+                            enabled = !sending && !uploadingAttachment
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Add attachment")
+                        }
+                        DropdownMenu(
+                            expanded = showAttachmentMenu,
+                            onDismissRequest = { showAttachmentMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Attach a file") },
+                                onClick = {
+                                    showAttachmentMenu = false
+                                    documentPicker.launch(arrayOf("*/*"))
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Choose a photo") },
+                                onClick = {
+                                    showAttachmentMenu = false
+                                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                }
+                            )
+                        }
                     }
                 }
                 if (isRecordingVoice) {
@@ -1333,7 +1360,7 @@ fun TeamChatScreen(
                     Button(onClick = { sendVoicePreview() }, enabled = !sending && !uploadingAttachment) {
                         Text(if (sending || uploadingAttachment) "Sending" else "Send")
                     }
-                } else if (draft.isBlank() && editingMessageId == null) {
+                } else if (editingMessageId == null) {
                     IconButton(
                         onClick = {
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
