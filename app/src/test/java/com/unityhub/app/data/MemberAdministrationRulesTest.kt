@@ -37,6 +37,24 @@ class MemberAdministrationRulesTest {
     }
 
     @Test
+    fun onlyTheFourWritableRolesCanParticipateInTeamConversationsAndFiles() {
+        assertTrue(TeamAccessRules.canParticipate("admin"))
+        assertTrue(TeamAccessRules.canParticipate("song_editor"))
+        assertTrue(TeamAccessRules.canParticipate("team_member"))
+        assertTrue(TeamAccessRules.canParticipate("worship_leader"))
+        assertFalse(TeamAccessRules.canParticipate("viewer"))
+        assertFalse(TeamAccessRules.canParticipate(null))
+        assertFalse(TeamAccessRules.canParticipate("unknown"))
+    }
+
+    @Test
+    fun guestIsExplicitlyReadOnly() {
+        assertTrue(TeamAccessRules.isReadOnlyGuest("viewer"))
+        assertFalse(TeamAccessRules.isReadOnlyGuest("team_member"))
+        assertFalse(TeamAccessRules.isReadOnlyGuest("admin"))
+    }
+
+    @Test
     fun onlyAdminsCanManageOtherMembersWhoAreNotTheOwner() {
         assertTrue(
             TeamAccessRules.canManageMember(
