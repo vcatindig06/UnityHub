@@ -214,7 +214,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Notifications | Shared bordered surface cards, semantic unread chips, filter chips, inline errors, loading and empty states |
 | Profile | Shared profile surfaces, section headers/dividers, role and ministry-position chips, social-link list rows, contribution metric cards, activity filters, loading/error/empty states and profile edit actions |
 | Settings / Account | Fields, toggles, selectors, section headers and destructive confirmation |
-| Account Settings | Reusable section surfaces, section headings, loading/error/success feedback, settings toggles and aligned account values |
+| Account Settings | Shared account identity surface and role chip, reusable expandable section surfaces, shared appearance/font-size filter chips, settings toggles, aligned account values, standardized installed/latest release cards, loading/error/success feedback |
 | Assignment Overview | Shared response-summary surface and section header, metric cards, search, response filters, status chips, assignment cards and empty/loading/error feedback |
 | Service Assignments | Shared section header, assignment surface cards, response status chips, offline/error feedback, loading and permission-aware empty states, shared ministry-role selection chips |
 | Member Profile | Shared profile surface with consistent role and ministry-position chips, participation metric cards, semantic service/rehearsal status chips, activity empty states and loading/error feedback |
