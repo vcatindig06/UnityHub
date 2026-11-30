@@ -10,6 +10,7 @@ import com.unityhub.app.ui.components.UnityHubInlineFeedback
 import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubSettingsToggle
+import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 
 import android.content.Intent
