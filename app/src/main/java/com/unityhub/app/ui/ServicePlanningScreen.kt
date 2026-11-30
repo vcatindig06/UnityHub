@@ -624,11 +624,11 @@ fun ServicePlanningScreen(
 
 @Composable
 private fun ServicePlanCard(plan: ServicePlanDto, onClick: () -> Unit) {
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(18.dp)
+        contentPadding = PaddingValues(16.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(plan.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 ServiceStatusLabel(plan.status)
