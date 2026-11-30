@@ -513,7 +513,8 @@ fun UnityHubLabeledTextField(
     isError: Boolean = false,
     supportingText: String? = null,
     singleLine: Boolean = true,
-    minLines: Int = 1
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE
 ) {
     OutlinedTextField(
         value = value,
@@ -524,6 +525,7 @@ fun UnityHubLabeledTextField(
         isError = isError,
         singleLine = singleLine,
         minLines = minLines,
+        maxLines = maxLines,
         supportingText = if (supportingText.isNullOrBlank()) null else {
             { Text(supportingText) }
         },
