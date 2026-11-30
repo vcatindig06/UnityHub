@@ -1,4 +1,6 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubSearchField
+import com.unityhub.app.ui.components.UnityHubSectionHeader
 
 import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
@@ -408,34 +410,20 @@ fun TeamManagementScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Members · ${members.size}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { refresh() }, enabled = !dataLoading && !saving) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Text("Refresh")
-                    }
-                }
-            }
+            UnityHubSectionHeader(
+                title = "Members",
+                supportingText = "${members.size} team members",
+                actionLabel = "Refresh",
+                actionEnabled = !dataLoading && !saving,
+                onAction = { refresh() }
+            )
         }
 
         item {
-            OutlinedTextField(
+            UnityHubSearchField(
                 value = memberSearchQuery,
                 onValueChange = { memberSearchQuery = it; memberListPage = 0 },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Search members") },
-                placeholder = { Text("Name, team role, or ministry position") },
-                leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null)
-                },
-                singleLine = true
+                label = "Search members by name, role or position"
             )
         }
 
