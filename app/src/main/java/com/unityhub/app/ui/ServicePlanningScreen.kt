@@ -1,4 +1,9 @@
 package com.unityhub.app.ui
+
+import com.unityhub.app.ui.components.UnityHubConfirmDialog
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubLabeledTextField
+import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 
 import android.app.DatePickerDialog
@@ -664,16 +669,12 @@ private fun ServiceStatusLabel(status: String) {
         "cancelled" -> "Cancelled"
         else -> "Draft"
     }
-    Text(
-        label,
-        style = MaterialTheme.typography.labelMedium,
-        color = when (status) {
-            "published" -> MaterialTheme.colorScheme.primary
-            "completed" -> MaterialTheme.colorScheme.secondary
-            "cancelled" -> MaterialTheme.colorScheme.error
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        }
-    )
+    val tone = when (status) {
+        "published", "completed" -> UnityHubFeedbackTone.Success
+        "cancelled" -> UnityHubFeedbackTone.Error
+        else -> UnityHubFeedbackTone.Neutral
+    }
+    UnityHubStatusChip(label = label, tone = tone)
 }
 
 @Composable
@@ -694,12 +695,10 @@ private fun ServicePlanEditorDialog(
         title = { Text(if (plan == null) "Create service" else "Edit service") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = title,
                     onValueChange = { title = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Service title *") },
-                    singleLine = true,
+                    label = "Service title *",
                     enabled = !saving
                 )
                 NativeDatePickerField(
@@ -714,12 +713,12 @@ private fun ServicePlanEditorDialog(
                     enabled = !saving,
                     onValueChange = { time = it }
                 )
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Service notes") },
+                    label = "Service notes",
                     minLines = 2,
+                    singleLine = false,
                     enabled = !saving
                 )
                 if (errorMessage.isNotBlank()) {
@@ -1534,15 +1533,15 @@ private fun EditServiceItemNotesDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = notes,
                     onValueChange = { notes = it.take(501) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Notes and cues") },
-                    placeholder = { Text("e.g. Scripture reference, transition cue, or leader reminder") },
-                    supportingText = { Text("${notes.length}/500 characters") },
+                    label = "Notes and cues",
+                    placeholder = "e.g. Scripture reference, transition cue, or leader reminder",
+                    supportingText = "${notes.length}/500 characters",
                     minLines = 3,
                     maxLines = 6,
+                    singleLine = false,
                     enabled = !saving,
                     isError = !validNotes
                 )
@@ -1586,12 +1585,11 @@ private fun EditServiceItemDurationDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = duration,
                     onValueChange = { duration = it.filter(Char::isDigit).take(3) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Duration in minutes") },
-                    supportingText = { Text("Enter 0–600 minutes. Leave blank to remove the duration.") },
+                    label = "Duration in minutes",
+                    supportingText = "Enter 0–600 minutes. Leave blank to remove the duration.",
                     singleLine = true,
                     enabled = !saving,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1662,12 +1660,10 @@ private fun CustomServiceItemDialog(
                         }
                     }
                 }
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = title,
                     onValueChange = { title = it.take(200) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (customSelected) "Custom item name *" else "Item title *") },
-                    singleLine = true,
+                    label = if (customSelected) "Custom item name *" else "Item title *",
                     enabled = !saving
                 )
                 if (customSelected) {
@@ -1677,11 +1673,10 @@ private fun CustomServiceItemDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = duration,
                     onValueChange = { duration = it.filter(Char::isDigit).take(3) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Duration in minutes (optional)") },
+                    label = "Duration in minutes (optional)",
                     singleLine = true,
                     enabled = !saving,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -1774,29 +1769,20 @@ private fun ConfirmCopySetlistDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("Copy this setlist?") },
-        text = {
-            Text(
-                "Copy the ordered setlist from “${sourcePlan.title}” into “${targetPlan.title}”? " +
-                    "Items will be appended after the current items. Existing items will not be removed, " +
-                    "and saved ChordPro chart snapshots will be preserved."
-            )
-        },
-        confirmButton = {
-            Button(onClick = onConfirm, enabled = !saving) {
-                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text("Copy setlist")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
-        }
-    )
+    UnityHubConfirmDialog(
+        title = "Copy this setlist?",
+        confirmLabel = "Copy setlist",
+        onConfirm = onConfirm,
+        onDismissRequest = onDismiss,
+        loading = saving
+    ) {
+        Text(
+            "Copy the ordered setlist from “${sourcePlan.title}” into “${targetPlan.title}”? " +
+                "Items will be appended after the current items. Existing items will not be removed, " +
+                "and saved ChordPro chart snapshots will be preserved."
+        )
+    }
 }
-
-
 
 @Composable
 private fun NativeDatePickerField(
