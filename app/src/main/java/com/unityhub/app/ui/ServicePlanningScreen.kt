@@ -1123,7 +1123,7 @@ private fun ServicePlanDetailScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "These songs will be copied into “${plan.title}” in this order. The saved song setlist stays unchanged, and later edits to it will not change this service.",
+                        "These songs will be copied into “${plan.title}” in this order, including their arrangement notes. The saved song setlist stays unchanged, and later edits to it will not change this service.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1148,6 +1148,13 @@ private fun ServicePlanDetailScreen(
                                 if (details.isNotEmpty()) {
                                     Text(
                                         details.joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (songItem.notes.isNotBlank()) {
+                                    Text(
+                                        songItem.notes,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
