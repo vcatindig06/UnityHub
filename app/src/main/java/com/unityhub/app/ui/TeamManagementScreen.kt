@@ -1,5 +1,12 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
 import com.unityhub.app.ui.components.UnityHubConfirmDialog
 import com.unityhub.app.ui.components.UnityHubLabeledTextField
 import com.unityhub.app.ui.components.UnityHubSearchField
@@ -359,37 +366,24 @@ fun TeamManagementScreen(
     }
 
     memberRemovalTarget?.let { member ->
-        AlertDialog(
-            onDismissRequest = { if (!saving) memberRemovalTarget = null },
-            title = { Text("Remove team member?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Remove ${member.displayName} from ${workspace.organization?.name ?: "this team"}?")
-                    Text(
-                        "Their UnityHub account will remain active, but they will lose access to this team's workspace and resources.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+        UnityHubConfirmDialog(
+            title = "Remove team member?",
+            confirmLabel = "Remove member",
+            onConfirm = {
+                memberRemovalTarget = null
+                runAction { repository.removeMember(member.memberId) }
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        memberRemovalTarget = null
-                        runAction { repository.removeMember(member.memberId) }
-                    },
-                    enabled = !saving
-                ) {
-                    if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text("Remove member")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { memberRemovalTarget = null }, enabled = !saving) {
-                    Text("Cancel")
-                }
-            }
-        )
+            onDismissRequest = { memberRemovalTarget = null },
+            loading = saving,
+            destructive = true
+        ) {
+            Text("Remove ${member.displayName} from ${workspace.organization?.name ?: "this team"}?")
+            Text(
+                "Their UnityHub account will remain active, but they will lose access to this team's workspace and resources.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 
     if (ownershipTransferOpen) {
@@ -437,19 +431,19 @@ fun TeamManagementScreen(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
+                        UnityHubFilterChip(
                             selected = selectedPositionFilter.isBlank(),
                             onClick = { selectedPositionFilter = ""; memberListPage = 0 },
-                            label = { Text("All positions") }
+                            label = "All positions"
                         )
                         visiblePositionFilters.forEach { position ->
-                            FilterChip(
+                            UnityHubFilterChip(
                                 selected = selectedPositionFilter == position.name,
                                 onClick = {
                                     selectedPositionFilter = if (selectedPositionFilter == position.name) "" else position.name
                                     memberListPage = 0
                                 },
-                                label = { Text(position.name) }
+                                label = position.name
                             )
                         }
                     }
@@ -480,40 +474,32 @@ fun TeamManagementScreen(
 
         if (dataLoading && members.isEmpty()) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    Text("Loading team profiles", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                UnityHubLoadingState(
+                    label = "Loading team profiles",
+                    modifier = Modifier.padding(vertical = 16.dp),
+                    centered = true
+                )
             }
         } else if (members.isEmpty()) {
             item {
-                Text("No team members are available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                UnityHubEmptyState(
+                    title = "No team members yet",
+                    description = "Approved members of this workspace will appear here.",
+                    centered = false
+                )
             }
         } else if (filteredMembers.isEmpty()) {
             item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        "No members match these filters.",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    TextButton(
-                        onClick = {
-                            memberSearchQuery = ""
-                            selectedPositionFilter = ""
-                        }
-                    ) {
-                        Text("Clear filters")
+                UnityHubEmptyState(
+                    title = "No matching members",
+                    description = "Change your search or position filter.",
+                    actionLabel = "Clear filters",
+                    centered = false,
+                    onAction = {
+                        memberSearchQuery = ""
+                        selectedPositionFilter = ""
                     }
-                }
+                )
             }
         } else {
             item {
@@ -528,10 +514,10 @@ fun TeamManagementScreen(
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         listOf("Name", "Team role", "Ministry").forEach { option ->
-                            FilterChip(
+                            UnityHubFilterChip(
                                 selected = memberSort == option,
                                 onClick = { memberSort = option; memberListPage = 0 },
-                                label = { Text("Sort: $option") }
+                                label = "Sort: $option"
                             )
                         }
                     }
@@ -639,11 +625,15 @@ fun TeamManagementScreen(
 
             if (positions.isEmpty()) {
                 item {
-                    Card(shape = RoundedCornerShape(15.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("No ministry positions yet", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                    UnityHubEmptyState(
+                        title = "No ministry positions yet",
+                        description = if (canManagePositions) {
+                            "Add positions such as vocals, guitar, keys, drums or media to organize your team."
+                        } else {
+                            "Ministry positions will appear here when an administrator creates them."
+                        },
+                        centered = false
+                    )
                 }
             } else {
                 items(visibleManagementPositions, key = { it.id }) { position ->
@@ -746,17 +736,12 @@ fun TeamManagementScreen(
 
         if (errorMessage.isNotBlank() || managementError.isNotBlank()) {
             item {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                ) {
-                    Text(
-                        listOf(errorMessage, managementError).filter(String::isNotBlank).joinToString("\n"),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(14.dp),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+                UnityHubInlineFeedback(
+                    message = listOf(errorMessage, managementError)
+                        .filter(String::isNotBlank)
+                        .joinToString("\n"),
+                    tone = UnityHubFeedbackTone.Error
+                )
             }
         }
     }
