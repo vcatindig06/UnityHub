@@ -52,6 +52,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -64,7 +66,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongRepository
+import com.unityhub.app.data.SongArtworkRepository
 import com.unityhub.app.data.SupabaseClientProvider
+import coil.compose.AsyncImage
 import com.unityhub.app.domain.chordpro.ChordProLine
 import com.unityhub.app.domain.chordpro.ChordProParser
 import com.unityhub.app.domain.chordpro.ChordProDocument
@@ -93,6 +97,8 @@ fun SongChartScreen(
     var referenceAudioUrlLoading by remember(song.id) { mutableStateOf(false) }
     var referenceAudioUrlError by remember(song.id) { mutableStateOf(false) }
     val songRepository = remember { SongRepository(SupabaseClientProvider.client) }
+    val artworkRepository = remember { SongArtworkRepository(SupabaseClientProvider.client) }
+    var songArtworkUrl by remember(song.id) { mutableStateOf<String?>(null) }
     var autoScrollSpeed by rememberSaveable(song.id) {
         mutableFloatStateOf(ChartAutoScrollRules.DEFAULT_SPEED_DP_PER_SECOND)
     }
@@ -128,6 +134,15 @@ fun SongChartScreen(
     }
     var documentParseFailed by remember(song.id, song.chordpro) {
         mutableStateOf(false)
+    }
+
+    LaunchedEffect(song.artworkPath) {
+        songArtworkUrl = null
+        val path = song.artworkPath
+        if (!path.isNullOrBlank()) {
+            runCatching { artworkRepository.createSignedUrl(path) }
+                .onSuccess { songArtworkUrl = it }
+        }
     }
 
     LaunchedEffect(song.referenceAudioPath) {
@@ -238,6 +253,14 @@ fun SongChartScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClick = onBack) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Back to song library")
+                }
+                if (songArtworkUrl != null) {
+                    AsyncImage(
+                        model = songArtworkUrl,
+                        contentDescription = "${song.title} artwork",
+                        modifier = Modifier.size(60.dp).clip(RoundedCornerShape(10.dp)),
+                        contentScale = ContentScale.Crop
+                    )
                 }
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text(song.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
