@@ -96,6 +96,31 @@ jobs:
       - name: Verify Gradle Wrapper
         run: ./gradlew --version
 
+      - name: Verify app version matches update manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION_CODE="$(awk -F= '/^[[:space:]]*versionCode[[:space:]]*=/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' app/build.gradle.kts)"
+          VERSION_NAME="$(awk -F'"' '/^[[:space:]]*versionName[[:space:]]*=/ { print $2; exit }' app/build.gradle.kts)"
+          MANIFEST_VERSION_CODE="$(jq -r '.latestVersionCode // empty' app-updates/release-notes.json)"
+          MANIFEST_VERSION_NAME="$(jq -r '.latestVersionName // empty' app-updates/release-notes.json)"
+
+          if [[ -z "$VERSION_CODE" || -z "$VERSION_NAME" ||
+                "$VERSION_CODE" != "$MANIFEST_VERSION_CODE" ||
+                "$VERSION_NAME" != "$MANIFEST_VERSION_NAME" ]]; then
+            echo "::error::App version ($VERSION_NAME / $VERSION_CODE) does not match the update manifest ($MANIFEST_VERSION_NAME / $MANIFEST_VERSION_CODE)."
+            exit 1
+          fi
+
+          if ! jq -e --argjson code "$VERSION_CODE" --arg name "$VERSION_NAME" \
+            'any(.releases[]; .versionCode == $code and .versionName == $name)' \
+            app-updates/release-notes.json > /dev/null; then
+            echo "::error::The update manifest has no release-notes entry for the app version."
+            exit 1
+          fi
+
+
       - name: Run unit tests and build debug APK
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

@@ -1,9 +1,20 @@
 {
   "schemaVersion": 1,
-  "latestVersionCode": 68,
-  "latestVersionName": "0.68.0",
+  "latestVersionCode": 69,
+  "latestVersionName": "0.69.0",
   "minimumSupportedVersionCode": 1,
   "releases": [
+    {
+      "versionCode": 69,
+      "versionName": "0.69.0",
+      "releasedAt": "2026-11-30",
+      "summary": "Standardize the shared UnityHub UI across the app.",
+      "changes": [
+        "Apply reusable section headers, surface cards, avatars, status chips, filter chips, search fields and confirmation dialogs across Songs, Setlists, Team, Community, Chat, Account Settings, Services, Rehearsals and Offline Workspace.",
+        "Use consistent loading, empty, success, warning and error feedback while retaining existing screen actions and data flows.",
+        "Improve touch-target sizing and heading semantics for a more consistent accessible experience."
+      ]
+    },
     {
       "versionCode": 68,
       "versionName": "0.68.0",
