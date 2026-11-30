@@ -1,8 +1,16 @@
 package com.unityhub.app.ui
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubListItem
 import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubAvatar
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubMetricCard
+import com.unityhub.app.ui.components.UnityHubSectionDivider
+import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
 
 import android.content.Intent
 import android.net.Uri
@@ -284,18 +292,14 @@ fun ProfileOverviewScreen(
         }
 
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            UnityHubSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("About Me", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        UnityHubSectionHeader(title = "About Me")
                         TextButton(
                             onClick = {
                                 bioDraft = profile?.bio.orEmpty()
@@ -313,35 +317,30 @@ fun ProfileOverviewScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (profile?.bio.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                     )
-                    DividerLine()
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("Ministry positions", fontWeight = FontWeight.SemiBold)
-                    }
+                    UnityHubSectionDivider()
+                    UnityHubSectionHeader(title = "Ministry positions")
                     val ministryPositions = contributions?.ministryPositions.orEmpty()
                     if (ministryPositions.isEmpty()) {
                         Text("No ministry positions assigned.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     } else {
-                        Text(ministryPositions.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ministryPositions.forEach { position -> UnityHubStatusChip(label = position) }
+                        }
                     }
-                    Text("Team role · $role", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    UnityHubStatusChip(label = "Team role · $role")
                 }
             }
         }
 
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            UnityHubSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Social links", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        UnityHubSectionHeader(title = "Social links")
                         TextButton(
                             onClick = {
                                 socialDrafts = editableSocialFields.associate { (key, _) ->
@@ -369,29 +368,15 @@ fun ProfileOverviewScreen(
                         visibleSocialLinks.forEach { (key, value) ->
                             val label = editableSocialFields.firstOrNull { it.first == key }?.second
                                 ?: key.replace('_', ' ').replaceFirstChar { it.uppercase() }
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        val target = if (value.startsWith("http://") || value.startsWith("https://")) {
-                                            value
-                                        } else {
-                                            "https://$value"
-                                        }
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
-                                        }
-                                    }
-                                    .padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(value, style = MaterialTheme.typography.bodyMedium)
+                            UnityHubListItem(
+                                title = label,
+                                subtitle = value,
+                                leadingContent = { Icon(Icons.Default.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = {
+                                    val target = if (value.startsWith("http://") || value.startsWith("https://")) value else "https://$value"
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -399,24 +384,16 @@ fun ProfileOverviewScreen(
         }
 
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Contribution Dashboard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            UnityHubSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    UnityHubSectionHeader(title = "Contribution dashboard")
                     val summary = contributions?.summary
                     if (summary == null) {
-                        Text(
-                            "Your team contributions will appear here when activity is recorded.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        UnityHubEmptyState(title = "No contributions recorded yet", description = "Your team contributions will appear here when activity is recorded.", centered = false)
                     } else {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ContributionMetric("Songs created", summary.songsCreated)
-                            ContributionMetric("Rehearsals attended", summary.attendedRehearsals)
+                            UnityHubMetricCard(label = "Songs created", value = summary.songsCreated.toString(), modifier = Modifier.weight(1f))
+                            UnityHubMetricCard(label = "Rehearsals attended", value = summary.attendedRehearsals.toString(), modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -424,16 +401,9 @@ fun ProfileOverviewScreen(
         }
 
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("Actions history", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
+            UnityHubSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    UnityHubSectionHeader(title = "Actions history")
                     Text(
                         "Your activity in this team, visible only to you.",
                         style = MaterialTheme.typography.bodySmall,
@@ -444,24 +414,13 @@ fun ProfileOverviewScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf("All", "Songs", "Services", "Team", "Account").forEach { filter ->
-                            FilterChip(
-                                selected = activityFilter == filter,
-                                onClick = { activityFilter = filter; showAllActivity = false },
-                                label = { Text(filter) }
-                            )
+                            UnityHubFilterChip(label = filter, selected = activityFilter == filter, onClick = { activityFilter = filter; showAllActivity = false })
                         }
                     }
                     when {
-                        activityLoading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text("Loading activity…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        activityError.isNotBlank() -> Text(activityError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        filteredActivity.isEmpty() -> Text(
-                            "Actions you take in UnityHub will appear here.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        activityLoading -> UnityHubLoadingState(label = "Loading activity", modifier = Modifier.padding(vertical = 4.dp))
+                        activityError.isNotBlank() -> UnityHubInlineFeedback(title = "Activity history", message = activityError, tone = UnityHubFeedbackTone.Error)
+                        filteredActivity.isEmpty() -> UnityHubEmptyState(title = "No activity in this category", description = "Actions you take in UnityHub will appear here.", centered = false)
                         else -> displayedActivity.forEachIndexed { index, entry ->
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(entry.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -474,7 +433,7 @@ fun ProfileOverviewScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            if (index < displayedActivity.lastIndex) DividerLine()
+                            if (index < displayedActivity.lastIndex) UnityHubSectionDivider()
                         }
                     }
                     if (filteredActivity.size > 8) {

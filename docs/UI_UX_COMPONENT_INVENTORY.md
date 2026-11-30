@@ -212,7 +212,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Team Chat | Shared selectable conversation cards, list rows, unread count chips, message states, loading/empty/error feedback, composer and touch-friendly actions |
 | Community / Shared files | Search, category filters, file cards, upload progress, preview and confirmation |
 | Notifications | Shared bordered surface cards, semantic unread chips, filter chips, inline errors, loading and empty states |
-| Profile | Avatar, profile sections, edit actions, activity loading/error/empty states |
+| Profile | Shared profile surfaces, section headers/dividers, role and ministry-position chips, social-link list rows, contribution metric cards, activity filters, loading/error/empty states and profile edit actions |
 | Settings / Account | Fields, toggles, selectors, section headers and destructive confirmation |
 | Account Settings | Reusable section surfaces, section headings, loading/error/success feedback, settings toggles and aligned account values |
 | Assignment Overview | Shared response-summary surface and section header, metric cards, search, response filters, status chips, assignment cards and empty/loading/error feedback |
