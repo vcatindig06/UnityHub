@@ -1,9 +1,21 @@
 {
   "schemaVersion": 1,
-  "latestVersionCode": 68,
-  "latestVersionName": "0.68.0",
+  "latestVersionCode": 69,
+  "latestVersionName": "0.69.0",
   "minimumSupportedVersionCode": 1,
   "releases": [
+    {
+      "versionCode": 69,
+      "versionName": "0.69.0",
+      "releasedAt": "2026-11-30",
+      "summary": "Add secure moderator permissions to private group conversations.",
+      "changes": [
+        "Allow group owners to promote regular members to Moderator and return moderators to Member.",
+        "Let moderators add members and remove regular members without granting ownership or moderator-management powers.",
+        "Keep group owners protected from removal or demotion and enforce all permissions with Supabase row-level security.",
+        "Retain existing group naming, member management, direct messages, reactions, attachments, read receipts, and conversation notifications."
+      ]
+    },
     {
       "versionCode": 68,
       "versionName": "0.68.0",
