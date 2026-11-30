@@ -635,7 +635,7 @@ fun RehearsalManagementScreen(
 
         if (error.isNotBlank()) {
             item {
-                UnityHubInlineFeedback(message = error, tone = UnityHubFeedbackTone.Error, actionLabel = "Retry", onAction = onRefresh)
+                UnityHubInlineFeedback(message = error, tone = UnityHubFeedbackTone.Error, actionLabel = "Retry", onAction = { reload() })
             }
         }
 
