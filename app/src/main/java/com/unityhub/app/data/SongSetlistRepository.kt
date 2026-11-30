@@ -56,11 +56,41 @@ private data class NewSongSetlistItem(
     val notes: String = ""
 )
 
+internal enum class SongSetlistFilter { ALL, WITH_COVER, WITHOUT_COVER, FIVE_OR_MORE_SONGS }
+internal enum class SongSetlistSort { RECENTLY_UPDATED, NAME, MOST_SONGS }
+
 internal object SongSetlistRules {
     const val MIN_SONGS = 2
     const val MAX_NAME_LENGTH = 100
     const val MAX_DESCRIPTION_LENGTH = 500
     const val MAX_ITEM_NOTES_LENGTH = 500
+
+    fun filterAndSort(
+        setlists: List<SongSetlistDto>,
+        songCounts: Map<String, Int>,
+        filter: SongSetlistFilter,
+        sort: SongSetlistSort
+    ): List<SongSetlistDto> {
+        val filtered = setlists.filter { setlist ->
+            when (filter) {
+                SongSetlistFilter.ALL -> true
+                SongSetlistFilter.WITH_COVER -> !setlist.artworkPath.isNullOrBlank()
+                SongSetlistFilter.WITHOUT_COVER -> setlist.artworkPath.isNullOrBlank()
+                SongSetlistFilter.FIVE_OR_MORE_SONGS -> (songCounts[setlist.id] ?: 0) >= 5
+            }
+        }
+        return when (sort) {
+            SongSetlistSort.RECENTLY_UPDATED -> filtered.sortedWith(
+                compareByDescending<SongSetlistDto> { it.updatedAt }.thenBy { it.name.lowercase() }
+            )
+            SongSetlistSort.NAME -> filtered.sortedBy { it.name.lowercase() }
+            SongSetlistSort.MOST_SONGS -> filtered.sortedWith(
+                compareByDescending<SongSetlistDto> { songCounts[it.id] ?: 0 }
+                    .thenByDescending { it.updatedAt }
+                    .thenBy { it.name.lowercase() }
+            )
+        }
+    }
 
     fun normalizeItemNotes(value: String): String {
         val normalized = value.trim()

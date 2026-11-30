@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
@@ -40,6 +41,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +78,8 @@ import com.unityhub.app.data.SongSetlistDto
 import com.unityhub.app.data.SongSetlistItemDto
 import com.unityhub.app.data.SongSetlistRepository
 import com.unityhub.app.data.SongSetlistRules
+import com.unityhub.app.data.SongSetlistFilter
+import com.unityhub.app.data.SongSetlistSort
 import com.unityhub.app.data.SongArtworkRepository
 import com.unityhub.app.data.SongArtworkRules
 import com.unityhub.app.data.SupabaseClientProvider
@@ -104,6 +110,9 @@ fun SongSetlistsScreen(
     var setlists by remember(organizationId) { mutableStateOf<List<SongSetlistDto>>(emptyList()) }
     var setlistArtworkUrls by remember(organizationId) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var setlistSearch by rememberSaveable(organizationId) { mutableStateOf("") }
+    var setlistFilter by rememberSaveable(organizationId) { mutableStateOf(SongSetlistFilter.ALL) }
+    var setlistSort by rememberSaveable(organizationId) { mutableStateOf(SongSetlistSort.RECENTLY_UPDATED) }
+    var setlistSortMenuExpanded by remember { mutableStateOf(false) }
     var itemsBySetlist by remember(organizationId) {
         mutableStateOf<Map<String, List<SongSetlistItemDto>>>(emptyMap())
     }
@@ -375,7 +384,86 @@ fun SongSetlistsScreen(
                             singleLine = true
                         )
                     }
-                    val visibleSetlists = setlists.filter {
+                    item(key = "setlist-filters") {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = setlistFilter == SongSetlistFilter.ALL,
+                                    onClick = { setlistFilter = SongSetlistFilter.ALL },
+                                    label = { Text("All") }
+                                )
+                                FilterChip(
+                                    selected = setlistFilter == SongSetlistFilter.WITH_COVER,
+                                    onClick = { setlistFilter = SongSetlistFilter.WITH_COVER },
+                                    label = { Text("With cover") }
+                                )
+                                FilterChip(
+                                    selected = setlistFilter == SongSetlistFilter.WITHOUT_COVER,
+                                    onClick = { setlistFilter = SongSetlistFilter.WITHOUT_COVER },
+                                    label = { Text("No cover") }
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FilterChip(
+                                    selected = setlistFilter == SongSetlistFilter.FIVE_OR_MORE_SONGS,
+                                    onClick = { setlistFilter = SongSetlistFilter.FIVE_OR_MORE_SONGS },
+                                    label = { Text("5+ songs") }
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Box {
+                                    TextButton(onClick = { setlistSortMenuExpanded = true }) {
+                                        Icon(Icons.Default.Sort, contentDescription = null)
+                                        Text(
+                                            when (setlistSort) {
+                                                SongSetlistSort.RECENTLY_UPDATED -> "Recently updated"
+                                                SongSetlistSort.NAME -> "Name A–Z"
+                                                SongSetlistSort.MOST_SONGS -> "Most songs"
+                                            }
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = setlistSortMenuExpanded,
+                                        onDismissRequest = { setlistSortMenuExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Recently updated") },
+                                            onClick = {
+                                                setlistSort = SongSetlistSort.RECENTLY_UPDATED
+                                                setlistSortMenuExpanded = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Name A–Z") },
+                                            onClick = {
+                                                setlistSort = SongSetlistSort.NAME
+                                                setlistSortMenuExpanded = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Most songs") },
+                                            onClick = {
+                                                setlistSort = SongSetlistSort.MOST_SONGS
+                                                setlistSortMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val matchingSetlists = SongSetlistRules.filterAndSort(
+                        setlists = setlists,
+                        songCounts = itemsBySetlist.mapValues { it.value.size },
+                        filter = setlistFilter,
+                        sort = setlistSort
+                    )
+                    val visibleSetlists = matchingSetlists.filter {
                         val query = setlistSearch.trim()
                         query.isBlank() ||
                             it.name.contains(query, ignoreCase = true) ||
@@ -384,7 +472,7 @@ fun SongSetlistsScreen(
                     if (visibleSetlists.isEmpty()) {
                         item(key = "setlist-no-results") {
                             Text(
-                                "No setlists match that search.",
+                                "No setlists match these filters. Try another filter or clear your search.",
                                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
