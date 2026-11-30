@@ -102,6 +102,16 @@ The migration `supabase/migrations/20261106090000_secure_member_administration.s
 
 Only the authenticated organization owner can transfer ownership. Only authenticated administrators can change member roles or remove non-owner members. The Android UI mirrors these restrictions, while the database functions remain the authorization boundary.
 
+### Group conversation permissions
+
+Group conversations have separate conversation-level roles:
+
+- **Owner** — rename the group, add/remove members, and promote/demote moderators.
+- **Moderator** — add members and remove regular members; cannot rename the group, remove other moderators, or change roles.
+- **Member** — participate in the conversation without group-management controls.
+
+Organization Administrators have full group-management authority. The group owner is protected from removal or demotion. App-level Guest permissions still override conversation-level permissions, so a Guest cannot send messages or manage a group even if an older conversation record labels them as its owner or moderator.
+
 ### App roles and read-only Guest access
 
 UnityHub uses four current app roles:
