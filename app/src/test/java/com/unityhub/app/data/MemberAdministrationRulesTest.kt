@@ -42,6 +42,8 @@ class MemberAdministrationRulesTest {
         assertTrue(TeamAccessRules.canParticipate("song_editor"))
         assertTrue(TeamAccessRules.canParticipate("team_member"))
         assertTrue(TeamAccessRules.canParticipate("worship_leader"))
+        assertTrue(TeamAccessRules.canParticipate(" ADMIN "))
+        assertTrue(TeamAccessRules.canParticipate("Song_Editor"))
         assertFalse(TeamAccessRules.canParticipate("viewer"))
         assertFalse(TeamAccessRules.canParticipate(null))
         assertFalse(TeamAccessRules.canParticipate("unknown"))
