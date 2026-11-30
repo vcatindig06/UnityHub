@@ -123,6 +123,7 @@ fun ServicePlanningScreen(
     var usingOfflineCopy by remember(organizationId, userId, offlineOnly) { mutableStateOf(offlineOnly) }
     var lastSyncedAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
     val canManage = !usingOfflineCopy && !offlineOnly && role in listOf("admin", "worship_leader")
+    val canRespond = TeamAccessRules.canParticipate(role)
 
     var plans by remember { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var selectedPlan by remember { mutableStateOf<ServicePlanDto?>(null) }
@@ -329,6 +330,7 @@ fun ServicePlanningScreen(
             organizationId = organizationId,
             currentUserId = userId,
             canManage = canManage,
+            canRespond = canRespond,
             offlineOnly = offlineOnly || usingOfflineCopy,
             onBack = {
                 selectedPlan = null
@@ -784,6 +786,7 @@ private fun ServicePlanDetailScreen(
     organizationId: String,
     currentUserId: String,
     canManage: Boolean,
+    canRespond: Boolean,
     offlineOnly: Boolean,
     onBack: () -> Unit,
     onEditPlan: () -> Unit,
@@ -1446,7 +1449,7 @@ private fun ServicePlanDetailScreen(
                 organizationId = organizationId,
                 currentUserId = currentUserId,
                 canManage = effectiveCanManage && currentStatus != "completed" && currentStatus != "cancelled",
-                allowResponses = TeamAccessRules.canParticipate(role) &&
+                allowResponses = canRespond &&
                     ServiceAssignmentRules.canRespondToService(currentStatus),
                 offlineOnly = offlineOnly || usingOfflineCopy
             )
