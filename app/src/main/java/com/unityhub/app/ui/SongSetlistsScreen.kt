@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubLabeledTextField
+
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
@@ -636,23 +638,21 @@ fun SongSetlistsScreen(
             title = { Text("Edit setlist") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    UnityHubLabeledTextField(
                         value = setlistNameDraft,
                         onValueChange = { setlistNameDraft = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Setlist name") },
-                        singleLine = true,
+                        label = "Setlist name",
                         enabled = !saving
                     )
-                    OutlinedTextField(
+                    UnityHubLabeledTextField(
                         value = setlistDescriptionDraft,
                         onValueChange = { setlistDescriptionDraft = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Notes (optional)") },
+                        label = "Notes (optional)",
                         minLines = 2,
                         maxLines = 4,
+                        singleLine = false,
                         enabled = !saving,
-                        supportingText = { Text("${setlistDescriptionDraft.length}/500") }
+                        supportingText = "${setlistDescriptionDraft.length}/500"
                     )
                 }
             },
@@ -797,23 +797,21 @@ private fun SongSetlistSongPickerDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (includeSetlistDetails) {
-                    OutlinedTextField(
+                    UnityHubLabeledTextField(
                         value = name,
                         onValueChange = onNameChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Setlist name *") },
-                        singleLine = true,
+                        label = "Setlist name *",
                         enabled = !saving
                     )
-                    OutlinedTextField(
+                    UnityHubLabeledTextField(
                         value = description,
                         onValueChange = onDescriptionChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Notes / theme (optional)") },
+                        label = "Notes / theme (optional)",
                         minLines = 2,
                         maxLines = 3,
+                        singleLine = false,
                         enabled = !saving,
-                        supportingText = { Text("${description.length}/500") }
+                        supportingText = "${description.length}/500"
                     )
                 }
                 Text(
