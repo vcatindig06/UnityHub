@@ -62,6 +62,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -77,11 +79,14 @@ import com.unityhub.app.data.SongLibraryRules
 import com.unityhub.app.data.SongSortOption
 import com.unityhub.app.data.SongRepository
 import com.unityhub.app.data.SongPracticeRules
+import com.unityhub.app.data.SongArtworkRepository
+import com.unityhub.app.data.SongArtworkRules
 import com.unityhub.app.data.OfflineSongCache
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.domain.chordpro.ChordProParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import coil.compose.AsyncImage
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -119,6 +124,7 @@ fun SongLibraryScreen(
     modifier: Modifier = Modifier
 ) {
     val repository = remember { SongRepository(SupabaseClientProvider.client) }
+    val artworkRepository = remember { SongArtworkRepository(SupabaseClientProvider.client) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val hapticFeedback = LocalHapticFeedback.current
@@ -163,6 +169,12 @@ fun SongLibraryScreen(
     var referenceAudioName by rememberSaveable { mutableStateOf("") }
     var referenceAudioBytes by remember { mutableStateOf<ByteArray?>(null) }
     var referenceYoutubeUrl by rememberSaveable { mutableStateOf("") }
+    var songArtworkPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var songArtworkBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var songArtworkFileName by rememberSaveable { mutableStateOf("") }
+    var songArtworkMimeType by rememberSaveable { mutableStateOf("") }
+    var songArtworkPreviewUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var songArtworkUrls by remember(organizationId) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var error by remember { mutableStateOf("") }
     var importMessage by remember { mutableStateOf("") }
 
@@ -251,6 +263,11 @@ fun SongLibraryScreen(
         referenceAudioName = ""
         referenceAudioBytes = null
         referenceYoutubeUrl = ""
+        songArtworkPath = null
+        songArtworkBytes = null
+        songArtworkFileName = ""
+        songArtworkMimeType = ""
+        songArtworkPreviewUri = null
         error = ""
         importMessage = ""
         editorOpen = true
@@ -283,6 +300,11 @@ fun SongLibraryScreen(
         referenceAudioName = if (song.referenceAudioPath.isNullOrBlank()) "" else "Saved reference MP3"
         referenceAudioBytes = null
         referenceYoutubeUrl = song.referenceYoutubeUrl.orEmpty()
+        songArtworkPath = song.artworkPath
+        songArtworkBytes = null
+        songArtworkFileName = ""
+        songArtworkMimeType = ""
+        songArtworkPreviewUri = null
         error = ""
         importMessage = ""
         editorOpen = true
@@ -332,6 +354,11 @@ fun SongLibraryScreen(
                     referenceAudioName = ""
                     referenceAudioBytes = null
                     referenceYoutubeUrl = ""
+                    songArtworkPath = null
+                    songArtworkBytes = null
+                    songArtworkFileName = ""
+                    songArtworkMimeType = ""
+                    songArtworkPreviewUri = null
                     title = SongEditorInputLimits.limit(
                         document.title ?: importedFileTitle(uri),
                         SongEditorInputLimits.MAX_TITLE_CHARACTERS
@@ -382,6 +409,52 @@ fun SongLibraryScreen(
                 error = ""
             }.onFailure {
                 error = it.message ?: "The reference MP3 could not be read."
+            }
+        }
+    }
+
+    val songArtworkLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val mimeType = context.contentResolver.getType(uri)
+                    ?.substringBefore(';')
+                    ?.trim()
+                    ?.lowercase()
+                    ?: error("The selected image type could not be identified.")
+                val fileName = contentDisplayName(context.contentResolver, uri, "artwork")
+                val bytes = context.contentResolver.openInputStream(uri)?.use {
+                    readLimitedBytes(
+                        it,
+                        SongArtworkRules.MAX_FILE_SIZE_BYTES,
+                        "Artwork images must be 5 MB or smaller."
+                    )
+                } ?: error("The selected artwork image could not be opened.")
+                SongArtworkRules.validate(fileName, mimeType, bytes)
+                songArtworkBytes = bytes
+                songArtworkFileName = fileName
+                songArtworkMimeType = mimeType
+                songArtworkPreviewUri = uri
+                error = ""
+            }.onFailure {
+                error = it.message ?: "The artwork image could not be read."
+            }
+        }
+    }
+
+    LaunchedEffect(songs, offlineOnly) {
+        songArtworkUrls = if (offlineOnly) {
+            emptyMap()
+        } else {
+            buildMap {
+                songs.forEach { song ->
+                    val path = song.artworkPath
+                    if (!path.isNullOrBlank()) {
+                        runCatching { artworkRepository.createSignedUrl(path) }
+                            .onSuccess { put(song.id, it) }
+                    }
+                }
             }
         }
     }
@@ -522,6 +595,17 @@ fun SongLibraryScreen(
                 referenceAudioBytes = null
                 referenceAudioName = ""
             },
+            artworkPreviewUri = songArtworkPreviewUri,
+            artworkUrl = editingSong?.let { songArtworkUrls[it.id] },
+            artworkAttached = !songArtworkPath.isNullOrBlank() || songArtworkBytes != null,
+            onPickArtwork = { songArtworkLauncher.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+            onRemoveArtwork = {
+                songArtworkPath = null
+                songArtworkBytes = null
+                songArtworkFileName = ""
+                songArtworkMimeType = ""
+                songArtworkPreviewUri = null
+            },
             error = error,
             importMessage = importMessage,
             onCancel = { editorOpen = false },
@@ -540,13 +624,15 @@ fun SongLibraryScreen(
                             saving = true
                             error = ""
                             var newlyUploadedAudioPath: String? = null
+                            var newlyUploadedArtworkPath: String? = null
                             val previousAudioPath = editingSong?.referenceAudioPath
+                            val previousArtworkPath = editingSong?.artworkPath
                             val existingSongId = editingSong?.id ?: pendingSongId
                             val songId = existingSongId ?: UUID.randomUUID().toString()
                             val chart = updateChordProCategory(updateChordProCapo(chordpro, capo), category)
                             try {
-                                // Save the song row first. The storage INSERT policy requires a real
-                                // song row in this organization before a reference file can be uploaded.
+                                // Persist the song row before uploading media so storage RLS can
+                                // verify that the song belongs to this organization.
                                 repository.saveSong(
                                     organizationId = organizationId,
                                     userId = userId,
@@ -559,12 +645,14 @@ fun SongLibraryScreen(
                                     timeSignature = timeSignature,
                                     chordpro = chart,
                                     notes = notes,
-                                    referenceAudioPath = referenceAudioPath,
-                                    referenceYoutubeUrl = normalizedYoutubeUrl
+                                    referenceAudioPath = previousAudioPath,
+                                    referenceYoutubeUrl = normalizedYoutubeUrl,
+                                    artworkPath = previousArtworkPath
                                 )
-
                                 pendingSongId = songId
+
                                 var nextAudioPath = referenceAudioPath
+                                var nextArtworkPath = songArtworkPath
                                 if (referenceAudioBytes != null) {
                                     nextAudioPath = repository.uploadReferenceAudio(
                                         organizationId = organizationId,
@@ -572,6 +660,19 @@ fun SongLibraryScreen(
                                         fileName = referenceAudioName,
                                         data = referenceAudioBytes!!
                                     ).also { newlyUploadedAudioPath = it }
+                                }
+                                if (songArtworkBytes != null) {
+                                    nextArtworkPath = artworkRepository.uploadArtwork(
+                                        organizationId = organizationId,
+                                        ownerType = SongArtworkRepository.SONG_FOLDER,
+                                        ownerId = songId,
+                                        fileName = songArtworkFileName,
+                                        mimeType = songArtworkMimeType,
+                                        bytes = songArtworkBytes!!
+                                    ).also { newlyUploadedArtworkPath = it }
+                                }
+
+                                if (nextAudioPath != previousAudioPath || nextArtworkPath != previousArtworkPath) {
                                     repository.saveSong(
                                         organizationId = organizationId,
                                         userId = userId,
@@ -585,15 +686,23 @@ fun SongLibraryScreen(
                                         chordpro = chart,
                                         notes = notes,
                                         referenceAudioPath = nextAudioPath,
-                                        referenceYoutubeUrl = normalizedYoutubeUrl
+                                        referenceYoutubeUrl = normalizedYoutubeUrl,
+                                        artworkPath = nextArtworkPath
                                     )
                                 }
 
                                 if (!previousAudioPath.isNullOrBlank() && previousAudioPath != nextAudioPath) {
                                     runCatching { repository.deleteReferenceAudio(previousAudioPath) }
                                 }
+                                if (!previousArtworkPath.isNullOrBlank() && previousArtworkPath != nextArtworkPath) {
+                                    runCatching { artworkRepository.deleteArtwork(previousArtworkPath) }
+                                }
+
                                 referenceAudioPath = nextAudioPath
                                 referenceAudioBytes = null
+                                songArtworkPath = nextArtworkPath
+                                songArtworkBytes = null
+                                songArtworkPreviewUri = null
                                 pendingSongId = null
                                 editorOpen = false
                                 importMessage = ""
@@ -602,8 +711,9 @@ fun SongLibraryScreen(
                                 newlyUploadedAudioPath?.let { path ->
                                     runCatching { repository.deleteReferenceAudio(path) }
                                 }
-                                // A new song may already have been created before an audio upload
-                                // failed. Keep the editor attached to that row so retrying won't duplicate it.
+                                newlyUploadedArtworkPath?.let { path ->
+                                    runCatching { artworkRepository.deleteArtwork(path) }
+                                }
                                 if (editingSong == null) {
                                     editingSong = runCatching {
                                         repository.loadSongs(organizationId).firstOrNull { it.id == songId }
@@ -825,6 +935,31 @@ fun SongLibraryScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(68.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                            ) {
+                                val artworkUrl = songArtworkUrls[song.id]
+                                if (artworkUrl != null) {
+                                    AsyncImage(
+                                        model = artworkUrl,
+                                        contentDescription = "${song.title} artwork",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Surface(
+                                        modifier = Modifier.fillMaxSize(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                    ) {
+                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        }
+                                    }
+                                }
+                            }
                             Column(Modifier.weight(1f).clickable(role = Role.Button) { selectedSong = song }) {
                                 Text(song.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(
@@ -912,6 +1047,11 @@ private fun SongEditor(
     onReferenceYoutubeUrlChange: (String) -> Unit,
     onPickReferenceAudio: () -> Unit,
     onRemoveReferenceAudio: () -> Unit,
+    artworkPreviewUri: Uri?,
+    artworkUrl: String?,
+    artworkAttached: Boolean,
+    onPickArtwork: () -> Unit,
+    onRemoveArtwork: () -> Unit,
     error: String,
     importMessage: String,
     onCancel: () -> Unit,
@@ -1030,6 +1170,57 @@ private fun SongEditor(
                 DropdownMenu(expanded = categoryMenuExpanded, onDismissRequest = { categoryMenuExpanded = false }) {
                     DropdownMenuItem(text = { Text("No category") }, onClick = { onCategoryChange(""); categoryMenuExpanded = false })
                     categoryOptions.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { onCategoryChange(option); categoryMenuExpanded = false }) }
+                }
+            }
+        }
+        item(key = "song-editor-artwork") {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Song artwork", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(104.dp).clip(RoundedCornerShape(14.dp))
+                    ) {
+                        if (artworkPreviewUri != null || artworkUrl != null) {
+                            AsyncImage(
+                                model = artworkPreviewUri ?: artworkUrl,
+                                contentDescription = "Song artwork preview",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxSize(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(onClick = onPickArtwork, enabled = !saving) {
+                            Text(if (artworkAttached) "Replace artwork" else "Add artwork")
+                        }
+                        if (artworkAttached) {
+                            TextButton(onClick = onRemoveArtwork, enabled = !saving) {
+                                Text("Remove artwork")
+                            }
+                        }
+                        Text(
+                            "JPG, PNG or WebP · 5 MB maximum",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -1168,7 +1359,11 @@ private fun SongEditor(
     }
 }
 
-private fun readLimitedBytes(input: InputStream, maximumBytes: Int): ByteArray {
+private fun readLimitedBytes(
+    input: InputStream,
+    maximumBytes: Int,
+    limitMessage: String = "Reference MP3 files must be 20 MB or smaller."
+): ByteArray {
     val output = ByteArrayOutputStream()
     val buffer = ByteArray(8 * 1024)
     var totalBytes = 0
@@ -1176,20 +1371,24 @@ private fun readLimitedBytes(input: InputStream, maximumBytes: Int): ByteArray {
         val count = input.read(buffer)
         if (count < 0) break
         totalBytes += count
-        require(totalBytes <= maximumBytes) { "Reference MP3 files must be 20 MB or smaller." }
+        require(totalBytes <= maximumBytes) { limitMessage }
         output.write(buffer, 0, count)
     }
     return output.toByteArray()
 }
 
-private fun contentDisplayName(resolver: android.content.ContentResolver, uri: Uri): String {
+private fun contentDisplayName(
+    resolver: android.content.ContentResolver,
+    uri: Uri,
+    fallbackName: String = "reference.mp3"
+): String {
     resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) {
             val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (index >= 0) cursor.getString(index)?.takeIf(String::isNotBlank)?.let { return it }
         }
     }
-    return uri.lastPathSegment.orEmpty().substringAfterLast('/').ifBlank { "reference.mp3" }
+    return uri.lastPathSegment.orEmpty().substringAfterLast('/').ifBlank { fallbackName }
 }
 
 private fun readLimitedText(input: InputStream): String {
