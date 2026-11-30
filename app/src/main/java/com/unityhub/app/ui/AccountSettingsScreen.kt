@@ -1,5 +1,13 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubInfoRow
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubSettingsToggle
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -300,24 +308,16 @@ fun AccountSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "Your account",
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            UnityHubSectionHeader(title = "Your account")
         }
 
         if (profileLoading) {
             item {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
+                UnityHubLoadingState(
+                    label = "Loading account details",
+                    modifier = Modifier.padding(vertical = 20.dp),
+                    centered = true
+                )
             }
         }
 
@@ -352,37 +352,19 @@ fun AccountSettingsScreen(
 
         if (errorMessage.isNotBlank()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(
-                        errorMessage,
-                        modifier = Modifier.padding(14.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+                UnityHubInlineFeedback(
+                    message = errorMessage,
+                    tone = UnityHubFeedbackTone.Error
+                )
             }
         }
 
         if (noticeMessage.isNotBlank()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(
-                        noticeMessage,
-                        modifier = Modifier.padding(14.dp),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+                UnityHubInlineFeedback(
+                    message = noticeMessage,
+                    tone = UnityHubFeedbackTone.Success
+                )
             }
         }
 
@@ -992,14 +974,17 @@ private fun SettingsSection(
     var expanded by rememberSaveable(title) {
         mutableStateOf(title == "ACCOUNT MANAGEMENT")
     }
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1031,29 +1016,17 @@ private fun NotificationCategoryToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
+    UnityHubSettingsToggle(
+        title = title,
+        description = description,
+        checked = checked,
+        onCheckedChange = onCheckedChange
+    )
 }
 
 @Composable
 private fun SettingsValueRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontWeight = FontWeight.Medium)
-    }
+    UnityHubInfoRow(label = label, value = value)
 }
 
 private fun initials(displayName: String): String =
