@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubSectionHeader
+
 import androidx.compose.foundation.layout.PaddingValues
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
@@ -214,12 +216,7 @@ fun MemberProfileScreen(
             }
 
             item {
-                Text(
-                    "Participation overview",
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+                UnityHubSectionHeader(title = "Participation overview")
             }
 
             item {
@@ -244,12 +241,7 @@ fun MemberProfileScreen(
             }
 
             item {
-                Text(
-                    "Recent service assignments",
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+                UnityHubSectionHeader(title = "Recent service assignments")
             }
             if (data.recentServices.isEmpty()) {
                 item {
@@ -266,12 +258,7 @@ fun MemberProfileScreen(
             }
 
             item {
-                Text(
-                    "Recent rehearsals",
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+                UnityHubSectionHeader(title = "Recent rehearsals")
             }
             if (data.recentRehearsals.isEmpty()) {
                 item {
