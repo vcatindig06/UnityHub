@@ -164,6 +164,37 @@ class TeamChatRulesTest {
         )
     }
 
+    @Test
+    fun ownerCanManageMembersAndAssignPermissions() {
+        assertTrue(GroupChatPermissionRules.canManageMembers("owner"))
+        assertTrue(GroupChatPermissionRules.canRemoveMember("owner", "member"))
+        assertTrue(GroupChatPermissionRules.canRemoveMember("owner", "moderator"))
+        assertTrue(GroupChatPermissionRules.canChangeMemberRole("owner", "member"))
+        assertTrue(GroupChatPermissionRules.canChangeMemberRole("owner", "moderator"))
+    }
+
+    @Test
+    fun moderatorCanAddAndRemoveRegularMembersButCannotManageModerators() {
+        assertTrue(GroupChatPermissionRules.canManageMembers("moderator"))
+        assertTrue(GroupChatPermissionRules.canRemoveMember("moderator", "member"))
+        assertFalse(GroupChatPermissionRules.canRemoveMember("moderator", "moderator"))
+        assertFalse(GroupChatPermissionRules.canRemoveMember("moderator", "owner"))
+        assertFalse(GroupChatPermissionRules.canChangeMemberRole("moderator", "member"))
+    }
+
+    @Test
+    fun regularMembersCannotManageGroupMembership() {
+        assertFalse(GroupChatPermissionRules.canManageMembers("member"))
+        assertFalse(GroupChatPermissionRules.canRemoveMember("member", "member"))
+        assertFalse(GroupChatPermissionRules.canChangeMemberRole("member", "member"))
+    }
+
+    @Test
+    fun groupOwnerCannotBeRemovedOrDemoted() {
+        assertFalse(GroupChatPermissionRules.canRemoveMember("owner", "owner"))
+        assertFalse(GroupChatPermissionRules.canChangeMemberRole("owner", "owner"))
+    }
+
     private fun message(
         id: String,
         createdAt: String,
