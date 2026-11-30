@@ -51,6 +51,13 @@ internal object TeamAccessRules {
     // as Song Leader. New registrations request one of the four current app roles.
     val availableRoles = listOf("admin", "song_editor", "team_member", "viewer", "worship_leader")
     val joinRequestRoles = listOf("song_editor", "team_member", "viewer")
+    private val collaborativeRoles = setOf("admin", "song_editor", "team_member", "worship_leader")
+
+    fun canParticipate(role: String?): Boolean =
+        role?.trim()?.lowercase() in collaborativeRoles
+
+    fun isReadOnlyGuest(role: String?): Boolean =
+        role?.trim()?.lowercase() == "viewer"
 
     fun normalizeRole(value: String): String {
         val normalized = value.trim().lowercase()
