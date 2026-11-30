@@ -1,5 +1,8 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubStatusChip
+
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 
@@ -1573,26 +1576,12 @@ private fun RehearsalStatusPill(status: String) {
         "cancelled" -> "Cancelled"
         else -> "Scheduled"
     }
-    Surface(
-        color = when (status) {
-            "completed" -> MaterialTheme.colorScheme.secondaryContainer
-            "cancelled" -> MaterialTheme.colorScheme.errorContainer
-            else -> MaterialTheme.colorScheme.primaryContainer
-        },
-        shape = RoundedCornerShape(30.dp)
-    ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = when (status) {
-                "completed" -> MaterialTheme.colorScheme.onSecondaryContainer
-                "cancelled" -> MaterialTheme.colorScheme.onErrorContainer
-                else -> MaterialTheme.colorScheme.onPrimaryContainer
-            }
-        )
+    val tone = when (status) {
+        "completed" -> UnityHubFeedbackTone.Success
+        "cancelled" -> UnityHubFeedbackTone.Error
+        else -> UnityHubFeedbackTone.Neutral
     }
+    UnityHubStatusChip(label = label, tone = tone)
 }
 
 @Composable
