@@ -1,4 +1,5 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubSectionHeader
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -410,40 +411,40 @@ fun ServicePlanningScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Service planning", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (hasActiveServiceFilters) "${filteredPlans.size} of ${plans.size} planned services" else "${plans.size} planned services",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                UnityHubSectionHeader(
+                    title = "Service planning",
+                    supportingText = if (hasActiveServiceFilters) {
+                        "${filteredPlans.size} of ${plans.size} planned services"
+                    } else {
+                        "${plans.size} planned services"
                     }
-                    if (!usingOfflineCopy && !offlineOnly) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(
+                )
+                if (!usingOfflineCopy && !offlineOnly) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = {
+                                templatesDialogOpen = true
+                                reloadTemplateLibrary()
+                            },
+                            enabled = !saving,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Templates") }
+                        if (canManage) {
+                            Button(
                                 onClick = {
-                                    templatesDialogOpen = true
-                                    reloadTemplateLibrary()
+                                    editingPlan = null
+                                    error = ""
+                                    editorOpen = true
                                 },
-                                enabled = !saving
-                            ) { Text("Templates") }
-                            if (canManage) {
-                                Button(
-                                    onClick = {
-                                        editingPlan = null
-                                        error = ""
-                                        editorOpen = true
-                                    },
-                                    enabled = !saving
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = null)
-                                    Text("New")
-                                }
+                                enabled = !saving,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null)
+                                Text("New")
                             }
                         }
                     }
