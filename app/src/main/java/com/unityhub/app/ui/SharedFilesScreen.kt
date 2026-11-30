@@ -70,6 +70,7 @@ import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.SharedFileCategory
 import com.unityhub.app.data.SharedFileLibraryRules
 import com.unityhub.app.data.SharedFilePreviewRules
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.SupabaseClientProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -82,12 +83,14 @@ import java.util.Locale
 fun SharedFilesScreen(
     organizationId: String,
     userId: String,
+    role: String?,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val fileRepository = remember { ChatFileRepository(SupabaseClientProvider.client) }
     val memberRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
+    val canParticipate = TeamAccessRules.canParticipate(role)
 
     var files by remember(organizationId) { mutableStateOf<List<ChatSharedFileDto>>(emptyList()) }
     var membersByUserId by remember(organizationId) {
@@ -159,7 +162,7 @@ fun SharedFilesScreen(
     }
 
     fun upload(uri: Uri, category: SharedFileCategory) {
-        if (uploading) return
+        if (!canParticipate || uploading) return
         scope.launch {
             uploading = true
             errorMessage = ""
@@ -308,7 +311,7 @@ fun SharedFilesScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Button(
+                    if (canParticipate) Button(
                         onClick = { showUploadDialog = true },
                         enabled = !uploading
                     ) {
@@ -550,7 +553,7 @@ fun SharedFilesScreen(
                                     maxLines = 2
                                 )
                             }
-                            if (SharedFilePreviewRules.canManage(file, userId)) {
+                            if (canParticipate && SharedFilePreviewRules.canManage(file, userId)) {
                                 Box {
                                     IconButton(onClick = { fileMenuId = file.id }) {
                                         Icon(
@@ -680,7 +683,7 @@ fun SharedFilesScreen(
         )
     }
 
-    if (showUploadDialog) {
+    if (showUploadDialog && canParticipate) {
         AlertDialog(
             onDismissRequest = { showUploadDialog = false },
             title = { Text("Upload team file") },
