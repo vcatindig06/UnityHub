@@ -143,7 +143,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 - Month/week/day/agenda calendars, event detail/editor, RSVP and attendance.
 - Service plans use shared section headers, search fields, status/view filter chips, service cards, status chips, inline error feedback, loading and empty states.
 - Service calendar day cards use shared surfaces and semantic status chips; selected-day empty states use the shared surface pattern.
-- Service detail uses shared offline/read-only surfaces, notes cards, run-sheet summary surfaces, setlist item cards, loading and permission-aware empty states. Rehearsal list/calendar filters, cards, retry feedback and empty/loading states use the same shared component library.
+- Service detail uses shared offline/read-only surfaces, notes cards, run-sheet summary surfaces, setlist item cards, loading and permission-aware empty states. Team assignment sections use shared section headers, surface cards, semantic response chips, loading/empty/error feedback and shared ministry-role filter chips while retaining offline snapshots and assignment actions. Rehearsal list/calendar filters, cards, retry feedback and empty/loading states use the same shared component library.
 - Service plans, run sheets, templates, rehearsal schedules and assignment views retain their existing scheduling, editing, attendance and assignment behavior.
 - Task/checklist, status, priority, due date, assignment, completion progress and history.
 - Timeline and drag/reorder patterns only where they improve the planning workflow.
@@ -216,6 +216,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Settings / Account | Fields, toggles, selectors, section headers and destructive confirmation |
 | Account Settings | Reusable section surfaces, section headings, loading/error/success feedback, settings toggles and aligned account values |
 | Assignment Overview | Shared search, response filters, metric cards, response chips, assignment cards and empty/loading/error feedback |
+| Service Assignments | Shared section header, assignment surface cards, response status chips, offline/error feedback, loading and permission-aware empty states, shared ministry-role selection chips |
 | Member Profile | Shared profile/activity surfaces, participation metric cards and activity loading/error states |
 | Rehearsals / Calendar | Shared rehearsal surfaces, search field, time/status/view filter chips, inline retry feedback, loading and permission-aware empty states; shared rehearsal list cards and calendar empty state |
 | Setlists / Templates | Shared search, access/status labels, surface cards, fields, destructive confirmations, empty/loading/error feedback and dialog states |

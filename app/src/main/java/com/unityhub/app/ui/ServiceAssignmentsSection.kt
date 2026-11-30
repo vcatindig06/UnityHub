@@ -8,17 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +33,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.OfflineServiceAssignmentEntry
 import com.unityhub.app.data.OfflineServiceCache
@@ -211,71 +216,57 @@ fun ServiceAssignmentsSection(
         )
     }
 
-    Card(shape = RoundedCornerShape(18.dp)) {
+    UnityHubSurfaceCard {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Team assignments", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(
-                        "${assignmentEntries.size} assigned roles",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (canManage && allowResponses && !offlineReadOnly) {
-                    Button(
-                        onClick = { addDialogOpen = true },
-                        enabled = !saving && !loading && members.isNotEmpty()
-                    ) {
-                        Icon(Icons.Default.Groups, contentDescription = null)
-                        Text("Assign")
-                    }
-                }
-            }
+            UnityHubSectionHeader(
+                title = "Team assignments",
+                supportingText = "${assignmentEntries.size} assigned roles",
+                actionLabel = if (canManage && allowResponses && !offlineReadOnly) "Assign" else null,
+                actionEnabled = !saving && !loading && members.isNotEmpty(),
+                onAction = { addDialogOpen = true }
+            )
 
             if (offlineReadOnly) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        "Offline copy · Read only",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Text(
-                        lastSyncedAtMillis?.let { timestamp ->
-                            "Last synced " + DateTimeFormatter
-                                .ofPattern("MMM d, yyyy · h:mm a", Locale.getDefault())
-                                .withZone(ZoneId.systemDefault())
-                                .format(Instant.ofEpochMilli(timestamp))
-                        } ?: "No assignment snapshot has been synced to this device yet.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                UnityHubInlineFeedback(
+                    title = "Offline copy · Read only",
+                    message = lastSyncedAtMillis?.let { timestamp ->
+                        "Last synced " + DateTimeFormatter
+                            .ofPattern("MMM d, yyyy · h:mm a", Locale.getDefault())
+                            .withZone(ZoneId.systemDefault())
+                            .format(Instant.ofEpochMilli(timestamp))
+                    } ?: "No assignment snapshot has been synced to this device yet.",
+                    tone = UnityHubFeedbackTone.Warning
+                )
             }
 
             if (loading) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                UnityHubLoadingState(label = "Loading team assignments")
             } else if (assignmentEntries.isEmpty()) {
-                Text(
-                    when {
+                UnityHubEmptyState(
+                    title = when {
+                        offlineReadOnly && lastSyncedAtMillis == null -> "No saved assignment snapshot"
+                        offlineReadOnly -> "No assignments in the saved snapshot"
+                        canManage -> "No team assignments yet"
+                        else -> "No one has been assigned"
+                    },
+                    description = when {
                         offlineReadOnly && lastSyncedAtMillis == null ->
-                            "No saved assignment snapshot is available on this device yet."
+                            "Assignments will be available offline after a successful sync."
                         offlineReadOnly ->
                             "No assignments were recorded at the last successful sync."
                         canManage ->
-                            "No one has been assigned yet. Assign team members to their ministry roles for this service."
+                            "Assign team members to their ministry roles for this service."
                         else ->
-                            "No team members have been assigned to this service yet."
+                            "Team assignments for this service will appear here."
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    centered = false,
+                    actionLabel = if (canManage && allowResponses && !offlineReadOnly) "Assign a member" else null,
+                    onAction = if (canManage && allowResponses && !offlineReadOnly) {
+                        { addDialogOpen = true }
+                    } else null
                 )
             } else {
                 assignmentEntries.forEach { entry ->
@@ -311,7 +302,12 @@ fun ServiceAssignmentsSection(
             }
 
             if (error.isNotBlank()) {
-                Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                UnityHubInlineFeedback(
+                    message = error,
+                    tone = UnityHubFeedbackTone.Error,
+                    actionLabel = if (!offlineOnly) "Retry" else null,
+                    onAction = if (!offlineOnly) ({ reload() }) else null
+                )
             }
             if (!offlineReadOnly) {
                 TextButton(onClick = { reload() }, enabled = !loading && !saving) {
@@ -379,15 +375,13 @@ private fun ServiceAssignmentCard(
     onDecline: () -> Unit,
     onRemove: () -> Unit
 ) {
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
-        )
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
@@ -401,10 +395,13 @@ private fun ServiceAssignmentCard(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        responseLabel(assignment.responseStatus),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = responseColor(assignment.responseStatus)
+                    UnityHubStatusChip(
+                        label = responseLabel(assignment.responseStatus),
+                        tone = when (assignment.responseStatus) {
+                            "confirmed" -> UnityHubFeedbackTone.Success
+                            "declined" -> UnityHubFeedbackTone.Error
+                            else -> UnityHubFeedbackTone.Warning
+                        }
                     )
                 }
                 if (canManage) {
@@ -509,12 +506,12 @@ private fun AddServiceAssignmentDialog(
                     availableRoles.chunked(2).forEach { rowRoles ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             rowRoles.forEach { suggested ->
-                                FilterChip(
+                                UnityHubFilterChip(
+                                    label = suggested,
                                     selected = suggested in selectedRoles,
                                     onClick = {
                                         selectedRoles = if (suggested in selectedRoles) selectedRoles - suggested else selectedRoles + suggested
                                     },
-                                    label = { Text(suggested) },
                                     enabled = !saving
                                 )
                             }
@@ -558,9 +555,3 @@ private fun responseLabel(status: String): String = when (status) {
     else -> "Awaiting response"
 }
 
-@Composable
-private fun responseColor(status: String) = when (status) {
-    "confirmed" -> androidx.compose.ui.graphics.Color(0xFF28745D)
-    "declined" -> MaterialTheme.colorScheme.error
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
-}
