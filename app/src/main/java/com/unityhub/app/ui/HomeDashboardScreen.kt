@@ -912,8 +912,11 @@ private fun MyUpcomingAssignmentCard(
                 }
             } else {
                 Text(
-                    if (item.servicePlan.status == "completed") "Service completed"
-                    else "Service cancelled",
+                    when {
+                        !canParticipate -> "Guest access · read-only"
+                        item.servicePlan.status == "completed" -> "Service completed"
+                        else -> "Service cancelled"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
