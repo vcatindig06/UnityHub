@@ -515,6 +515,12 @@ fun SongLibraryScreen(
                         scope.launch {
                             saving = true
                             try {
+                                song.artworkPath?.let { path ->
+                                    runCatching { artworkRepository.deleteArtwork(path) }
+                                }
+                                song.referenceAudioPath?.let { path ->
+                                    runCatching { repository.deleteReferenceAudio(path) }
+                                }
                                 repository.deleteSong(song.id, organizationId)
                                 reload()
                             } catch (_: Exception) {
