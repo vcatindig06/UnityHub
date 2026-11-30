@@ -1,4 +1,6 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -141,10 +143,10 @@ fun CommunityHubScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Your community", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("A snapshot of your worship team and what is coming up.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                UnityHubSectionHeader(
+                    title = "Your community",
+                    supportingText = "A snapshot of your worship team and what is coming up."
+                )
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -154,7 +156,10 @@ fun CommunityHubScreen(
                 }
             }
             item {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                UnityHubSurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(0.dp)
+                ) {
                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Ministry coverage", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         when {
