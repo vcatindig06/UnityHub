@@ -1,4 +1,7 @@
 package com.unityhub.app.ui
+import com.unityhub.app.ui.components.UnityHubPrimaryButton
+import com.unityhub.app.ui.components.UnityHubSearchField
+import com.unityhub.app.ui.components.UnityHubSectionHeader
 
 import android.content.Context
 import android.content.Intent
@@ -288,63 +291,28 @@ fun SharedFilesScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            "Team files",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "Shared documents and media for this organization",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Button(
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    UnityHubSectionHeader(
+                        title = "Team files",
+                        supportingText = "Shared documents and media for this organization"
+                    )
+                    UnityHubPrimaryButton(
+                        label = if (uploading) "Uploading" else "Upload",
                         onClick = { showUploadDialog = true },
-                        enabled = !uploading
-                    ) {
-                        if (uploading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        } else {
-                            Icon(Icons.Default.UploadFile, contentDescription = null)
-                        }
-                        Spacer(Modifier.size(6.dp))
-                        Text(if (uploading) "Uploading" else "Upload")
-                    }
+                        enabled = !uploading,
+                        loading = uploading,
+                        leadingIcon = if (uploading) null else Icons.Default.UploadFile,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
             if (files.isNotEmpty()) {
                 item {
-                    OutlinedTextField(
+                    UnityHubSearchField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text("Search files or uploader") },
-                        leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotBlank()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear search")
-                                }
-                            }
-                        }
+                        label = "Search files or uploader"
                     )
                 }
                 item {
