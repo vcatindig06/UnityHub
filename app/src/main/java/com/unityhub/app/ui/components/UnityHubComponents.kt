@@ -11,7 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+
+import androidx.compose.foundation.text.KeyboardOptionsimport androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+
+import androidx.compose.material3.AlertDialogimport androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -39,7 +41,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+
+import androidx.compose.ui.text.input.VisualTransformationimport androidx.compose.ui.unit.dp
 
 /** Shared spacing values for UnityHub screens and reusable components. */
 object UnityHubSpacing {
@@ -513,6 +516,9 @@ fun UnityHubLabeledTextField(
     enabled: Boolean = true,
     isError: Boolean = false,
     supportingText: String? = null,
+    placeholder: String? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
     singleLine: Boolean = true,
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE
@@ -522,8 +528,11 @@ fun UnityHubLabeledTextField(
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         label = { Text(label) },
+        placeholder = if (placeholder.isNullOrBlank()) null else { { Text(placeholder) } },
         enabled = enabled,
         isError = isError,
+        keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation,
         singleLine = singleLine,
         minLines = minLines,
         maxLines = maxLines,
@@ -543,5 +552,74 @@ fun UnityHubSectionDivider(modifier: Modifier = Modifier) {
             .padding(vertical = 4.dp)
             .height(1.dp)
             .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+    )
+}
+
+
+/** Shared confirmation dialog for destructive and non-destructive actions. */
+@Composable
+fun UnityHubConfirmDialog(
+    title: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissLabel: String = "Cancel",
+    confirmEnabled: Boolean = true,
+    loading: Boolean = false,
+    destructive: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!loading) onDismissRequest() },
+        modifier = modifier,
+        title = { Text(title) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(UnityHubSpacing.small),
+                content = content
+            )
+        },
+        confirmButton = {
+            if (destructive) {
+                TextButton(
+                    onClick = onConfirm,
+                    enabled = confirmEnabled && !loading
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    } else {
+                        Text(confirmLabel, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onConfirm,
+                    enabled = confirmEnabled && !loading
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text(confirmLabel)
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismissRequest,
+                enabled = !loading
+            ) {
+                Text(dismissLabel)
+            }
+        }
     )
 }
