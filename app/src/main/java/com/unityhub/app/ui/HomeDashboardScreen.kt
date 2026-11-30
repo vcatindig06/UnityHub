@@ -581,13 +581,12 @@ private fun MyUpcomingAssignmentCard(
     val status = item.assignment.responseStatus
     val canRespond = ServiceAssignmentRules.canRespondToService(item.servicePlan.status)
 
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(15.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        contentPadding = PaddingValues(14.dp)
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(14.dp),
+            Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(
@@ -601,18 +600,16 @@ private fun MyUpcomingAssignmentCard(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
-                Text(
-                    when (status) {
+                UnityHubStatusChip(
+                    label = when (status) {
                         "confirmed" -> "Confirmed"
                         "declined" -> "Unable to serve"
                         else -> "Awaiting response"
                     },
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = when (status) {
-                        "confirmed" -> MaterialTheme.colorScheme.primary
-                        "declined" -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    tone = when (status) {
+                        "confirmed" -> UnityHubFeedbackTone.Success
+                        "declined" -> UnityHubFeedbackTone.Error
+                        else -> UnityHubFeedbackTone.Warning
                     }
                 )
             }
@@ -698,13 +695,12 @@ private fun UpcomingServiceCard(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        contentPadding = PaddingValues(16.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -718,11 +714,13 @@ private fun UpcomingServiceCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    statusLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = statusColor,
-                    fontWeight = FontWeight.SemiBold
+                UnityHubStatusChip(
+                    label = statusLabel,
+                    tone = when (plan.status) {
+                        "published" -> UnityHubFeedbackTone.Success
+                        "cancelled" -> UnityHubFeedbackTone.Error
+                        else -> UnityHubFeedbackTone.Neutral
+                    }
                 )
             }
             Icon(
