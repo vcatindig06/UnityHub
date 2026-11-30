@@ -40,8 +40,9 @@ The shared components live in `app/src/main/java/com/unityhub/app/ui/components/
 | `UnityHubSettingsToggle` | Standard settings row with a description and native switch |
 | `UnityHubInfoRow` | Aligned read-only label/value pair for account and detail screens |
 | `UnityHubFilterChip` | Shared 48 dp minimum filter chip with Material 3 selected semantics |
-| `UnityHubLabeledTextField` | Labeled form field with consistent validation/supporting text |
+| `UnityHubLabeledTextField` | Labeled form field with validation, supporting text, placeholders, keyboard options and visual transformations |
 | `UnityHubSectionDivider` | Quiet theme-aware divider between related settings groups |
+| `UnityHubConfirmDialog` | Shared confirmation dialog with destructive styling, loading state and gated dismiss/confirm actions |
 | `UnityHubSpacing` | Shared spacing tokens |
 | `UnityHubFeedbackTone` | Semantic feedback tone enum |
 
@@ -201,8 +202,8 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 |---|---|
 | Home | Section headers, metric cards, role/status chip, loading/empty/error feedback, pull-to-refresh |
 | Songs / Setlists | Primary action, search field, tabs/filters, status and offline states, empty/loading/feedback |
-| Services / Rehearsals | Headers, cards, filters, assignment states, offline/error feedback |
-| Team | Section header, search field, member rows, role/status chips, confirmation and feedback |
+| Services / Rehearsals | Shared service surfaces/status, search, view/status filters, empty/loading/error feedback, standard create/edit fields and shared copy confirmations |
+| Team | Shared member/position surfaces, search, position/sort filters, empty/loading/error feedback, validated position fields, role/removal confirmations and join-request cards |
 | Team Chat | Conversation/message states, loading/empty/error feedback, composer and touch-friendly actions |
 | Community / Shared files | Search, category filters, file cards, upload progress, preview and confirmation |
 | Notifications | Unread badge, filter chips, inline errors, loading and empty states |
@@ -212,7 +213,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Assignment Overview | Shared search, response filters, metric cards, response chips, assignment cards and empty/loading/error feedback |
 | Member Profile | Shared profile/activity surfaces, participation metric cards and activity loading/error states |
 | Rehearsals / Calendar | Shared rehearsal status chips and calendar empty state |
-| Setlists / Templates | Shared search, access/status labels, surface cards, empty/loading/error feedback and dialog states |
+| Setlists / Templates | Shared search, access/status labels, surface cards, fields, destructive confirmations, empty/loading/error feedback and dialog states |
 | Offline Workspace | Shared offline status chip and surface card, preserving cached read-only behavior |
 | Song Chart | Shared performance-settings surface, chart-loading, chart-error and empty-chart feedback |
 | Authentication | Labeled fields, validation, primary action, loading and recovery feedback |
