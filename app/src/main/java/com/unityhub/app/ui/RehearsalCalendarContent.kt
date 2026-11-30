@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubEmptyState
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -150,18 +152,11 @@ fun RehearsalCalendarContent(
         }
 
         if (selectedRehearsals.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            ) {
-                Text(
-                    "No rehearsals match this date and filter. Choose another day or switch to All.",
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            UnityHubEmptyState(
+                title = "No rehearsals on this day",
+                description = "Choose another day or change the rehearsal filter.",
+                centered = false
+            )
         } else {
             selectedRehearsals.forEach { rehearsal ->
                 RehearsalListCard(
