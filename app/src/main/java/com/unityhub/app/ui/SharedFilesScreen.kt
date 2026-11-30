@@ -224,7 +224,7 @@ fun SharedFilesScreen(
     fun saveFileChanges() {
         if (!canParticipate) return
         val file = editingFile ?: return
-        if (role != "admin" && !SharedFilePreviewRules.canManage(file, userId)) return
+        if (!TeamAccessRules.canManageSharedFile(role, file.uploaderId, userId)) return
         scope.launch {
             savingFile = true
             errorMessage = ""
@@ -555,7 +555,7 @@ fun SharedFilesScreen(
                                     maxLines = 2
                                 )
                             }
-                            if (canParticipate && (role == "admin" || SharedFilePreviewRules.canManage(file, userId))) {
+                            if (TeamAccessRules.canManageSharedFile(role, file.uploaderId, userId)) {
                                 Box {
                                     IconButton(onClick = { fileMenuId = file.id }) {
                                         Icon(
