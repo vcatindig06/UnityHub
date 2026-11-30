@@ -1,9 +1,14 @@
 package com.unityhub.app.ui
 
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +33,8 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -41,6 +48,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +59,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -64,9 +75,13 @@ import com.unityhub.app.data.SongSetlistDto
 import com.unityhub.app.data.SongSetlistItemDto
 import com.unityhub.app.data.SongSetlistRepository
 import com.unityhub.app.data.SongSetlistRules
+import com.unityhub.app.data.SongArtworkRepository
+import com.unityhub.app.data.SongArtworkRules
 import com.unityhub.app.data.SupabaseClientProvider
+import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
 
 @Composable
 fun SongSetlistsScreen(
@@ -83,9 +98,13 @@ fun SongSetlistsScreen(
     val repository = remember(organizationId) {
         SongSetlistRepository(SupabaseClientProvider.client)
     }
+    val artworkRepository = remember { SongArtworkRepository(SupabaseClientProvider.client) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var setlists by remember(organizationId) { mutableStateOf<List<SongSetlistDto>>(emptyList()) }
+    var setlistArtworkUrls by remember(organizationId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var setlistSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     var itemsBySetlist by remember(organizationId) {
         mutableStateOf<Map<String, List<SongSetlistItemDto>>>(emptyMap())
     }
@@ -171,6 +190,63 @@ fun SongSetlistsScreen(
                 errorMessage = exception.message ?: "The setlist could not be updated."
             } finally {
                 saving = false
+            }
+        }
+    }
+
+    val setlistArtworkLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val target = selectedSetlist
+        if (uri != null && target != null) {
+            scope.launch {
+                saving = true
+                errorMessage = ""
+                var uploadedPath: String? = null
+                try {
+                    val mimeType = context.contentResolver.getType(uri)
+                        ?.substringBefore(';')
+                        ?.trim()
+                        ?.lowercase()
+                        ?: error("The selected image type could not be identified.")
+                    val fileName = setlistArtworkDisplayName(context.contentResolver, uri)
+                    val bytes = context.contentResolver.openInputStream(uri)?.use {
+                        readSetlistArtworkBytes(it)
+                    } ?: error("The selected artwork image could not be opened.")
+                    SongArtworkRules.validate(fileName, mimeType, bytes)
+                    uploadedPath = artworkRepository.uploadArtwork(
+                        organizationId = organizationId,
+                        ownerType = SongArtworkRepository.SETLIST_FOLDER,
+                        ownerId = target.id,
+                        fileName = fileName,
+                        mimeType = mimeType,
+                        bytes = bytes
+                    )
+                    repository.updateArtworkPath(target.id, organizationId, uploadedPath)
+                    target.artworkPath?.takeIf { it != uploadedPath }?.let {
+                        runCatching { artworkRepository.deleteArtwork(it) }
+                    }
+                    reloadData(selectedId = target.id)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    uploadedPath?.let { runCatching { artworkRepository.deleteArtwork(it) } }
+                    errorMessage = exception.message ?: "The setlist artwork could not be saved."
+                } finally {
+                    saving = false
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(setlists) {
+        setlistArtworkUrls = buildMap {
+            setlists.forEach { setlist ->
+                val path = setlist.artworkPath
+                if (!path.isNullOrBlank()) {
+                    runCatching { artworkRepository.createSignedUrl(path) }
+                        .onSuccess { put(setlist.id, it) }
+                }
             }
         }
     }
@@ -290,7 +366,31 @@ fun SongSetlistsScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(setlists, key = { it.id }) { setlist ->
+                    item(key = "setlist-search") {
+                        OutlinedTextField(
+                            value = setlistSearch,
+                            onValueChange = { setlistSearch = it.take(100) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Search setlists") },
+                            singleLine = true
+                        )
+                    }
+                    val visibleSetlists = setlists.filter {
+                        val query = setlistSearch.trim()
+                        query.isBlank() ||
+                            it.name.contains(query, ignoreCase = true) ||
+                            it.description.contains(query, ignoreCase = true)
+                    }
+                    if (visibleSetlists.isEmpty()) {
+                        item(key = "setlist-no-results") {
+                            Text(
+                                "No setlists match that search.",
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    items(visibleSetlists, key = { it.id }) { setlist ->
                         val count = itemsBySetlist[setlist.id].orEmpty().size
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
@@ -300,28 +400,52 @@ fun SongSetlistsScreen(
                             },
                             shape = RoundedCornerShape(16.dp)
                         ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            Row(
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(
-                                    setlist.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                if (setlist.description.isNotBlank()) {
-                                    Text(setlist.description, style = MaterialTheme.typography.bodySmall)
+                                Box(Modifier.size(76.dp).clip(RoundedCornerShape(12.dp))) {
+                                    val artworkUrl = setlistArtworkUrls[setlist.id]
+                                    if (artworkUrl != null) {
+                                        AsyncImage(
+                                            model = artworkUrl,
+                                            contentDescription = "${setlist.name} artwork",
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Surface(
+                                            modifier = Modifier.fillMaxSize(),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.secondaryContainer
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                            }
+                                        }
+                                    }
                                 }
-                                Text(
-                                    "$count songs · Updated ${setlist.updatedAt.take(10)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    "Open setlist",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(
+                                        setlist.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (setlist.description.isNotBlank()) {
+                                        Text(setlist.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Text(
+                                        "$count songs · Updated ${setlist.updatedAt.take(10)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        "Open setlist",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
                     }
@@ -380,6 +504,64 @@ fun SongSetlistsScreen(
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null)
                         Text("Duplicate")
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(Modifier.size(112.dp).clip(RoundedCornerShape(14.dp))) {
+                    val artworkUrl = setlistArtworkUrls[currentSetlist.id]
+                    if (artworkUrl != null) {
+                        AsyncImage(
+                            model = artworkUrl,
+                            contentDescription = "${currentSetlist.name} artwork",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.LibraryMusic, contentDescription = null, modifier = Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(currentSetlist.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        currentSetlist.description.ifBlank { "${selectedItems.size} songs in this collection" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (canManage) {
+                        OutlinedButton(
+                            onClick = { setlistArtworkLauncher.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                            enabled = !saving
+                        ) { Text(if (currentSetlist.artworkPath.isNullOrBlank()) "Add cover" else "Change cover") }
+                        if (!currentSetlist.artworkPath.isNullOrBlank()) {
+                            TextButton(
+                                onClick = {
+                                    performAction(
+                                        action = {
+                                            repository.updateArtworkPath(currentSetlist.id, organizationId, null)
+                                            artworkRepository.deleteArtwork(currentSetlist.artworkPath)
+                                        },
+                                        selectIdAfter = currentSetlist.id
+                                    )
+                                },
+                                enabled = !saving
+                            ) { Text("Remove cover") }
+                        }
                     }
                 }
             }
@@ -539,6 +721,30 @@ fun SongSetlistsScreen(
                                     }
                                 }
                                 if (canManage) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = {
+                                                performAction({
+                                                    repository.moveItem(currentSetlist.id, organizationId, index, -1)
+                                                })
+                                            },
+                                            enabled = !saving && index > 0,
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move ${item.title} up")
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                performAction({
+                                                    repository.moveItem(currentSetlist.id, organizationId, index, 1)
+                                                })
+                                            },
+                                            enabled = !saving && index < selectedItems.lastIndex,
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move ${item.title} down")
+                                        }
+                                    }
                                     IconButton(
                                         onClick = {
                                             performAction({
@@ -760,7 +966,10 @@ fun SongSetlistsScreen(
                 TextButton(
                     onClick = {
                         performAction(
-                            action = { repository.deleteSetlist(candidate.id, organizationId) },
+                            action = {
+                                candidate.artworkPath?.let { artworkRepository.deleteArtwork(it) }
+                                repository.deleteSetlist(candidate.id, organizationId)
+                            },
                             selectIdAfter = if (selectedSetlist?.id == candidate.id) null else selectedSetlist?.id
                         )
                         if (selectedSetlist?.id == candidate.id) {
@@ -941,4 +1150,33 @@ private fun SongSetlistSongPickerDialog(
             }
         }
     )
+}
+
+private fun setlistArtworkDisplayName(
+    resolver: android.content.ContentResolver,
+    uri: Uri
+): String {
+    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0) cursor.getString(index)?.takeIf(String::isNotBlank)?.let { return it }
+        }
+    }
+    return uri.lastPathSegment.orEmpty().substringAfterLast('/').ifBlank { "setlist-artwork" }
+}
+
+private fun readSetlistArtworkBytes(input: java.io.InputStream): ByteArray {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var totalBytes = 0
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        totalBytes += count
+        require(totalBytes <= SongArtworkRules.MAX_FILE_SIZE_BYTES) {
+            "Artwork images must be 5 MB or smaller."
+        }
+        output.write(buffer, 0, count)
+    }
+    return output.toByteArray()
 }
