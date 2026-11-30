@@ -1441,7 +1441,7 @@ fun TeamChatScreen(
         if (detailConversation != null) {
             val conversation = detailConversation.conversation
             val isGroup = conversation.conversationType == "group"
-            val isGroupOwner = detailConversation.members.any {
+            val isGroupOwner = canParticipate && detailConversation.members.any {
                 it.userId == userId && it.memberRole == "owner"
             }
             val detailTitle = when (conversation.conversationType) {
@@ -1571,7 +1571,7 @@ fun TeamChatScreen(
         }
     }
 
-    if (showAddGroupMemberDialog) {
+    if (showAddGroupMemberDialog && canParticipate) {
         val currentGroup = conversations.firstOrNull { it.conversation.id == activeConversationId }
         val currentIds = currentGroup?.members?.map { it.userId }?.toSet().orEmpty()
         AlertDialog(
