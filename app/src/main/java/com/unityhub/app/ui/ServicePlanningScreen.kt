@@ -80,6 +80,7 @@ import com.unityhub.app.data.ServiceTemplateRepository
 import com.unityhub.app.data.ServiceAssignmentRules
 import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongSetlistDto
+import com.unityhub.app.data.SongSetlistItemDto
 import com.unityhub.app.data.SongSetlistRepository
 import com.unityhub.app.data.SupabaseClientProvider
 import kotlinx.coroutines.async
@@ -770,6 +771,10 @@ private fun ServicePlanDetailScreen(
     var error by remember { mutableStateOf("") }
     var songPickerOpen by rememberSaveable(plan.id) { mutableStateOf(false) }
     var songSetlistPickerOpen by rememberSaveable(plan.id) { mutableStateOf(false) }
+    var selectedSongSetlist by remember(plan.id) { mutableStateOf<SongSetlistDto?>(null) }
+    var songSetlistPreviewItems by remember(plan.id) { mutableStateOf<List<SongSetlistItemDto>>(emptyList()) }
+    var songSetlistPreviewLoading by remember(plan.id) { mutableStateOf(false) }
+    var songSetlistPreviewError by remember(plan.id) { mutableStateOf("") }
     var customItemOpen by rememberSaveable(plan.id) { mutableStateOf(false) }
     var durationEditingItem by remember(plan.id) { mutableStateOf<ServicePlanItemDto?>(null) }
     var notesEditingItem by remember(plan.id) { mutableStateOf<ServicePlanItemDto?>(null) }
@@ -874,6 +879,32 @@ private fun ServicePlanDetailScreen(
                 error = exception.message ?: "The change could not be saved."
             } finally {
                 saving = false
+            }
+        }
+    }
+
+    fun previewSongSetlist(setlist: SongSetlistDto) {
+        scope.launch {
+            songSetlistPreviewLoading = true
+            songSetlistPreviewError = ""
+            try {
+                val previewItems = songSetlistRepository.loadItems(setlist.id, organizationId)
+                require(previewItems.size >= 2) {
+                    "This saved song setlist needs at least two songs before it can be added."
+                }
+                require(previewItems.all {
+                    it.organizationId == organizationId && it.setlistId == setlist.id
+                }) {
+                    "The saved song setlist contains items outside this worship team."
+                }
+                selectedSongSetlist = setlist
+                songSetlistPreviewItems = previewItems
+                songSetlistPickerOpen = false
+            } catch (exception: Exception) {
+                songSetlistPreviewError = exception.message
+                    ?: "The saved song setlist could not be previewed."
+            } finally {
+                songSetlistPreviewLoading = false
             }
         }
     }
@@ -1039,27 +1070,25 @@ private fun ServicePlanDetailScreen(
             title = { Text("Add a saved song setlist") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Choose a setlist containing two or more songs.")
+                    Text("Choose a setlist to preview before adding its songs to this service.")
+                    if (songSetlistPreviewLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Loading setlist preview…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (songSetlistPreviewError.isNotBlank()) {
+                        Text(songSetlistPreviewError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                     if (savedSongSetlists.isEmpty()) {
                         Text("No eligible song setlists are available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(savedSongSetlists, key = { it.id }) { setlist ->
                                 TextButton(
-                                    onClick = {
-                                        songSetlistPickerOpen = false
-                                        runAction {
-                                            val added = repository.addSongSetlistToPlan(
-                                                planId = plan.id,
-                                                organizationId = organizationId,
-                                                songSetlistId = setlist.id
-                                            )
-                                            error = ""
-                                            copySuccessMessage = "Added $added songs from “${setlist.name}”."
-                                        }
-                                    },
+                                    onClick = { previewSongSetlist(setlist) },
                                     modifier = Modifier.fillMaxWidth(),
-                                    enabled = !saving
+                                    enabled = !saving && !songSetlistPreviewLoading
                                 ) {
                                     Column(Modifier.fillMaxWidth()) {
                                         Text(setlist.name, fontWeight = FontWeight.SemiBold)
@@ -1076,6 +1105,104 @@ private fun ServicePlanDetailScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { songSetlistPickerOpen = false }) { Text("Close") } }
+        )
+    }
+
+    if (selectedSongSetlist != null) {
+        val previewSetlist = selectedSongSetlist!!
+        AlertDialog(
+            onDismissRequest = {
+                if (!saving) {
+                    selectedSongSetlist = null
+                    songSetlistPreviewItems = emptyList()
+                    songSetlistPreviewError = ""
+                    songSetlistPickerOpen = true
+                }
+            },
+            title = { Text("Preview ${previewSetlist.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "These songs will be copied into “${plan.title}” in this order. The saved song setlist stays unchanged, and later edits to it will not change this service.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (previewSetlist.description.isNotBlank()) {
+                        Text(previewSetlist.description, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        "${songSetlistPreviewItems.size} songs",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 340.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(songSetlistPreviewItems, key = { it.id }) { songItem ->
+                            val position = songSetlistPreviewItems.indexOfFirst { it.id == songItem.id } + 1
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("$position. ${songItem.title}", fontWeight = FontWeight.SemiBold)
+                                val details = listOf(songItem.artist, songItem.keySignature.takeIf { it.isNotBlank() }?.let { "Key $it" })
+                                    .filterNotNull().filter { it.isNotBlank() }
+                                if (details.isNotEmpty()) {
+                                    Text(
+                                        details.joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (songSetlistPreviewError.isNotBlank()) {
+                        Text(songSetlistPreviewError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            saving = true
+                            songSetlistPreviewError = ""
+                            try {
+                                val added = repository.addSongSetlistToPlan(
+                                    planId = plan.id,
+                                    organizationId = organizationId,
+                                    songSetlistId = previewSetlist.id
+                                )
+                                copySuccessMessage = "Added $added songs from “${previewSetlist.name}”."
+                                selectedSongSetlist = null
+                                songSetlistPreviewItems = emptyList()
+                                reload()
+                            } catch (exception: Exception) {
+                                songSetlistPreviewError = exception.message
+                                    ?: "The saved song setlist could not be added."
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    },
+                    enabled = !saving && !loading && songSetlistPreviewItems.size >= 2
+                ) {
+                    if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("Add ${songSetlistPreviewItems.size} songs")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        if (!saving) {
+                            selectedSongSetlist = null
+                            songSetlistPreviewItems = emptyList()
+                            songSetlistPreviewError = ""
+                            songSetlistPickerOpen = true
+                        }
+                    },
+                    enabled = !saving
+                ) { Text("Back to setlists") }
+            }
         )
     }
 
