@@ -530,12 +530,12 @@ fun SongLibraryScreen(
                         UnityHubFilterChip(
                             selected = true,
                             onClick = { showSetlists = false },
-                            label = { Text("Songs") }
+                            label = "Songs"
                         )
                         UnityHubFilterChip(
                             selected = false,
                             onClick = { showSetlists = true },
-                            label = { Text("Setlists") }
+                            label = "Setlists"
                         )
                     }
                     if (usingOfflineCopy) {
@@ -585,13 +585,13 @@ fun SongLibraryScreen(
                         UnityHubFilterChip(
                             selected = !favoriteFilter,
                             onClick = { favoriteFilter = false },
-                            label = { Text("All songs") }
+                            label = "All songs"
                         )
                         UnityHubFilterChip(
                             selected = favoriteFilter,
                             onClick = { favoriteFilter = true },
                             enabled = !usingOfflineCopy,
-                            label = { Text("Favorites (" + favoriteCount + ")") }
+                            label = "Favorites (" + favoriteCount + ")"
                         )
                     }
                     Row(
@@ -600,7 +600,7 @@ fun SongLibraryScreen(
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
                         Box {
-                            UnityHubFilterChip(selected = categoryFilter != null, onClick = { categoryFilterMenuExpanded = true }, label = { Text(categoryFilter ?: "Categories") })
+                            UnityHubFilterChip(selected = categoryFilter != null, onClick = { categoryFilterMenuExpanded = true }, label = categoryFilter ?: "Categories")
                             DropdownMenu(expanded = categoryFilterMenuExpanded, onDismissRequest = { categoryFilterMenuExpanded = false }) {
                                 DropdownMenuItem(text = { Text("All categories") }, onClick = { categoryFilter = null; categoryFilterMenuExpanded = false })
                                 songs.mapNotNull { ChordProParser.parse(it.chordpro).category?.takeIf(String::isNotBlank) }.distinct().sorted().forEach { option ->
