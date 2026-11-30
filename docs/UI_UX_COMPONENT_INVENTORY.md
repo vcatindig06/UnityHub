@@ -28,7 +28,7 @@ The shared components live in `app/src/main/java/com/unityhub/app/ui/components/
 | Component | Use |
 |---|---|
 | `UnityHubSectionHeader` | Shared section title, optional supporting line and optional action |
-| `UnityHubSurfaceCard` | Low-elevation surface card with standard border, shape and content inset |
+| `UnityHubSurfaceCard` | Low-elevation surface card with standard border, shape, content inset and optional semantic container color |
 | `UnityHubStatusChip` | Compact label for role, status or state |
 | `UnityHubInlineFeedback` | Inline neutral, success, warning, offline or error feedback with optional action |
 | `UnityHubEmptyState` | Factual empty-state title, optional description and next action |
@@ -43,7 +43,8 @@ The shared components live in `app/src/main/java/com/unityhub/app/ui/components/
 | `UnityHubLabeledTextField` | Labeled form field with validation, supporting text, placeholders, keyboard options and visual transformations |
 | `UnityHubSectionDivider` | Quiet theme-aware divider between related settings groups |
 | `UnityHubConfirmDialog` | Shared confirmation dialog with destructive styling, loading state and gated dismiss/confirm actions |
-| `UnityHubAvatar` | Circular member/profile identity with photo, initials or person-icon fallback |\n| `UnityHubListItem` | Consistent one/two-line list row with optional leading and trailing slots |\n| `UnityHubActionRow` | Touch-friendly icon-and-label secondary or destructive action |\n| `UnityHubSelectableCard` | Theme-aware selectable surface with explicit selected border |\n| `UnityHubExpandableCard` | Controlled expandable card with accessible expand/collapse action and optional leading slot |
+| `UnityHubAvatar` | Circular member/profile identity with photo, initials or person-icon fallback |\n| `UnityHubListItem` | Consistent one/two-line list row with optional leading and trailing slots |\n| `UnityHubActionRow` | Touch-friendly icon-and-label secondary or destructive action |\n| `UnityHubSelectableCard` | Theme-aware selectable surface with explicit selected border; used for conversation selection |
+| `UnityHubStatusChip` | Compact semantic state label; used for unread notification and conversation counts |\n| `UnityHubExpandableCard` | Controlled expandable card with accessible expand/collapse action and optional leading slot |
 | `UnityHubSpacing` | Shared spacing tokens |
 | `UnityHubFeedbackTone` | Semantic feedback tone enum |
 
@@ -205,9 +206,9 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Songs / Setlists | Primary action, search field, tabs/filters, status and offline states, empty/loading/feedback |
 | Services / Rehearsals | Shared service surfaces/status, search, view/status filters, empty/loading/error feedback, standard create/edit fields and shared copy confirmations |
 | Team | Shared member/position surfaces, search, position/sort filters, empty/loading/error feedback, validated position fields, role/removal confirmations and join-request cards |
-| Team Chat | Conversation/message states, loading/empty/error feedback, composer and touch-friendly actions |
+| Team Chat | Shared selectable conversation cards, list rows, unread count chips, message states, loading/empty/error feedback, composer and touch-friendly actions |
 | Community / Shared files | Search, category filters, file cards, upload progress, preview and confirmation |
-| Notifications | Unread badge, filter chips, inline errors, loading and empty states |
+| Notifications | Shared bordered surface cards, semantic unread chips, filter chips, inline errors, loading and empty states |
 | Profile | Avatar, profile sections, edit actions, activity loading/error/empty states |
 | Settings / Account | Fields, toggles, selectors, section headers and destructive confirmation |
 | Account Settings | Reusable section surfaces, section headings, loading/error/success feedback, settings toggles and aligned account values |
