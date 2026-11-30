@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubSectionDivider
+
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInfoRow
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
@@ -393,7 +395,7 @@ fun AccountSettingsScreen(
                     Text("Edit profile details", modifier = Modifier.padding(start = 8.dp))
                 }
 
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 Text("Login & Security", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("Update the password used to sign in to UnityHub.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(
@@ -407,7 +409,7 @@ fun AccountSettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Change password") }
 
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 Text("Session Controls", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -463,7 +465,7 @@ fun AccountSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 Text("Font size", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("Adjust text throughout the app.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -518,7 +520,7 @@ fun AccountSettingsScreen(
                     checked = updatesPushEnabled,
                     onCheckedChange = { updateNotificationCategory("app_updates", it) }
                 )
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 OutlinedButton(
                     onClick = {
                         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -572,7 +574,7 @@ fun AccountSettingsScreen(
                     value = latestRelease?.versionName ?: "Not checked"
                 )
 
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 Text("Help & Feedback", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 OutlinedButton(onClick = { showFaqDialog = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Frequently asked questions")
@@ -594,7 +596,7 @@ fun AccountSettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Report a bug") }
 
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                UnityHubSectionDivider()
                 Text("Legal & Policies", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 OutlinedButton(onClick = { showLegalDialog = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Terms, privacy & open-source notices")
