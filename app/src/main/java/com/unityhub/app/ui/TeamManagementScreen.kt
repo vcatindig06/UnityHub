@@ -11,6 +11,7 @@ import com.unityhub.app.ui.components.UnityHubConfirmDialog
 import com.unityhub.app.ui.components.UnityHubLabeledTextField
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubAvatar
 
 import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
@@ -776,27 +777,12 @@ private fun TeamMemberProfileCard(
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier.size(48.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!avatarUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = avatarUrl,
-                            contentDescription = "${member.displayName} profile photo",
-                            modifier = Modifier.fillMaxSize().clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Icon(
-                            Icons.Default.Person,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(25.dp)
-                        )
-                    }
-                }
+                UnityHubAvatar(
+                    imageUrl = avatarUrl,
+                    contentDescription = "${member.displayName} profile photo",
+                    size = 48.dp
+                )
+
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(3.dp)

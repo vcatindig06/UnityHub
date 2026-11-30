@@ -43,6 +43,7 @@ The shared components live in `app/src/main/java/com/unityhub/app/ui/components/
 | `UnityHubLabeledTextField` | Labeled form field with validation, supporting text, placeholders, keyboard options and visual transformations |
 | `UnityHubSectionDivider` | Quiet theme-aware divider between related settings groups |
 | `UnityHubConfirmDialog` | Shared confirmation dialog with destructive styling, loading state and gated dismiss/confirm actions |
+| `UnityHubAvatar` | Circular member/profile identity with photo, initials or person-icon fallback |
 | `UnityHubSpacing` | Shared spacing tokens |
 | `UnityHubFeedbackTone` | Semantic feedback tone enum |
 

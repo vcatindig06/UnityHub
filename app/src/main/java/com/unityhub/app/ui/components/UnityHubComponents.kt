@@ -1,5 +1,9 @@
 package com.unityhub.app.ui.components
 
+import coil.compose.AsyncImage
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -622,4 +627,46 @@ fun UnityHubConfirmDialog(
             }
         }
     )
+}
+
+
+/** Consistent circular identity treatment with photo, initials, and icon fallbacks. */
+@Composable
+fun UnityHubAvatar(
+    imageUrl: String?,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 48.dp,
+    initials: String = "",
+    showPersonFallback: Boolean = true
+) {
+    Surface(
+        modifier = modifier.size(size).clip(CircleShape),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (!imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = contentDescription,
+                    modifier = Modifier.fillMaxWidth().height(size).clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            } else if (initials.isNotBlank()) {
+                Text(
+                    text = initials.take(2).uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            } else if (showPersonFallback) {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = contentDescription,
+                    modifier = Modifier.size(size * 0.48f)
+                )
+            }
+        }
+    }
 }
