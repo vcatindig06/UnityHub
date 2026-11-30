@@ -21,6 +21,7 @@ import com.unityhub.app.data.ServicePlanItemDto
 import com.unityhub.app.data.ServicePlanRepository
 import com.unityhub.app.data.SongRepository
 import com.unityhub.app.data.SupabaseClientProvider
+import com.unityhub.app.data.TeamAccessRules
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
@@ -78,81 +79,92 @@ class OfflineSyncWorker(
             val rehearsalResponseQueue = PendingRehearsalAvailabilityResponseQueue(applicationContext)
             var discardedPendingResponses = 0
 
-            // Send member responses saved offline before refreshing the cached snapshot.
-            // Each row is checked against the live session, organization, and membership ID.
-            val queuedResponses = responseQueue.loadPending(requestedUserId, requestedOrganizationId)
-            for (pending in queuedResponses) {
-                val liveUserId = client.auth.currentUserOrNull()?.id
-                if (liveUserId != requestedUserId) return Result.success()
+            val canSubmitMemberResponses = TeamAccessRules.canParticipate(initialMembership?.role)
+            if (!canSubmitMemberResponses) {
+                // Keep Guest offline reading available, but discard any queued write
+                // actions left from before the account became read-only.
+                PendingServiceAssignmentResponseQueue(applicationContext)
+                    .clearOrganization(requestedUserId, requestedOrganizationId)
+                PendingRehearsalAvailabilityResponseQueue(applicationContext)
+                    .clearOrganization(requestedUserId, requestedOrganizationId)
+            } else {
+                // Send member responses saved offline before refreshing the cached snapshot.
+                // Each row is checked against the live session, organization, and membership ID.
+                val queuedResponses = responseQueue.loadPending(requestedUserId, requestedOrganizationId)
+                for (pending in queuedResponses) {
+                    val liveUserId = client.auth.currentUserOrNull()?.id
+                    if (liveUserId != requestedUserId) return Result.success()
 
-                if (!PendingServiceAssignmentResponseRules.maySync(
-                        authenticatedUserId = liveUserId,
-                        requestedUserId = requestedUserId,
-                        requestedOrganizationId = requestedOrganizationId,
-                        membershipOrganizationId = initialMembership?.organizationId,
-                        membershipId = initialMembership?.id,
-                        pending = pending
+                    if (!PendingServiceAssignmentResponseRules.maySync(
+                            authenticatedUserId = liveUserId,
+                            requestedUserId = requestedUserId,
+                            requestedOrganizationId = requestedOrganizationId,
+                            membershipOrganizationId = initialMembership?.organizationId,
+                            membershipId = initialMembership?.id,
+                            pending = pending
+                        )
+                    ) {
+                        responseQueue.remove(requestedUserId, pending.assignmentId)
+                        discardedPendingResponses += 1
+                        continue
+                    }
+
+                    setProgress(workDataOf(PROGRESS_STAGE_KEY to "uploading_responses"))
+                    val submitted = assignmentRepository.respond(
+                        assignmentId = pending.assignmentId,
+                        organizationId = pending.organizationId,
+                        memberId = pending.memberId,
+                        response = pending.responseStatus,
+                        responseNote = pending.responseNote
                     )
-                ) {
-                    responseQueue.remove(requestedUserId, pending.assignmentId)
-                    discardedPendingResponses += 1
-                    continue
+                    if (submitted) {
+                        responseQueue.remove(requestedUserId, pending.assignmentId)
+                    } else {
+                        // A zero-row update means the assignment no longer belongs to this
+                        // membership or was removed. Do not retry an invalid stale response.
+                        responseQueue.remove(requestedUserId, pending.assignmentId)
+                        discardedPendingResponses += 1
+                    }
                 }
 
-                setProgress(workDataOf(PROGRESS_STAGE_KEY to "uploading_responses"))
-                val submitted = assignmentRepository.respond(
-                    assignmentId = pending.assignmentId,
-                    organizationId = pending.organizationId,
-                    memberId = pending.memberId,
-                    response = pending.responseStatus,
-                    responseNote = pending.responseNote
+                // Rehearsal availability uses the same authenticated membership scope.
+                // The database RLS policy additionally requires the rehearsal to remain scheduled.
+                val queuedRehearsalResponses = rehearsalResponseQueue.loadPending(
+                    requestedUserId,
+                    requestedOrganizationId
                 )
-                if (submitted) {
-                    responseQueue.remove(requestedUserId, pending.assignmentId)
-                } else {
-                    // A zero-row update means the assignment no longer belongs to this
-                    // membership or was removed. Do not retry an invalid stale response.
-                    responseQueue.remove(requestedUserId, pending.assignmentId)
-                    discardedPendingResponses += 1
-                }
-            }
+                for (pending in queuedRehearsalResponses) {
+                    val liveUserId = client.auth.currentUserOrNull()?.id
+                    if (liveUserId != requestedUserId) return Result.success()
 
-            // Rehearsal availability uses the same authenticated membership scope.
-            // The database RLS policy additionally requires the rehearsal to remain scheduled.
-            val queuedRehearsalResponses = rehearsalResponseQueue.loadPending(
-                requestedUserId,
-                requestedOrganizationId
-            )
-            for (pending in queuedRehearsalResponses) {
-                val liveUserId = client.auth.currentUserOrNull()?.id
-                if (liveUserId != requestedUserId) return Result.success()
+                    if (!PendingRehearsalAvailabilityResponseRules.maySync(
+                            authenticatedUserId = liveUserId,
+                            requestedUserId = requestedUserId,
+                            requestedOrganizationId = requestedOrganizationId,
+                            membershipOrganizationId = initialMembership?.organizationId,
+                            membershipId = initialMembership?.id,
+                            pending = pending
+                        )
+                    ) {
+                        rehearsalResponseQueue.remove(requestedUserId, pending.assignmentId)
+                        discardedPendingResponses += 1
+                        continue
+                    }
 
-                if (!PendingRehearsalAvailabilityResponseRules.maySync(
-                        authenticatedUserId = liveUserId,
-                        requestedUserId = requestedUserId,
-                        requestedOrganizationId = requestedOrganizationId,
-                        membershipOrganizationId = initialMembership?.organizationId,
-                        membershipId = initialMembership?.id,
-                        pending = pending
+                    setProgress(workDataOf(PROGRESS_STAGE_KEY to "uploading_rehearsal_responses"))
+                    val submitted = rehearsalRepository.respond(
+                        assignmentId = pending.assignmentId,
+                        rehearsalId = pending.rehearsalId,
+                        organizationId = pending.organizationId,
+                        memberId = pending.memberId,
+                        response = pending.responseStatus
                     )
-                ) {
+                    // A zero-row update is stale or no longer permitted (for example, the
+                    // rehearsal was completed/cancelled). Never replay that response later.
                     rehearsalResponseQueue.remove(requestedUserId, pending.assignmentId)
-                    discardedPendingResponses += 1
-                    continue
+                    if (!submitted) discardedPendingResponses += 1
                 }
 
-                setProgress(workDataOf(PROGRESS_STAGE_KEY to "uploading_rehearsal_responses"))
-                val submitted = rehearsalRepository.respond(
-                    assignmentId = pending.assignmentId,
-                    rehearsalId = pending.rehearsalId,
-                    organizationId = pending.organizationId,
-                    memberId = pending.memberId,
-                    response = pending.responseStatus
-                )
-                // A zero-row update is stale or no longer permitted (for example, the
-                // rehearsal was completed/cancelled). Never replay that response later.
-                rehearsalResponseQueue.remove(requestedUserId, pending.assignmentId)
-                if (!submitted) discardedPendingResponses += 1
             }
 
             // Read the full remote snapshot before replacing any local cache.
