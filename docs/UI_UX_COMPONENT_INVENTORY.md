@@ -36,6 +36,12 @@ The shared components live in `app/src/main/java/com/unityhub/app/ui/components/
 | `UnityHubSearchField` | Labeled search input with leading search icon and accessible clear action |
 | `UnityHubPrimaryButton` | Primary filled action with loading and disabled states |
 | `UnityHubIconButton` | Icon-only action with required accessible description and 48 dp minimum target |
+| `UnityHubMetricCard` | Compact value/label card for dashboard, assignment and member metrics |
+| `UnityHubSettingsToggle` | Standard settings row with a description and native switch |
+| `UnityHubInfoRow` | Aligned read-only label/value pair for account and detail screens |
+| `UnityHubFilterChip` | Shared 48 dp minimum filter chip with Material 3 selected semantics |
+| `UnityHubLabeledTextField` | Labeled form field with consistent validation/supporting text |
+| `UnityHubSectionDivider` | Quiet theme-aware divider between related settings groups |
 | `UnityHubSpacing` | Shared spacing tokens |
 | `UnityHubFeedbackTone` | Semantic feedback tone enum |
 
@@ -202,6 +208,13 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Notifications | Unread badge, filter chips, inline errors, loading and empty states |
 | Profile | Avatar, profile sections, edit actions, activity loading/error/empty states |
 | Settings / Account | Fields, toggles, selectors, section headers and destructive confirmation |
+| Account Settings | Reusable section surfaces, section headings, loading/error/success feedback, settings toggles and aligned account values |
+| Assignment Overview | Shared search, response filters, metric cards, response chips, assignment cards and empty/loading/error feedback |
+| Member Profile | Shared profile/activity surfaces, participation metric cards and activity loading/error states |
+| Rehearsals / Calendar | Shared rehearsal status chips and calendar empty state |
+| Setlists / Templates | Shared search, access/status labels, surface cards, empty/loading/error feedback and dialog states |
+| Offline Workspace | Shared offline status chip and surface card, preserving cached read-only behavior |
+| Song Chart | Shared performance-settings surface, chart-loading, chart-error and empty-chart feedback |
 | Authentication | Labeled fields, validation, primary action, loading and recovery feedback |
 
 ## 22. Regression and release checklist
