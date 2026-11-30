@@ -14,7 +14,8 @@
         "Make Guest access read-only in Team Chat and the shared Files library while retaining access to view conversations and attachments.",
         "Allow only collaborative roles to send messages, add reactions, upload attachments, create conversations, and respond to service or rehearsal assignments.",
         "Enforce role permissions in Supabase row-level security, Storage policies, and authenticated conversation functions—not only in the Android interface.",
-        "Give organization Administrators full group administration access while preserving group owner protection and existing Song Leader compatibility."
+        "Give organization Administrators full group administration access while preserving group owner protection and existing Song Leader compatibility.",
+        "Allow Administrators to rename and remove shared files uploaded by any team member."
       ]
     },
     {
