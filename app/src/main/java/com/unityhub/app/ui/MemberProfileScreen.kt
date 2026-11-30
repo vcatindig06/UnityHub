@@ -1,5 +1,12 @@
 package com.unityhub.app.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubMetricCard
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -127,40 +134,28 @@ fun MemberProfileScreen(
 
         if (loading && profile == null) {
             item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CircularProgressIndicator()
-                    Text("Loading member activity", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                UnityHubLoadingState(
+                    label = "Loading member activity",
+                    modifier = Modifier.padding(vertical = 24.dp),
+                    centered = true
+                )
             }
         }
 
         if (error.isNotBlank()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(error, color = MaterialTheme.colorScheme.onErrorContainer)
-                        TextButton(onClick = { reload() }, enabled = !loading) {
-                            Text("Try again")
-                        }
-                    }
-                }
+                UnityHubInlineFeedback(
+                    message = error,
+                    tone = com.unityhub.app.ui.components.UnityHubFeedbackTone.Error,
+                    actionLabel = "Try again",
+                    onAction = { reload() }
+                )
             }
         }
 
         profile?.let { data ->
             item {
-                Card(shape = RoundedCornerShape(16.dp)) {
+                UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -301,34 +296,18 @@ private fun MemberProfileMetricCard(
     value: Int,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                value.toString(),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
+    UnityHubMetricCard(
+        label = label,
+        value = value.toString(),
+        modifier = modifier
+    )
 }
 
 @Composable
 private fun MemberServiceActivityCard(activity: MemberServiceActivity) {
-    Card(shape = RoundedCornerShape(14.dp)) {
+    UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text(activity.serviceTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -353,9 +332,9 @@ private fun MemberServiceActivityCard(activity: MemberServiceActivity) {
 
 @Composable
 private fun MemberRehearsalActivityCard(activity: MemberRehearsalActivity) {
-    Card(shape = RoundedCornerShape(14.dp)) {
+    UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text(activity.rehearsalTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
