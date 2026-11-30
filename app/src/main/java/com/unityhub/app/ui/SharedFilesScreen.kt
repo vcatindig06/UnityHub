@@ -222,7 +222,9 @@ fun SharedFilesScreen(
     }
 
     fun saveFileChanges() {
+        if (!canParticipate) return
         val file = editingFile ?: return
+        if (role != "admin" && !SharedFilePreviewRules.canManage(file, userId)) return
         scope.launch {
             savingFile = true
             errorMessage = ""
@@ -230,7 +232,6 @@ fun SharedFilesScreen(
             try {
                 fileRepository.updateSharedLibraryFile(
                     fileId = file.id,
-                    uploaderId = userId,
                     fileName = editFileName,
                     category = SharedFileCategory.fromKey(editCategory)
                 )
@@ -250,6 +251,7 @@ fun SharedFilesScreen(
     fun deletePendingFile() {
         if (!canParticipate) return
         val file = pendingDelete ?: return
+        if (role != "admin" && !SharedFilePreviewRules.canManage(file, userId)) return
         scope.launch {
             deletingFileId = file.id
             errorMessage = ""
@@ -257,7 +259,6 @@ fun SharedFilesScreen(
             try {
                 fileRepository.deleteSharedLibraryFile(
                     fileId = file.id,
-                    uploaderId = userId,
                     storagePath = file.storagePath
                 )
                 files = fileRepository.loadSharedFiles(organizationId)
@@ -554,7 +555,7 @@ fun SharedFilesScreen(
                                     maxLines = 2
                                 )
                             }
-                            if (canParticipate && SharedFilePreviewRules.canManage(file, userId)) {
+                            if (canParticipate && (role == "admin" || SharedFilePreviewRules.canManage(file, userId))) {
                                 Box {
                                     IconButton(onClick = { fileMenuId = file.id }) {
                                         Icon(
