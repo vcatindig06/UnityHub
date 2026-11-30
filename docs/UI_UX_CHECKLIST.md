@@ -19,6 +19,9 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Create a documented UI/UX component inventory in `docs/UI_UX_COMPONENT_INVENTORY.md`.
 - [x] Add reusable section headers, surface cards, status chips, inline feedback, empty states, loading states, search fields, primary buttons and accessible icon buttons.
 - [x] Apply the shared components to Home, Songs, Team, Notifications, Profile and Team Chat.
+- [x] Expand the shared library with metric cards, settings toggles, aligned info rows, filter chips, labeled fields and section dividers.
+- [x] Apply shared states and surfaces to Account Settings, Assignment Overview, Member Profile, Rehearsal Management and Calendar, Setlists, Service Templates, Offline Workspace and Song Chart.
+- [x] Expose shared section headers as accessible headings and keep filter chips at a 48 dp minimum touch height.
 - [x] Keep the existing brand palette, Material 3 theme, typography, shapes, light/dark modes and font scaling.
 - [x] Make Profile the fourth core bottom destination; keep Community available from the top app bar as a secondary destination.
 - [ ] Manually verify the updated navigation and shared components on a physical Android device.
