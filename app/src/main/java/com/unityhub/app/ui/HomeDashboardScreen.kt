@@ -57,6 +57,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.work.WorkInfo
+import com.unityhub.app.data.CommunityFeatureRepository
+import com.unityhub.app.data.ChurchProfileDto
+import com.unityhub.app.data.ChurchServiceScheduleDto
 import com.unityhub.app.data.MyServiceAssignment
 import com.unityhub.app.data.OfflineServiceCache
 import com.unityhub.app.data.PendingServiceAssignmentResponseQueue
@@ -95,6 +98,7 @@ fun HomeDashboardScreen(
     onOpenRehearsal: (String) -> Unit,
     onRefreshWorkspace: () -> Unit = {},
     onOpenTeam: () -> Unit = {},
+    onOpenChurch: () -> Unit = {},
     onAddSong: () -> Unit = {},
     onCreateSetlist: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -104,6 +108,7 @@ fun HomeDashboardScreen(
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
     val songRepository = remember { SongRepository(SupabaseClientProvider.client) }
     val setlistRepository = remember { SongSetlistRepository(SupabaseClientProvider.client) }
+    val communityRepository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val context = LocalContext.current
     val offlineServiceCache = remember(context) { OfflineServiceCache(context) }
     val responseQueue = remember(context) { PendingServiceAssignmentResponseQueue(context) }
@@ -129,6 +134,22 @@ fun HomeDashboardScreen(
     var decliningAssignment by remember { mutableStateOf<MyServiceAssignment?>(null) }
     var errorMessage by remember { mutableStateOf("") }
     var assignmentErrorMessage by remember { mutableStateOf("") }
+    var churchProfile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
+    var churchSchedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
+    var churchInformationLoading by remember(organizationId) { mutableStateOf(true) }
+
+    LaunchedEffect(organizationId) {
+        churchInformationLoading = true
+        try {
+            churchProfile = communityRepository.loadChurchProfile(organizationId)
+            churchSchedules = communityRepository.loadServiceSchedules(organizationId)
+        } catch (_: Exception) {
+            churchProfile = null
+            churchSchedules = emptyList()
+        } finally {
+            churchInformationLoading = false
+        }
+    }
 
     fun refreshGettingStarted() {
         if (gettingStartedLoading) return
@@ -429,6 +450,39 @@ fun HomeDashboardScreen(
                     )
                     if (isAdmin) {
                         DashboardMetric("Requests", pendingCount.toString(), Modifier.weight(1f), emphasize = pendingCount > 0)
+                    }
+                }
+            }
+        }
+
+        if (!churchInformationLoading && (
+                !churchProfile?.shortDescription.isNullOrBlank() || churchSchedules.isNotEmpty()
+            )
+        ) {
+            item {
+                UnityHubSurfaceCard(
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpenChurch() },
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("My Church", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = onOpenChurch) { Text("Details") }
+                        }
+                        churchProfile?.shortDescription?.takeIf(String::isNotBlank)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall)
+                        }
+                        churchSchedules.firstOrNull()?.let { schedule ->
+                            Text(
+                                homeChurchServiceLabel(schedule),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -966,4 +1020,17 @@ private fun dashboardRoleLabel(role: String?): String = when (role) {
     "viewer" -> "Guest"
     "team_member" -> "Team Member"
     else -> "Team Member"
+}
+
+
+private fun homeChurchServiceLabel(schedule: ChurchServiceScheduleDto): String {
+    val weekday = runCatching {
+        java.time.DayOfWeek.of(schedule.dayOfWeek)
+            .getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())
+    }.getOrDefault("Weekly")
+    val time = runCatching {
+        LocalTime.parse(schedule.startTime)
+            .format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+    }.getOrDefault(schedule.startTime)
+    return "Next regular service · " + weekday + " · " + time + " · " + schedule.timeZone
 }
