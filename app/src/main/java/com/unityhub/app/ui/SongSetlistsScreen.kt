@@ -43,7 +43,6 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
@@ -739,6 +738,10 @@ fun SongSetlistsScreen(
                             targetValue = if (isDragged) 16.dp else 1.dp,
                             label = "setlistDraggedElevation"
                         )
+                        var dragOrder by remember(item.id) { mutableStateOf(selectedItems.toList()) }
+                        var originalItems by remember(item.id) { mutableStateOf(selectedItems.toList()) }
+                        var originalOrder by remember(item.id) { mutableStateOf(selectedItems.map { it.id }) }
+                        var draggedCenterY by remember(item.id) { mutableStateOf(0f) }
                         Card(
                             modifier = Modifier
                                 .animateItem()
@@ -751,66 +754,55 @@ fun SongSetlistsScreen(
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (canManage) Modifier.pointerInput(item.id) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = { touchOffset ->
+                                                    draggedItemId = item.id
+                                                    dragOrder = selectedItems.toList()
+                                                    originalItems = dragOrder
+                                                    originalOrder = dragOrder.map { it.id }
+                                                    val info = setlistListState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.id }
+                                                    draggedCenterY = (info?.offset ?: 0) + touchOffset.y
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    draggedCenterY += dragAmount.y
+                                                    val targetInfo = setlistListState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                                                        draggedCenterY >= info.offset && draggedCenterY <= info.offset + info.size
+                                                    }
+                                                    val targetId = targetInfo?.key as? String
+                                                    val fromIndex = dragOrder.indexOfFirst { it.id == item.id }
+                                                    val targetIndex = dragOrder.indexOfFirst { it.id == targetId }
+                                                    if (fromIndex >= 0 && targetIndex >= 0 && fromIndex != targetIndex) {
+                                                        val reordered = dragOrder.toMutableList()
+                                                        val moved = reordered.removeAt(fromIndex)
+                                                        reordered.add(targetIndex, moved)
+                                                        dragOrder = reordered
+                                                        selectedItems = reordered
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    draggedItemId = null
+                                                    if (dragOrder.map { it.id } != originalOrder) {
+                                                        performAction({
+                                                            repository.reorderItems(currentSetlist.id, organizationId, dragOrder.map { it.id })
+                                                        })
+                                                    }
+                                                },
+                                                onDragCancel = {
+                                                    selectedItems = originalItems
+                                                    draggedItemId = null
+                                                }
+                                            )
+                                        } else Modifier
+                                    )
+                                    .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                if (canManage) {
-                                    var dragOrder by remember(item.id) {
-                                        mutableStateOf(selectedItems.toMutableList())
-                                    }
-                                    var originalItems by remember(item.id) {
-                                        mutableStateOf(selectedItems.toList())
-                                    }
-                                    var originalOrder by remember(item.id) {
-                                        mutableStateOf(selectedItems.map { it.id })
-                                    }
-                                    var draggedCenterY by remember(item.id) {
-                                        mutableStateOf(0f)
-                                    }
-                                    Icon(
-                                        Icons.Default.DragHandle,
-                                        contentDescription = "Hold and drag to reorder",
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .pointerInput(item.id) {
-                                                detectDragGesturesAfterLongPress(
-                                                    onDragStart = { touchOffset ->
-                                                        draggedItemId = item.id
-                                                        dragOrder = selectedItems.toMutableList()
-                                                        originalItems = dragOrder.toList()
-                                                        originalOrder = dragOrder.map { it.id }
-                                                        val info = setlistListState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.id }
-                                                        draggedCenterY = (info?.offset ?: 0) + touchOffset.y
-                                                    },
-                                                    onDrag = { change, dragAmount ->
-                                                        change.consume()
-                                                        draggedCenterY += dragAmount.y
-                                                        val targetInfo = setlistListState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
-                                                            draggedCenterY >= info.offset && draggedCenterY <= info.offset + info.size
-                                                        }
-                                                        val targetId = targetInfo?.key as? String
-                                                        val fromIndex = dragOrder.indexOfFirst { it.id == item.id }
-                                                        val targetIndex = dragOrder.indexOfFirst { it.id == targetId }
-                                                        if (fromIndex >= 0 && targetIndex >= 0 && fromIndex != targetIndex) {
-                                                            val moved = dragOrder.removeAt(fromIndex)
-                                                            dragOrder.add(targetIndex, moved)
-                                                            selectedItems = dragOrder.toList()
-                                                        }
-                                                    },
-                                                    onDragEnd = {
-                                                        draggedItemId = null
-                                                        if (dragOrder.map { it.id } != originalOrder) {
-                                                            performAction({
-                                                                repository.reorderItems(currentSetlist.id, organizationId, dragOrder.map { it.id })
-                                                            })
-                                                        }
-                                                    },
-                                                    onDragCancel = { selectedItems = originalItems; draggedItemId = null }
-                                                )
-                                            }
-                                    )
-                                }
                                 Text(
                                     (index + 1).toString().padStart(2, '0'),
                                     color = MaterialTheme.colorScheme.primary,
