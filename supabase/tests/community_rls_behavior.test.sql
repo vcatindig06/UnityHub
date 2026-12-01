@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(15);
 
 -- Deterministic fixtures are created by the migration owner before switching
 -- to the authenticated role, so the assertions exercise actual RLS policies.
