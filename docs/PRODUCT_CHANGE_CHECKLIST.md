@@ -310,4 +310,17 @@ See [docs/RELEASE_QA_NOTES.md](RELEASE_QA_NOTES.md) for the production database 
 - [ ] Complete resolved/transitive dependency license inventory and jurisdiction-specific Terms review.
 - [ ] Exercise the in-app test updater on a physical device after installing the signed PR bootstrap APK.
 
-CI is green, but PR #74 remains a draft and release QA remains open until the above gates are complete. No production database migration or stable update publication was performed.
+The Android workflow run cited above validates the earlier head only. The zero-cost SQL harness and follow-up Practice Mode fixes are newer changes and still require a fresh passing CI run. PR #74 remains a draft and release QA remains open until the outstanding database, physical-device, license, legal, and updater checks are complete. No production database migration or stable update publication was performed.
+
+
+| M16 — Zero-cost Community database validation | Run the Community migration and pgTAP suite in an ephemeral Supabase-compatible PostgreSQL service inside the existing Android PR workflow; do not create a paid Supabase branch or touch production | Implemented in PR #74; first harness attempt exposed an unrelated historical push-notification migration dependency and was corrected to apply only the Community migration; integrated workflow result pending | [Android workflow](../.github/workflows/android-build.yml) |
+
+### M16 — Zero-cost Community database validation
+
+- 2026-12-01 — Supabase development branches would incur hourly compute charges, so the staging approach was replaced with an ephemeral PostgreSQL service in GitHub Actions. The first run correctly failed before Community migration execution because the harness replayed an unrelated historical FCM migration that expects the existing `public.notifications` table. The workflow now applies only the Community migration to a clean, explicitly bootstrapped baseline and runs the Community pgTAP suite. The SQL job was consolidated into the already-existing Android PR workflow to avoid duplicate CI jobs and unnecessary Actions minutes. This remains a disposable PostgreSQL compatibility test, not a hosted Supabase advisor run or proof of production-equivalent auth behavior. Latest execution is still pending; do not mark database validation complete until that job passes.
+
+| M17 — Song & Practice Mode QA | Strengthen tempo and YouTube URL tests; ensure metronome has visible start/stop controls, beat feedback, and never auto-resumes after process restoration | Code review found and fixed missing metronome UI; added edge-case unit tests and a device QA checklist; latest PR CI/device validation pending | [Song Practice QA](SONG_PRACTICE_QA.md) |
+
+### M17 — Song & Practice Mode QA
+
+- 2026-12-01 — Practice Mode contained a BPM timing engine and lifecycle stop logic but exposed no user-facing metronome transport. Added Start/Stop controls and a beat counter, preserved an always-available Stop action, displayed a clear unavailable-audio state, and changed playback state from saveable to transient so Android process restoration cannot unexpectedly restart audio. Expanded tests for supported YouTube URL variants/lookalike hosts, tap-tempo interval boundaries, and BPM clamping. Added a physical-device QA checklist for metronome timing, audio loop, YouTube playback, and PrintManager. The latest code changes still require a fresh passing Android CI run and physical-device checks. Release remains held.
