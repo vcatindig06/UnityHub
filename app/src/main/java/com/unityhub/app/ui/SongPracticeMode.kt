@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,13 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,6 +55,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.Locale
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubLabeledTextField
+import com.unityhub.app.ui.components.UnityHubPrimaryButton
+import com.unityhub.app.ui.components.UnityHubSectionChip
+import com.unityhub.app.ui.components.UnityHubSectionTone
+import com.unityhub.app.ui.components.UnityHubSurfaceCard
 
 @Composable
 fun SongPracticeModeDialog(
@@ -176,12 +181,12 @@ fun SongPracticeModeDialog(
                     TextButton(onClick = onDismiss) { Text("Done") }
                 }
 
-                Card(
+                UnityHubSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    contentPadding = PaddingValues(14.dp),
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Tempo", style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -453,11 +458,7 @@ private fun ReferenceAudioPlayer(url: String, modifier: Modifier = Modifier) {
                     enabled = durationMs > 0
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(
-                        selected = loopEnabled,
-                        onClick = { loopEnabled = !loopEnabled },
-                        label = { Text(if (loopEnabled) "Loop on" else "Loop off") }
-                    )
+                    UnityHubFilterChip(label = if (loopEnabled) "Loop on" else "Loop off", selected = loopEnabled, onClick = { loopEnabled = !loopEnabled })
                     OutlinedButton(onClick = {
                         loopStartMs = positionMs
                         hasLoopStart = true
