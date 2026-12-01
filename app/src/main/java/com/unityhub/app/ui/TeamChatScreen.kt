@@ -1787,8 +1787,10 @@ fun TeamChatScreen(
             confirmButton = {
                 TextButton(onClick = {
                     val conversationId = activeConversationId
-                    val currentGroup = conversations.firstOrNull { it.conversation.id == conversationId }
-                    val targetRole = currentGroup?.members?.firstOrNull {
+                    val currentGroup = conversations.firstOrNull {
+                        it.conversation.id == conversationId
+                    } ?: return@TextButton
+                    val targetRole = currentGroup.members.firstOrNull {
                         it.userId == memberToRemove.userId
                     }?.memberRole ?: return@TextButton
                     val actorRole = if (role?.trim()?.lowercase() == "admin") "owner"
