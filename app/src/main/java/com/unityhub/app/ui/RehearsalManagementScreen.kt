@@ -1587,7 +1587,7 @@ private fun RehearsalRosterSummaryCard(
 }
 
 @Composable
-private fun RehearsalAssignmentCard(
+internal fun RehearsalAssignmentCard(
     assignment: RehearsalAssignmentDto,
     memberName: String,
     canManage: Boolean,
