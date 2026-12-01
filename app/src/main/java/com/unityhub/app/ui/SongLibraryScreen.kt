@@ -39,9 +39,9 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -200,7 +200,7 @@ fun SongLibraryScreen(
                     songs = cached.songs
                     favoriteSongIds = emptySet()
                     favoriteFilter = false
-                    favoriteError = "Favorites are available when you are online."
+                    favoriteError = "Bookmarks are available when you are online."
                     lastSyncedAtMillis = cached.syncedAtMillis
                     usingOfflineCopy = true
                     if (songs.isEmpty()) {
@@ -215,7 +215,7 @@ fun SongLibraryScreen(
                         favoriteSongIds = runCatching {
                             repository.loadFavoriteSongIds(userId)
                         }.getOrElse {
-                            favoriteError = "Your favorites could not be loaded. Check your connection and refresh."
+                            favoriteError = "Your bookmarks could not be loaded. Check your connection and refresh."
                             emptySet()
                         }
                         lastSyncedAtMillis = runCatching {
@@ -227,7 +227,7 @@ fun SongLibraryScreen(
                             songs = cached.songs
                             favoriteSongIds = emptySet()
                             favoriteFilter = false
-                            favoriteError = "Favorites are unavailable while using an offline copy."
+                            favoriteError = "Bookmarks are unavailable while using an offline copy."
                             lastSyncedAtMillis = cached.syncedAtMillis
                             usingOfflineCopy = true
                         } else {
@@ -625,7 +625,7 @@ fun SongLibraryScreen(
                             selected = favoriteFilter,
                             onClick = { favoriteFilter = true },
                             enabled = !usingOfflineCopy,
-                            label = "Favorites (" + favoriteCount + ")"
+                            label = "Bookmarks (" + favoriteCount + ")"
                         )
                     }
                     Row(
@@ -693,13 +693,13 @@ fun SongLibraryScreen(
                     UnityHubEmptyState(
                         title = when {
                             songs.isEmpty() -> "Your song library is empty"
-                            favoriteFilter -> "No favorite songs yet"
+                            favoriteFilter -> "No bookmarked songs yet"
                             else -> "No matching songs"
                         },
                         description = when {
                             songs.isEmpty() && canEdit -> "Add a song manually or import a ChordPro file to start building your team's chart library."
                             songs.isEmpty() -> "A song editor or administrator can add songs for your team."
-                            favoriteFilter -> "Tap the star beside any song to save it to your personal favorites."
+                            favoriteFilter -> "Tap the bookmark icon beside any song to save it to your bookmarks."
                             else -> "Try another title, artist, key, or time signature."
                         },
                         actionLabel = if (songs.isEmpty() && canEdit) "Add song" else null,
@@ -767,14 +767,14 @@ fun SongLibraryScreen(
                                 ) {
                                     if (song.id in favoriteSongIds) {
                                         Icon(
-                                            Icons.Filled.Star,
-                                            contentDescription = "Remove " + song.title + " from favorites",
+                                            Icons.Filled.Bookmark,
+                                            contentDescription = "Remove bookmark from " + song.title,
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     } else {
                                         Icon(
-                                            Icons.Outlined.StarBorder,
-                                            contentDescription = "Add " + song.title + " to favorites"
+                                            Icons.Outlined.BookmarkBorder,
+                                            contentDescription = "Bookmark " + song.title
                                         )
                                     }
                                 }
