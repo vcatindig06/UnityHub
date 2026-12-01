@@ -30,8 +30,8 @@ internal object CommunityEventsCacheRules {
     }
 
     /** Cache only organization-wide published events; never retain drafts or restricted events. */
-    fun cacheableEvents(events: List<ChurchEventDto>): List<ChurchEventDto> =
-        events.filter { it.status == "published" && it.audience == "organization" }
+    fun cacheableEvents(events: List<ChurchEventDto>, organizationId: String): List<ChurchEventDto> =
+        events.filter { it.organizationId == organizationId && it.status == "published" && it.audience == "organization" }
 }
 
 /**
@@ -71,7 +71,7 @@ class CommunityEventsCache(context: Context) {
         if (userId.isBlank() || organizationId.isBlank()) return
         val key = key(userId, organizationId)
         val safeSnapshot = snapshot.copy(
-            events = CommunityEventsCacheRules.cacheableEvents(snapshot.events)
+            events = CommunityEventsCacheRules.cacheableEvents(snapshot.events, organizationId)
         )
         preferences.edit()
             .putString("${key}_snapshot", json.encodeToString(safeSnapshot))
