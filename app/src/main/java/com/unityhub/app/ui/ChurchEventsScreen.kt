@@ -221,7 +221,7 @@ fun ChurchEventsScreen(
                 title = "Events",
                 supportingText = "Discover church events and manage your responses.",
                 actionLabel = if (canManage) "Create" else null,
-                onAction = if (canManage) ({ createDialogOpen = true }) else null
+                onAction = { createDialogOpen = true }
             )
         }
         item {
