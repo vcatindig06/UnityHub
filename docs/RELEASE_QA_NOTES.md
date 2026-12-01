@@ -160,3 +160,15 @@ The first disposable SQL attempt failed because the harness replayed an unrelate
 Practice Mode review found that the metronome timing engine existed without a user-facing Start/Stop control. That gap is fixed in the PR. The UI now reports beat count and a clear unavailable-audio state, keeps Stop enabled if tempo state changes, and does not persist the running flag across process recreation. Unit tests were expanded for tempo boundaries, BPM clamping, and YouTube URL host/format validation. Physical-device audio timing, YouTube, and PrintManager verification remains open.
 
 **Release decision remains: NOT READY FOR PRODUCTION RELEASE.** PR #74 remains open/draft. No Community migration was deployed to production, no stable update was published, and no release was created.
+
+
+## 14. Setlist & Services follow-up — 2026-12-01
+
+Code review found and corrected two consistency/reliability issues:
+
+- Setlist drag reorder was optimistic. If the repository write failed, the reordered list remained visible even though the server had not accepted it. The failure path now restores the original server-confirmed order before showing the error.
+- Completed service plans used the Success semantic in list cards but Warning in calendar cards/markers. Completed now consistently uses Success in both locations; Cancelled remains Error and Draft remains Neutral.
+
+A dedicated [Setlist & Services QA checklist](SONG_PRACTICE_QA.md) covers physical-device checks for drag/drop, reorder failure recovery, setlist management, service calendar navigation, status semantics, offline safety, rehearsal roles, Back navigation, and accessibility. (The checklist is stored at `docs/SETLIST_SERVICES_QA.md`.)
+
+These are code-level fixes only. Latest Android CI must pass after the changes, and physical-device verification remains outstanding. No production migration, merge, stable update publication, or release was performed.
