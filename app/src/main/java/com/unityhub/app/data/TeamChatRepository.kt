@@ -204,18 +204,31 @@ internal object TeamChatRules {
     }
 }
 
+/**
+ * Client-side group moderation rules. Supabase RLS and RPC checks remain the
+ * authorization boundary; unknown or malformed roles must never expose actions.
+ */
 internal object GroupChatPermissionRules {
-    fun canManageMembers(actorRole: String): Boolean =
-        actorRole == "owner" || actorRole == "moderator"
+    private val removableMemberRoles = setOf("member", "moderator")
 
-    fun canRemoveMember(actorRole: String, targetRole: String): Boolean =
-        targetRole != "owner" && (
-            actorRole == "owner" ||
-                (actorRole == "moderator" && targetRole == "member")
-            )
+    fun canManageMembers(actorRole: String): Boolean =
+        normalize(actorRole) in setOf("owner", "moderator")
+
+    fun canRemoveMember(actorRole: String, targetRole: String): Boolean {
+        val actor = normalize(actorRole)
+        val target = normalize(targetRole)
+        return when (actor) {
+            "owner" -> target in removableMemberRoles
+            "moderator" -> target == "member"
+            else -> false
+        }
+    }
 
     fun canChangeMemberRole(actorRole: String, targetRole: String): Boolean =
-        actorRole == "owner" && targetRole != "owner"
+        normalize(actorRole) == "owner" &&
+            normalize(targetRole) in removableMemberRoles
+
+    private fun normalize(role: String): String = role.trim().lowercase()
 }
 
 @OptIn(SupabaseExperimental::class)
