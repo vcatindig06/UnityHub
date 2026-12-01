@@ -638,71 +638,13 @@ fun SongSetlistsScreen(
                 )
             }
             if (canManage) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { setlistArtworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
-                        enabled = !saving,
-                        modifier = Modifier.weight(1f)
-                    ) { Text(if (currentSetlist.artworkPath.isNullOrBlank()) "Add cover image" else "Change cover image") }
-                    if (!currentSetlist.artworkPath.isNullOrBlank()) {
-                        TextButton(
-                            onClick = { performAction({ artworkRepository.updateSetlistArtwork(organizationId, currentSetlist.id, null) }, selectIdAfter = currentSetlist.id) },
-                            enabled = !saving
-                        ) { Text("Remove") }
-                    }
-                }
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (canManage) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = ::openAddSongsDialog, enabled = !saving, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.PlaylistAdd, contentDescription = null)
-                            Text("Add songs", maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                setlistNameDraft = currentSetlist.name
-                                setlistDescriptionDraft = currentSetlist.description
-                                renameDialogOpen = true
-                            },
-                            enabled = !saving,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null)
-                            Text("Edit")
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                duplicateNameDraft = currentSetlist.name + " (copy)"
-                                duplicateDialogOpen = true
-                            },
-                            enabled = !saving,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null)
-                            Text("Duplicate", maxLines = 1)
-                        }
-                        IconButton(onClick = { deleteCandidate = currentSetlist }, enabled = !saving) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete setlist", tint = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = {
-                            duplicateNameDraft = currentSetlist.name + " (copy)"
-                            duplicateDialogOpen = true
-                        },
-                        enabled = !saving,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = null)
-                        Text("Duplicate")
-                    }
+                Button(
+                    onClick = ::openAddSongsDialog,
+                    enabled = !saving,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+                ) {
+                    Icon(Icons.Default.PlaylistAdd, contentDescription = null)
+                    Text("Add songs", maxLines = 1)
                 }
             }
 
