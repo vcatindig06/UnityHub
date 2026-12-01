@@ -10,12 +10,9 @@ import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
 private const val MAX_CHORDPRO_CHARACTERS = 1_048_576
-private const val MAX_REFERENCE_AUDIO_BYTES = 30 * 1024 * 1024
-private const val SONG_MEDIA_BUCKET = "song-media"
-private val SUPPORTED_REFERENCE_AUDIO_MIME_TYPES = setOf(
-    "audio/mpeg", "audio/mp3", "audio/mp4", "audio/aac",
-    "audio/wav", "audio/x-wav", "audio/ogg"
-)
+private const val MAX_REFERENCE_AUDIO_BYTES = 20 * 1024 * 1024
+private const val SONG_MEDIA_BUCKET = "song-reference-audio"
+private val SUPPORTED_REFERENCE_AUDIO_MIME_TYPES = setOf("audio/mpeg", "audio/mp3")
 
 @Serializable
 data class SongDto(
@@ -34,7 +31,7 @@ data class SongDto(
     @SerialName("updated_at") val updatedAt: String,
     @SerialName("reference_audio_path") val referenceAudioPath: String? = null,
     @SerialName("reference_youtube_url") val referenceYoutubeUrl: String? = null,
-    @SerialName("cover_image_path") val coverImagePath: String? = null
+    @SerialName("artwork_path") val artworkPath: String? = null
 )
 
 @Serializable
@@ -159,20 +156,13 @@ class SongRepository(private val client: SupabaseClient) {
     ): String {
         require(organizationId.isNotBlank() && songId.isNotBlank())
         require(bytes.isNotEmpty() && bytes.size <= MAX_REFERENCE_AUDIO_BYTES) {
-            "Choose an MP3 or audio file smaller than 30 MB."
+            "Choose an MP3 file smaller than 20 MB."
         }
         val normalizedMime = mimeType.lowercase().trim()
         require(normalizedMime in SUPPORTED_REFERENCE_AUDIO_MIME_TYPES) {
-            "Supported reference audio formats are MP3, M4A, AAC, WAV and OGG."
+            "Only MP3 reference recordings are supported by this team's media storage."
         }
-        val extension = when (normalizedMime) {
-            "audio/mpeg", "audio/mp3" -> "mp3"
-            "audio/mp4" -> "m4a"
-            "audio/aac" -> "aac"
-            "audio/wav", "audio/x-wav" -> "wav"
-            "audio/ogg" -> "ogg"
-            else -> error("Unsupported audio format.")
-        }
+        val extension = "mp3"
         val safeBaseName = fileName.substringBeforeLast('.', fileName)
             .replace(Regex("[^A-Za-z0-9_-]"), "_")
             .take(60)
