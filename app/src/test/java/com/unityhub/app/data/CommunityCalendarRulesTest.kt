@@ -93,6 +93,58 @@ class CommunityCalendarRulesTest {
     }
 
     @Test
+    fun spanningBlockHasStartContinuationAndEndDaySegments() {
+        val block = availabilityBlock(
+            startsAt = "2026-11-30T16:00:00Z",
+            endsAt = "2026-12-03T16:00:00Z"
+        )
+
+        assertEquals(
+            AvailabilityBlockDaySegment.START,
+            CommunityCalendarRules.availabilityBlockDaySegment(
+                block, LocalDate.of(2026, 12, 1), manila
+            )
+        )
+        assertEquals(
+            AvailabilityBlockDaySegment.CONTINUATION,
+            CommunityCalendarRules.availabilityBlockDaySegment(
+                block, LocalDate.of(2026, 12, 2), manila
+            )
+        )
+        assertEquals(
+            AvailabilityBlockDaySegment.END,
+            CommunityCalendarRules.availabilityBlockDaySegment(
+                block, LocalDate.of(2026, 12, 3), manila
+            )
+        )
+        assertNull(
+            CommunityCalendarRules.availabilityBlockDaySegment(
+                block, LocalDate.of(2026, 12, 4), manila
+            )
+        )
+    }
+
+    @Test
+    fun singleDayBlockIsNotShownOnTheDayAfterItsExclusiveEnd() {
+        val block = availabilityBlock(
+            startsAt = "2026-12-01T16:00:00Z",
+            endsAt = "2026-12-02T16:00:00Z"
+        )
+
+        assertEquals(
+            AvailabilityBlockDaySegment.SINGLE_DAY,
+            CommunityCalendarRules.availabilityBlockDaySegment(
+                block, LocalDate.of(2026, 12, 2), manila
+            )
+        )
+        assertNull(
+            CommunityCalendarRules.availabilityBlockDaySegment(
+                block, LocalDate.of(2026, 12, 3), manila
+            )
+        )
+    }
+
+    @Test
     fun leaveRequestShowsInclusiveLocalEndDateForExclusiveTimestamp() {
         val range = CommunityCalendarRules.inclusiveLocalDateRange(
             "2026-11-30T16:00:00Z",
