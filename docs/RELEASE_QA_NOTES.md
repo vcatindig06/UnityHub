@@ -181,3 +181,8 @@ The zero-cost SQL validation now includes a second pgTAP suite that executes que
 The behavioral suite contains 19 assertions and is invoked after the existing structural Community suite by the disposable PostgreSQL job in `.github/workflows/android-build.yml`. This is stronger than checking policy names/expressions alone. **The 19 new assertions are not yet confirmed passing in a completed CI run**; treat Community authorization as pending until that run succeeds. Hosted Supabase advisors, Storage authorization, session/account-switching behavior, and physical-device tests remain separate gates.
 
 No paid Supabase branch was created, no production migration was deployed, and no stable release was published.
+
+
+## 16. Community authorization CI remediation — 2026-12-01
+
+The first combined Community SQL run exposed a malformed pgTAP dollar-quoted statement in the new behavioral suite. It also reported three structural checks failing because the disposable Supabase-compatible bootstrap grants anonymous table privileges unless explicitly revoked. The PR now fixes the test quoting and adds `20261201150000_revoke_community_anon_table_privileges.sql`, revoking `PUBLIC` and `anon` from all seven Community tables while retaining authenticated access through the existing RLS policies. The workflow applies this follow-up migration before both suites. A new passing CI run is required; the previous run is failed and is not evidence of authorization sign-off.
