@@ -256,6 +256,7 @@ fun SongSetlistsScreen(
                 }
             }
         }
+    }
 
     LaunchedEffect(organizationId) {
         reloadData(selectedId = null, showLoader = true)
