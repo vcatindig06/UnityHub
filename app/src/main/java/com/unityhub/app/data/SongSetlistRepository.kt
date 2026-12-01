@@ -16,7 +16,8 @@ data class SongSetlistDto(
     @SerialName("created_by") val createdBy: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
-    @SerialName("artwork_path") val artworkPath: String? = null
+    @SerialName("artwork_path") val artworkPath: String? = null,
+    val instructions: String = ""
 )
 
 @Serializable
@@ -30,6 +31,7 @@ data class SongSetlistItemDto(
     @SerialName("key_signature") val keySignature: String = "",
     @SerialName("chordpro_snapshot") val chordproSnapshot: String = "",
     @SerialName("item_order") val itemOrder: Int,
+    val notes: String = "",
     @SerialName("created_at") val createdAt: String
 )
 
@@ -39,7 +41,22 @@ private data class NewSongSetlist(
     @SerialName("organization_id") val organizationId: String,
     val name: String,
     val description: String,
-    @SerialName("created_by") val createdBy: String
+    @SerialName("created_by") val createdBy: String,
+    val instructions: String = ""
+)
+
+@Serializable
+private data class NewSongSetlistBookmark(
+    @SerialName("user_id") val userId: String,
+    @SerialName("setlist_id") val setlistId: String,
+    @SerialName("organization_id") val organizationId: String
+)
+
+@Serializable
+private data class SongSetlistBookmarkDto(
+    @SerialName("user_id") val userId: String,
+    @SerialName("setlist_id") val setlistId: String,
+    @SerialName("organization_id") val organizationId: String
 )
 
 @Serializable
@@ -51,13 +68,64 @@ private data class NewSongSetlistItem(
     val artist: String,
     @SerialName("key_signature") val keySignature: String,
     @SerialName("chordpro_snapshot") val chordproSnapshot: String,
-    @SerialName("item_order") val itemOrder: Int
+    @SerialName("item_order") val itemOrder: Int,
+    val notes: String = ""
 )
+
+internal enum class SongSetlistFilter { ALL, WITH_COVER, WITHOUT_COVER, FIVE_OR_MORE_SONGS, BOOKMARKED }
+internal enum class SongSetlistSort { RECENTLY_UPDATED, NAME, MOST_SONGS }
 
 internal object SongSetlistRules {
     const val MIN_SONGS = 2
     const val MAX_NAME_LENGTH = 100
     const val MAX_DESCRIPTION_LENGTH = 500
+    const val MAX_ITEM_NOTES_LENGTH = 500
+    const val MAX_INSTRUCTIONS_LENGTH = 1000
+
+    fun filterAndSort(
+        setlists: List<SongSetlistDto>,
+        songCounts: Map<String, Int>,
+        filter: SongSetlistFilter,
+        sort: SongSetlistSort,
+        bookmarkedSetlistIds: Set<String> = emptySet()
+    ): List<SongSetlistDto> {
+        val filtered = setlists.filter { setlist ->
+            when (filter) {
+                SongSetlistFilter.ALL -> true
+                SongSetlistFilter.WITH_COVER -> !setlist.artworkPath.isNullOrBlank()
+                SongSetlistFilter.WITHOUT_COVER -> setlist.artworkPath.isNullOrBlank()
+                SongSetlistFilter.FIVE_OR_MORE_SONGS -> (songCounts[setlist.id] ?: 0) >= 5
+                SongSetlistFilter.BOOKMARKED -> setlist.id in bookmarkedSetlistIds
+            }
+        }
+        return when (sort) {
+            SongSetlistSort.RECENTLY_UPDATED -> filtered.sortedWith(
+                compareByDescending<SongSetlistDto> { it.updatedAt }.thenBy { it.name.lowercase() }
+            )
+            SongSetlistSort.NAME -> filtered.sortedBy { it.name.lowercase() }
+            SongSetlistSort.MOST_SONGS -> filtered.sortedWith(
+                compareByDescending<SongSetlistDto> { songCounts[it.id] ?: 0 }
+                    .thenByDescending { it.updatedAt }
+                    .thenBy { it.name.lowercase() }
+            )
+        }
+    }
+
+    fun normalizeInstructions(value: String): String {
+        val normalized = value.trim()
+        require(normalized.length <= MAX_INSTRUCTIONS_LENGTH) {
+            "Setlist instructions must be $MAX_INSTRUCTIONS_LENGTH characters or fewer."
+        }
+        return normalized
+    }
+
+    fun normalizeItemNotes(value: String): String {
+        val normalized = value.trim()
+        require(normalized.length <= MAX_ITEM_NOTES_LENGTH) {
+            "Arrangement notes must be $MAX_ITEM_NOTES_LENGTH characters or fewer."
+        }
+        return normalized
+    }
 
     fun normalizeName(value: String): String {
         val normalized = value.trim().replace(Regex("\\s+"), " ")
@@ -81,6 +149,37 @@ internal object SongSetlistRules {
 }
 
 class SongSetlistRepository(private val client: SupabaseClient) {
+    suspend fun loadBookmarkedSetlistIds(
+        organizationId: String,
+        userId: String
+    ): Set<String> {
+        require(organizationId.isNotBlank() && userId.isNotBlank())
+        return client.from("setlist_bookmarks").select {
+            filter {
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+            }
+        }.decodeList<SongSetlistBookmarkDto>().mapTo(mutableSetOf()) { it.setlistId }
+    }
+
+    suspend fun addBookmark(organizationId: String, userId: String, setlistId: String) {
+        require(organizationId.isNotBlank() && userId.isNotBlank() && setlistId.isNotBlank())
+        client.from("setlist_bookmarks").insert(
+            NewSongSetlistBookmark(userId, setlistId, organizationId)
+        )
+    }
+
+    suspend fun removeBookmark(organizationId: String, userId: String, setlistId: String) {
+        require(organizationId.isNotBlank() && userId.isNotBlank() && setlistId.isNotBlank())
+        client.from("setlist_bookmarks").delete {
+            filter {
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+                eq("setlist_id", setlistId)
+            }
+        }
+    }
+
     suspend fun loadSetlists(organizationId: String): List<SongSetlistDto> {
         require(organizationId.isNotBlank())
         return client.from("song_setlists").select {
@@ -213,6 +312,26 @@ class SongSetlistRepository(private val client: SupabaseClient) {
         }
     }
 
+    suspend fun updateItemNotes(
+        itemId: String,
+        setlistId: String,
+        organizationId: String,
+        notes: String
+    ) {
+        require(itemId.isNotBlank() && setlistId.isNotBlank() && organizationId.isNotBlank())
+        val normalizedNotes = SongSetlistRules.normalizeItemNotes(notes)
+        client.from("song_setlist_items").update({
+            set("notes", normalizedNotes)
+        }) {
+            filter {
+                eq("id", itemId)
+                eq("setlist_id", setlistId)
+                eq("organization_id", organizationId)
+            }
+        }
+        touchSetlist(setlistId, organizationId)
+    }
+
     suspend fun removeItem(
         itemId: String,
         setlistId: String,
@@ -288,7 +407,8 @@ class SongSetlistRepository(private val client: SupabaseClient) {
                 organizationId = organizationId,
                 name = normalizedName,
                 description = source.description,
-                createdBy = userId
+                createdBy = userId,
+                instructions = source.instructions
             )
         )
         try {
@@ -304,7 +424,8 @@ class SongSetlistRepository(private val client: SupabaseClient) {
                         artist = item.artist,
                         keySignature = item.keySignature,
                         chordproSnapshot = item.chordproSnapshot,
-                        itemOrder = index
+                        itemOrder = index,
+                        notes = item.notes
                     )
                 }
             )
@@ -314,6 +435,37 @@ class SongSetlistRepository(private val client: SupabaseClient) {
         }
         return loadSetlists(organizationId).firstOrNull { it.id == newId }
             ?: error("The duplicate was saved but could not be loaded.")
+    }
+
+    suspend fun updateInstructions(setlistId: String, organizationId: String, instructions: String) {
+        require(setlistId.isNotBlank() && organizationId.isNotBlank())
+        val normalized = SongSetlistRules.normalizeInstructions(instructions)
+        client.from("song_setlists").update({
+            set("instructions", normalized)
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("id", setlistId)
+                eq("organization_id", organizationId)
+            }
+        }
+    }
+
+    suspend fun updateArtworkPath(
+        setlistId: String,
+        organizationId: String,
+        artworkPath: String?
+    ) {
+        require(setlistId.isNotBlank() && organizationId.isNotBlank())
+        client.from("song_setlists").update({
+            set("artwork_path", artworkPath)
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("id", setlistId)
+                eq("organization_id", organizationId)
+            }
+        }
     }
 
     suspend fun deleteSetlist(setlistId: String, organizationId: String) {
