@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.ChurchEventDto
 import com.unityhub.app.data.CommunityFeatureRepository
+import com.unityhub.app.data.CommunityEventsCache
+import com.unityhub.app.data.CommunityEventsSnapshot
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.ui.components.UnityHubEmptyState
@@ -62,6 +64,7 @@ fun ChurchEventsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
+    val eventsCache = remember(context) { CommunityEventsCache(context) }
     val zone = remember { ZoneId.systemDefault() }
     val canManage = role == "admin" || role == "worship_leader"
     val canRespond = TeamAccessRules.canParticipate(role)
@@ -71,6 +74,8 @@ fun ChurchEventsScreen(
     var loading by remember(organizationId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var showingCachedEvents by remember(organizationId, userId) { mutableStateOf(false) }
+    var cachedEventsAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
     var filter by rememberSaveable { mutableStateOf("upcoming") }
     var createDialogOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -91,16 +96,35 @@ fun ChurchEventsScreen(
         scope.launch {
             loading = true
             error = ""
+            if (events.isEmpty() && !showingCachedEvents) {
+                eventsCache.load(userId, organizationId)?.let { snapshot ->
+                    events = snapshot.events
+                    cachedEventsAtMillis = snapshot.savedAtMillis
+                    showingCachedEvents = true
+                }
+            }
             try {
                 val loadedEvents = repository.loadEvents(organizationId)
                 val loadedRsvps = repository.loadMyEventRsvps(organizationId, userId)
                 events = loadedEvents
+                val savedAt = System.currentTimeMillis()
+                eventsCache.saveScoped(
+                    userId,
+                    organizationId,
+                    CommunityEventsSnapshot(loadedEvents, savedAt)
+                )
+                cachedEventsAtMillis = savedAt
+                showingCachedEvents = false
                 myRsvps.clear()
                 loadedRsvps.forEach { myRsvps[it.eventId] = it.response }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                error = failure.message ?: "Events could not be loaded. Check your connection and retry."
+                error = if (showingCachedEvents) {
+                    "Showing saved church events. Connect to refresh the list."
+                } else {
+                    failure.message ?: "Events could not be loaded. Check your connection and retry."
+                }
             } finally {
                 loading = false
             }
@@ -192,8 +216,21 @@ fun ChurchEventsScreen(
             try {
                 repository.saveEventRsvp(organizationId, event.id, userId, response)
                 myRsvps[event.id] = response
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
-                error = failure.message ?: "Your RSVP could not be saved."
+                // A network interruption can happen after the server committed the RSVP.
+                // Re-read this user's row before telling them the action failed.
+                val confirmedResponse = runCatching {
+                    repository.loadMyEventRsvps(organizationId, userId)
+                        .firstOrNull { it.eventId == event.id }
+                }.getOrNull()
+                if (confirmedResponse?.response == response) {
+                    myRsvps[event.id] = response
+                    error = "Your response was saved and has been checked with the server."
+                } else {
+                    error = failure.message ?: "Your RSVP could not be confirmed. Your previous response is unchanged."
+                }
             } finally {
                 saving = false
             }
@@ -238,6 +275,16 @@ fun ChurchEventsScreen(
                 }
             }
         }
+        if (showingCachedEvents && cachedEventsAtMillis != null) {
+            item {
+                Text(
+                    "Offline copy · last updated " + java.text.DateFormat.getDateTimeInstance()
+                        .format(java.util.Date(cachedEventsAtMillis!!)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         if (error.isNotBlank()) {
             item {
                 UnityHubInlineFeedback(
@@ -248,7 +295,7 @@ fun ChurchEventsScreen(
                 )
             }
         }
-        if (loading) {
+        if (loading && !showingCachedEvents) {
             item { UnityHubLoadingState(label = "Loading events") }
         } else if (filtered.isEmpty()) {
             item {
