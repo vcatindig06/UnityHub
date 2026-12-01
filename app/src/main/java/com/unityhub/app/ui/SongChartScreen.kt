@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongArtworkRepository
+import com.unityhub.app.data.SongPdfExporter
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.data.SongPracticeRules
 import com.unityhub.app.domain.chordpro.ChordProLine
@@ -235,6 +236,40 @@ fun SongChartScreen(
         SongPracticeRules.sections(document?.lines.orEmpty())
     }
 
+    val pdfExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val parsedDocument = document
+        if (uri != null && parsedDocument != null) {
+            chartScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            SongPdfExporter.write(
+                                title = song.title,
+                                artist = song.artist,
+                                key = displayKey,
+                                tempo = displayTempo,
+                                timeSignature = displayTimeSignature,
+                                document = parsedDocument,
+                                transpose = transpose,
+                                output = output
+                            )
+                        } ?: error("The selected PDF file could not be created.")
+                    }
+                }.onSuccess {
+                    Toast.makeText(context, "Song chart PDF exported.", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(
+                        context,
+                        it.message ?: "The song chart PDF could not be exported.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -287,6 +322,18 @@ fun SongChartScreen(
                 }
                 TextButton(onClick = { practiceModeOpen = true }) {
                     Text("Practice")
+                }
+                TextButton(
+                    onClick = {
+                        val fileName = song.title
+                            .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                            .trim('_')
+                            .ifBlank { "UnityHub_Song" }
+                        pdfExportLauncher.launch("$fileName.pdf")
+                    },
+                    enabled = !isParsingDocument && document?.lines?.isNotEmpty() == true
+                ) {
+                    Text("PDF")
                 }
                 if (song.chordpro.isNotBlank()) {
                     IconButton(onClick = {
