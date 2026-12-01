@@ -59,7 +59,6 @@ import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
 import com.unityhub.app.ui.components.UnityHubLabeledTextField
-import com.unityhub.app.ui.components.UnityHubPrimaryButton
 import com.unityhub.app.ui.components.UnityHubSectionChip
 import com.unityhub.app.ui.components.UnityHubSectionTone
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
@@ -116,8 +115,8 @@ fun SongPracticeModeDialog(
                                 val count = input.read(buffer)
                                 if (count < 0) break
                                 total += count
-                                require(total <= 30 * 1024 * 1024) {
-                                    "Reference audio must be 30 MB or smaller."
+                                require(total <= 20 * 1024 * 1024) {
+                                    "Reference MP3 must be 20 MB or smaller."
                                 }
                                 output.write(buffer, 0, count)
                             }
@@ -249,7 +248,7 @@ fun SongPracticeModeDialog(
                         Text("Preparing your saved audio…", modifier = Modifier.padding(start = 10.dp))
                     }
                     else -> Text(
-                        "Upload an MP3 or supported audio file to play and loop it alongside the chart.",
+                        "Upload an MP3 reference recording (up to 20 MB) to play and loop it alongside the chart.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
