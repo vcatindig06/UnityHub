@@ -5,6 +5,8 @@ import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
 import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubSectionChip
+import com.unityhub.app.ui.components.UnityHubSectionTone
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -33,8 +35,6 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -259,19 +259,18 @@ fun SongChartScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             practiceSections.forEach { section ->
-                                val sectionColor = when (section.label.substringBefore(' ').lowercase()) {
-                                    "verse", "intro", "outro" -> MaterialTheme.colorScheme.primaryContainer
-                                    "chorus", "pre-chorus" -> MaterialTheme.colorScheme.secondaryContainer
-                                    else -> MaterialTheme.colorScheme.tertiaryContainer
+                                val sectionTone = when (section.label.substringBefore(' ').lowercase()) {
+                                    "verse", "intro", "outro" -> UnityHubSectionTone.Primary
+                                    "chorus", "pre-chorus" -> UnityHubSectionTone.Secondary
+                                    else -> UnityHubSectionTone.Tertiary
                                 }
-                                FilterChip(
-                                    selected = false,
+                                UnityHubSectionChip(
+                                    label = section.label,
+                                    tone = sectionTone,
                                     onClick = {
                                         autoScrollEnabled = false
                                         chartScope.launch { listState.animateScrollToItem(2 + section.firstLineIndex) }
-                                    },
-                                    label = { Text(section.label) },
-                                    colors = FilterChipDefaults.filterChipColors(containerColor = sectionColor)
+                                    }
                                 )
                             }
                         }
