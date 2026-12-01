@@ -241,7 +241,7 @@
 | M9 — Legal & Policies | Apache-2.0, Terms, Notice, in-app legal viewer | Implemented in PR #74; Terms remain a legal-review draft | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M10 — Release QA | RLS review, migration verification, accessibility, physical-device QA, debug artifact, legal review | **Release held by product owner.** Staging RLS and physical-device QA remain blocked; no production migration | [QA notes](RELEASE_QA_NOTES.md) |
 | M11 — Community calendar correctness | Multi-day availability, month-edge overlap, exclusive-end date semantics, timezone-safe validation | Implemented with automated regression tests; Android CI passed | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
-| M12 — Community offline read reliability | Account-scoped church snapshots, cache expiry, stale-data labels, safe online-only writes | My Church read snapshot implemented; automated tests and Android CI pending | [Offline behavior](OFFLINE_RESPONSES.md) |
+| M12 — Community offline read reliability | Account-scoped church and public-event snapshots, cache expiry, stale-data labels, safe online-only writes and RSVP reconciliation | My Church cache CI passed; Events cache and RSVP recovery implemented; validation pending | [Offline behavior](OFFLINE_RESPONSES.md) |
 
 ### Milestone notes
 
@@ -267,3 +267,6 @@
 - [ ] Complete final legal review and the resolved/transitive open-source notice inventory.
 
 See [docs/RELEASE_QA_NOTES.md](RELEASE_QA_NOTES.md) for the production database snapshot, advisor findings, and staging approval requirement.
+
+
+- 2026-12-01 — M12 Events slice: added a seven-day user-and-organization-scoped read snapshot for published organization-wide events only. Drafts, leader-only events, cancelled/archived events, and RSVP records are excluded. Events remain visible from cache while refreshing and are labeled with the last successful refresh time. RSVP writes remain online-only; after an interrupted write, the app re-reads the user's RSVP to reconcile whether the server committed it before reporting failure. Added cache-boundary unit tests; the latest workflow for this slice is pending. Release remains held.
