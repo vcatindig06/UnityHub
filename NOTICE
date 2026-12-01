@@ -1,0 +1,16 @@
+UnityHub
+Copyright 2026 UnityHub contributors
+
+First-party UnityHub source code is licensed under the Apache License, Version 2.0.
+A copy of that license is provided in the root LICENSE file.
+
+Brand and trademark notice
+The UnityHub name, logo, icon, wordmark, and other brand identifiers are not
+licensed for use as an endorsement or as a representation that a fork or
+derivative service is an official UnityHub product. The Apache License does
+not grant trademark rights. Do not imply affiliation with or endorsement by
+the UnityHub project maintainers without written permission.
+
+Third-party software
+UnityHub depends on third-party open-source projects. Those projects remain
+subject to their own license terms and notices. See docs/OPEN_SOURCE_NOTICES.md.
