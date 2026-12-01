@@ -66,4 +66,13 @@ class SongPracticeRulesTest {
         assertNull(SongPracticeRules.youtubeVideoId("https://example.com/watch?v=abcdefghijk"))
         assertNull(SongPracticeRules.youtubeVideoId("https://youtube.com/watch?v=short"))
     }
+    @Test
+    fun metronomeTickIntervalTracksBpmAndRejectsOutOfRangeValues() {
+        assertEquals(500_000_000L, MetronomeTimingRules.intervalNanos(120))
+        assertEquals(2_000_000_000L, MetronomeTimingRules.intervalNanos(30))
+        assertEquals(200_000_000L, MetronomeTimingRules.intervalNanos(300))
+        assertNull(MetronomeTimingRules.intervalNanos(0))
+        assertNull(MetronomeTimingRules.intervalNanos(301))
+    }
+
 }

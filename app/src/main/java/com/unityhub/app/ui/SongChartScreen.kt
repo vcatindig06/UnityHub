@@ -9,6 +9,10 @@ import com.unityhub.app.ui.components.UnityHubSectionChip
 import com.unityhub.app.ui.components.UnityHubSectionTone
 
 import android.widget.Toast
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.print.PrintManager
 import coil.compose.AsyncImage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -72,9 +76,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongArtworkRepository
-import com.unityhub.app.data.SongPdfExporter
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.data.SongPracticeRules
+import com.unityhub.app.data.SongChartPrintAdapter
 import com.unityhub.app.domain.chordpro.ChordProLine
 import com.unityhub.app.domain.chordpro.ChordProParser
 import com.unityhub.app.domain.chordpro.ChordProDocument
@@ -240,37 +244,38 @@ fun SongChartScreen(
         SongPracticeRules.sections(document?.lines.orEmpty())
     }
 
-    val pdfExportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/pdf")
-    ) { uri ->
-        val parsedDocument = document
-        if (uri != null && parsedDocument != null) {
-            chartScope.launch {
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { output ->
-                            SongPdfExporter.write(
-                                title = song.title,
-                                artist = song.artist,
-                                key = displayKey,
-                                tempo = displayTempo,
-                                timeSignature = displayTimeSignature,
-                                document = parsedDocument,
-                                transpose = transpose,
-                                output = output
-                            )
-                        } ?: error("The selected PDF file could not be created.")
-                    }
-                }.onSuccess {
-                    Toast.makeText(context, "Song chart PDF exported.", Toast.LENGTH_SHORT).show()
-                }.onFailure {
-                    Toast.makeText(
-                        context,
-                        it.message ?: "The song chart PDF could not be exported.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
+    fun launchPrintPreview(parsedDocument: ChordProDocument) {
+        val activity = context.findActivity()
+        if (activity == null) {
+            Toast.makeText(context, "The printer preview is unavailable from this screen.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val printManager = activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+        if (printManager == null) {
+            Toast.makeText(context, "Android printing is not available on this device.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val printName = song.title.ifBlank { "UnityHub song chart" }.take(80)
+        runCatching {
+            printManager.print(
+                printName,
+                SongChartPrintAdapter(
+                    title = song.title,
+                    artist = song.artist,
+                    key = displayKey,
+                    tempo = displayTempo,
+                    timeSignature = displayTimeSignature,
+                    document = parsedDocument,
+                    transpose = transpose
+                ),
+                null
+            )
+        }.onFailure { failure ->
+            Toast.makeText(
+                context,
+                failure.message ?: "The printer preview could not be opened.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -351,7 +356,12 @@ fun SongChartScreen(
                                     .replace(Regex("[^A-Za-z0-9._-]+"), "_")
                                     .trim('_')
                                     .ifBlank { "UnityHub_Song" }
-                                pdfExportLauncher.launch("$fileName.pdf")
+                                val parsedDocument = document
+                                if (parsedDocument != null) {
+                                    launchPrintPreview(parsedDocument)
+                                } else {
+                                    Toast.makeText(context, "The song chart is not ready to print.", Toast.LENGTH_LONG).show()
+                                }
                             },
                             enabled = !isParsingDocument && document?.lines?.isNotEmpty() == true
                         )
@@ -569,6 +579,11 @@ fun SongChartScreen(
             userId = userId,
             canManage = canManagePracticeMedia,
             sections = practiceSections,
+            chartDocument = document,
+            transpose = transpose,
+            displayKey = displayKey,
+            displayTimeSignature = displayTimeSignature,
+            chartScale = chartScale,
             onDismiss = { practiceModeOpen = false },
             onSongUpdated = onSongUpdated,
             onTempoSaved = onTempoSaved,
@@ -806,4 +821,11 @@ internal fun buildChordRow(line: ChordProLine, transpose: Int): String {
         cursor += visibleValue.length
     }
     return output.toString()
+}
+
+
+private fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

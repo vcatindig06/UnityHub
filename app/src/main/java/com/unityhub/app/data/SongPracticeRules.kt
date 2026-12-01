@@ -78,3 +78,14 @@ object TapTempoRules {
 
     fun clampBpm(value: Int): Int = value.coerceIn(MIN_BPM, MAX_BPM)
 }
+
+
+/** Monotonic tick period for a tempo-controlled metronome. */
+internal object MetronomeTimingRules {
+    fun intervalNanos(bpm: Int): Long? =
+        if (bpm in TapTempoRules.MIN_BPM..TapTempoRules.MAX_BPM) {
+            60_000_000_000L / bpm
+        } else {
+            null
+        }
+}
