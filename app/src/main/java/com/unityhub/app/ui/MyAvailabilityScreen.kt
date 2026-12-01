@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.MemberAvailabilityBlockDto
 import com.unityhub.app.data.MemberLeaveRequestDto
+import com.unityhub.app.data.ServiceAssignmentRepository
+import com.unityhub.app.data.ServiceMemberOption
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.ui.components.UnityHubAvailabilityChip
 import com.unityhub.app.ui.components.UnityHubAvailabilityState
@@ -78,6 +81,8 @@ fun MyAvailabilityScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
+    val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
+    val canRespond = TeamAccessRules.canParticipate(role)
     val zone = remember { ZoneId.systemDefault() }
     val leaderView = role == "admin" || role == "worship_leader"
 
@@ -85,6 +90,7 @@ fun MyAvailabilityScreen(
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var blocks by remember(organizationId) { mutableStateOf<List<MemberAvailabilityBlockDto>>(emptyList()) }
     var leaveRequests by remember(organizationId) { mutableStateOf<List<MemberLeaveRequestDto>>(emptyList()) }
+    var members by remember(organizationId) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
     var loading by remember(organizationId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -125,6 +131,7 @@ fun MyAvailabilityScreen(
                 val end = displayedMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toString()
                 blocks = repository.loadAvailabilityBlocks(organizationId, start, end)
                 leaveRequests = repository.loadLeaveRequests(organizationId, userId, leaderView)
+                members = teamRepository.loadTeamMembers(organizationId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -143,6 +150,7 @@ fun MyAvailabilityScreen(
             .mapKeys { it.key!! }
     }
     val selectedBlocks = blocksByDate[selectedDate].orEmpty()
+    val memberNames = remember(members) { members.associate { it.userId to it.displayName } }
 
     fun saveBlock() {
         val startTime = if (blockAllDay) LocalTime.MIDNIGHT else runCatching { LocalTime.parse(blockStart) }.getOrNull()
@@ -235,20 +243,22 @@ fun MyAvailabilityScreen(
                 )
             }
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { availabilityDialogOpen = true }, modifier = Modifier.weight(1f)) {
-                    androidx.compose.material3.Icon(Icons.Default.Add, contentDescription = null)
-                    Text("Add availability")
-                }
-                OutlinedButton(onClick = {
-                    leaveError = ""
-                    leaveStart = selectedDate
-                    leaveEnd = selectedDate
-                    leaveDialogOpen = true
-                }, modifier = Modifier.weight(1f)) {
-                    androidx.compose.material3.Icon(Icons.Default.EventBusy, contentDescription = null)
-                    Text("Request leave")
+        if (canRespond) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { availabilityDialogOpen = true }, modifier = Modifier.weight(1f)) {
+                        androidx.compose.material3.Icon(Icons.Default.Add, contentDescription = null)
+                        Text("Add availability")
+                    }
+                    OutlinedButton(onClick = {
+                        leaveError = ""
+                        leaveStart = selectedDate
+                        leaveEnd = selectedDate
+                        leaveDialogOpen = true
+                    }, modifier = Modifier.weight(1f)) {
+                        androidx.compose.material3.Icon(Icons.Default.EventBusy, contentDescription = null)
+                        Text("Request leave")
+                    }
                 }
             }
         }
@@ -363,7 +373,7 @@ fun MyAvailabilityScreen(
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(block.title.ifBlank { block.status.replaceFirstChar(Char::uppercase) }, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                     Text(
-                                        (if (block.userId == userId) "You" else "Team member") + " · " + formatAvailabilityTime(block.startsAt, zone),
+                                        (if (block.userId == userId) "You" else memberNames[block.userId] ?: "Team member") + " · " + formatAvailabilityTime(block.startsAt, zone),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
