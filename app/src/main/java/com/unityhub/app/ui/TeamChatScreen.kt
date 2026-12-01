@@ -1564,8 +1564,8 @@ fun TeamChatScreen(
                                                     maxLines = 3,
                                                     style = MaterialTheme.typography.bodySmall
                                                 )
-                                                val pinnerName = membersByUserId[pinned.pinnedBy]
-                                                    ?.displayName
+                                                val pinnerName = pinned.pinnedBy
+                                                    ?.let { membersByUserId[it]?.displayName }
                                                     ?: if (pinned.pinnedBy == userId) "You" else "A team member"
                                                 Text(
                                                     "Pinned by $pinnerName · ${formatChatTime(pinned.pinnedAt ?: pinned.createdAt)}",
@@ -2376,7 +2376,7 @@ private fun TeamChatMessageBubble(
                     }
                     if (matchingEmojis.isEmpty()) {
                         Text(
-                            "No matching emoji. Try another search.",
+                            "No matching emoji. Try another search, or type an emoji with your keyboard.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2400,6 +2400,16 @@ private fun TeamChatMessageBubble(
                                 }
                             }
                         }
+                    }
+                    TextButton(
+                        onClick = {
+                            val typedEmoji = emojiSearch.trim()
+                            showEmojiPicker = false
+                            if (typedEmoji.isNotEmpty()) onReact(typedEmoji)
+                        },
+                        enabled = emojiSearch.trim().any { it.code > 0x7F }
+                    ) {
+                        Text("Use typed emoji")
                     }
                 }
             },
