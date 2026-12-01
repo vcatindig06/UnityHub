@@ -57,3 +57,10 @@ The Events screen stores a read-only snapshot of events that are both **Publishe
 The cache deliberately excludes drafts, leader-only/restricted-audience events, cancelled or archived events, and all RSVP rows. This prevents a previously authorized leader-only event or draft from being exposed later through a member's offline cache. Event creation, publication, cancellation, archive actions, and RSVP changes remain online-only.
 
 An RSVP selection is reflected in the UI only after Supabase confirms the write. If the write request fails or its response is interrupted, the app re-reads the signed-in user's RSVP rows for that organization and checks whether the requested response actually reached the server. If confirmed, the UI displays a success state; otherwise, the previous selection remains and the user receives a retryable error. No RSVP is queued or replayed offline, and RSVP notes are never stored in the events snapshot.
+
+
+## Community availability privacy-safe offline view
+
+The My Availability screen stores a seven-day, user-, organization-, and month-scoped snapshot of the signed-in member's own availability blocks. The cache filters every record by the authenticated user ID before saving, including blocks marked private. It never caches other members' availability, member names, leave requests, leave reasons, handoff notes, or reviewer notes.
+
+When the network is unavailable, the screen can show the user's own saved availability with an explicit offline-copy timestamp. It explains that team availability and leave requests require a connection. Creating/removing availability, submitting/reviewing leave, and viewing other members' schedules remain online-only. A cached record is display-only and never grants permission to write.
