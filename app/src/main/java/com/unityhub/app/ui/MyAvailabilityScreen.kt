@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.CommunityCalendarRules
+import com.unityhub.app.data.CommunityAvailabilityCache
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.MemberAvailabilityBlockDto
 import com.unityhub.app.data.MemberLeaveRequestDto
@@ -83,6 +84,7 @@ fun MyAvailabilityScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
+    val availabilityCache = remember(context) { CommunityAvailabilityCache(context) }
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
     val canRespond = TeamAccessRules.canParticipate(role)
     val zone = remember { ZoneId.systemDefault() }
@@ -90,12 +92,14 @@ fun MyAvailabilityScreen(
 
     var displayedMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
-    var blocks by remember(organizationId) { mutableStateOf<List<MemberAvailabilityBlockDto>>(emptyList()) }
-    var leaveRequests by remember(organizationId) { mutableStateOf<List<MemberLeaveRequestDto>>(emptyList()) }
-    var members by remember(organizationId) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
-    var loading by remember(organizationId) { mutableStateOf(true) }
+    var blocks by remember(organizationId, userId, displayedMonth) { mutableStateOf<List<MemberAvailabilityBlockDto>>(emptyList()) }
+    var leaveRequests by remember(organizationId, userId, leaderView) { mutableStateOf<List<MemberLeaveRequestDto>>(emptyList()) }
+    var members by remember(organizationId, userId, leaderView) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
+    var loading by remember(organizationId, userId, displayedMonth) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var showingCachedAvailability by remember(organizationId, userId, displayedMonth) { mutableStateOf(false) }
+    var cachedAvailabilityAtMillis by remember(organizationId, userId, displayedMonth) { mutableStateOf<Long?>(null) }
     var availabilityDialogOpen by rememberSaveable { mutableStateOf(false) }
     var leaveDialogOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -128,16 +132,35 @@ fun MyAvailabilityScreen(
         scope.launch {
             loading = true
             error = ""
+            val monthKey = displayedMonth.toString()
+            if (blocks.isEmpty() && !showingCachedAvailability) {
+                availabilityCache.load(userId, organizationId, monthKey)?.let { snapshot ->
+                    blocks = snapshot.blocks
+                    cachedAvailabilityAtMillis = snapshot.savedAtMillis
+                    showingCachedAvailability = true
+                }
+            }
             try {
                 val start = displayedMonth.atDay(1).atStartOfDay(zone).toInstant().toString()
                 val end = displayedMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toString()
-                blocks = repository.loadAvailabilityBlocks(organizationId, start, end)
-                leaveRequests = repository.loadLeaveRequests(organizationId, userId, leaderView)
-                members = teamRepository.loadTeamMembers(organizationId)
+                val loadedBlocks = repository.loadAvailabilityBlocks(organizationId, start, end)
+                val loadedLeaveRequests = repository.loadLeaveRequests(organizationId, userId, leaderView)
+                val loadedMembers = teamRepository.loadTeamMembers(organizationId)
+                blocks = loadedBlocks
+                leaveRequests = loadedLeaveRequests
+                members = loadedMembers
+                val savedAt = System.currentTimeMillis()
+                availabilityCache.saveScoped(userId, organizationId, monthKey, loadedBlocks, savedAt)
+                cachedAvailabilityAtMillis = savedAt
+                showingCachedAvailability = false
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                error = failure.message ?: "Availability could not be loaded. Check your connection and retry."
+                error = if (showingCachedAvailability) {
+                    "Showing your saved availability. Team availability and leave requests need a connection."
+                } else {
+                    failure.message ?: "Availability could not be loaded. Check your connection and retry."
+                }
             } finally {
                 loading = false
             }
@@ -232,6 +255,23 @@ fun MyAvailabilityScreen(
                 title = "My Availability",
                 supportingText = "Plan your schedule and let your team know when you can serve."
             )
+        }
+        if (showingCachedAvailability && cachedAvailabilityAtMillis != null) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "Offline copy · Your availability only · last updated " +
+                            java.text.DateFormat.getDateTimeInstance().format(java.util.Date(cachedAvailabilityAtMillis!!)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "Team availability and leave requests require a connection.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
         if (error.isNotBlank()) {
             item {
@@ -355,7 +395,7 @@ fun MyAvailabilityScreen(
                         title = selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault())),
                         supportingText = "Availability shown here follows each member's privacy choice."
                     )
-                    if (loading) {
+                    if (loading && !showingCachedAvailability) {
                         UnityHubLoadingState(label = "Loading daily availability")
                     } else if (selectedBlocks.isEmpty()) {
                         UnityHubEmptyState(
@@ -401,7 +441,7 @@ fun MyAvailabilityScreen(
                     if (leaveRequests.isEmpty()) {
                         UnityHubEmptyState(
                             title = "No leave requests",
-                            description = "Submitted leave requests and their review status will appear here.",
+                            description = if (showingCachedAvailability) "Leave requests are not stored in the offline availability copy. Connect to load them." else "Submitted leave requests and their review status will appear here.",
                             centered = false
                         )
                     } else {
