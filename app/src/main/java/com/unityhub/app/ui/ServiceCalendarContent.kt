@@ -24,6 +24,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.ServiceCalendarDay
 import com.unityhub.app.data.ServiceCalendarRules
@@ -193,9 +196,21 @@ private fun CalendarDayCell(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val dateDescription = day.date.format(
+        DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault())
+    )
+    val serviceCountDescription = when (day.services.size) {
+        0 -> "No planned services"
+        1 -> "1 planned service"
+        else -> "${day.services.size} planned services"
+    }
+
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics {
+            this.contentDescription = "$dateDescription, $serviceCountDescription"
+            this.selected = selected
+        },
         shape = RoundedCornerShape(10.dp),
         color = background
     ) {
