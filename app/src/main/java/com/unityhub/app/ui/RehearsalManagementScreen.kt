@@ -48,6 +48,8 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.AlertDialog
@@ -77,6 +79,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -1169,54 +1172,14 @@ private fun RehearsalDetailContent(
 
         if (myAssignment != null && rehearsal.status == "scheduled") {
             item {
-                UnityHubSurfaceCard(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentPadding = PaddingValues(16.dp)
-                ) {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Your availability", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        UnityHubStatusChip(
-                            label = "Current response · ${RehearsalRules.responseLabel(myAssignment.responseStatus)}",
-                            tone = when (myAssignment.responseStatus) {
-                                "available" -> UnityHubFeedbackTone.Success
-                                "unavailable" -> UnityHubFeedbackTone.Error
-                                else -> UnityHubFeedbackTone.Warning
-                            }
-                        )
-                        if (myAssignment.id in pendingResponseIds) {
-                            Text(
-                                "Saved on this device · waiting to sync",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        if (offlineSnapshot) {
-                            Text(
-                                "Showing the last synced rehearsal details. Your response will be sent when the connection returns.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                        if (canRespond) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { onRespond(myAssignment, "available") },
-                                    enabled = respondingId != myAssignment.id && myAssignment.responseStatus != "available"
-                                ) { Text("Available") }
-                                OutlinedButton(
-                                    onClick = { onRespond(myAssignment, "unavailable") },
-                                    enabled = respondingId != myAssignment.id && myAssignment.responseStatus != "unavailable"
-                                ) { Text("Can't attend") }
-                            }
-                        } else {
-                            Text(
-                                "Guest access · You can view rehearsal details but cannot submit availability.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
+                RehearsalAvailabilityResponseCard(
+                    assignment = myAssignment,
+                    pendingSync = myAssignment.id in pendingResponseIds,
+                    offlineSnapshot = offlineSnapshot,
+                    busy = respondingId == myAssignment.id,
+                    canRespond = canRespond,
+                    onRespond = { status -> onRespond(myAssignment, status) }
+                )
             }
         }
 
@@ -1354,6 +1317,208 @@ private data class RehearsalRosterMetric(
 )
 
 @Composable
+internal fun RehearsalAvailabilityResponseCard(
+    assignment: RehearsalAssignmentDto,
+    pendingSync: Boolean,
+    offlineSnapshot: Boolean,
+    busy: Boolean,
+    canRespond: Boolean = true,
+    onRespond: (String) -> Unit
+) {
+    UnityHubSurfaceCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                "Your availability",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "Current response: ${RehearsalRules.responseLabel(assignment.responseStatus)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            if (pendingSync) {
+                Text(
+                    "Saved on this device · waiting to sync",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (offlineSnapshot) {
+                Text(
+                    "Showing the last synced rehearsal details. Your response will be sent when the connection returns.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            if (canRespond) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { onRespond("available") },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        enabled = !busy && assignment.responseStatus != "available"
+                    ) { Text("Available") }
+                    OutlinedButton(
+                        onClick = { onRespond("unavailable") },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        enabled = !busy && assignment.responseStatus != "unavailable"
+                    ) { Text("Can't attend") }
+                }
+            } else {
+                Text(
+                    "Guest access · You can view rehearsal details but cannot submit availability.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (busy) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        "Saving response…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RehearsalMemberInviteSelector(
+    members: List<ServiceMemberOption>,
+    selectedMemberIds: Set<String>,
+    query: String,
+    enabled: Boolean,
+    onQueryChange: (String) -> Unit,
+    onSelectedMemberIdsChange: (Set<String>) -> Unit
+) {
+    val visibleMembers = remember(members, query) {
+        val normalizedQuery = query.trim()
+        members.filter { member ->
+            normalizedQuery.isBlank() ||
+                member.displayName.contains(normalizedQuery, ignoreCase = true) ||
+                TeamAccessRules.roleLabel(member.teamRole).contains(normalizedQuery, ignoreCase = true) ||
+                member.teamRole.replace('_', ' ').contains(normalizedQuery, ignoreCase = true)
+        }.sortedBy { it.displayName.lowercase() }
+    }
+    val visibleIds = remember(visibleMembers) { visibleMembers.map { it.memberId }.toSet() }
+    val allVisibleSelected = visibleMembers.isNotEmpty() &&
+        visibleMembers.all { it.memberId in selectedMemberIds }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (members.isNotEmpty()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth().testTag("rehearsal-member-search"),
+                label = { Text("Search team members") },
+                placeholder = { Text("Name or team role") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotBlank()) {
+                        IconButton(onClick = { onQueryChange("") }, enabled = enabled) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear member search")
+                        }
+                    }
+                },
+                singleLine = true,
+                enabled = enabled
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "${visibleMembers.size} of ${members.size} members",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(
+                onClick = {
+                    onSelectedMemberIdsChange(
+                        if (allVisibleSelected) selectedMemberIds - visibleIds
+                        else selectedMemberIds + visibleIds
+                    )
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+                enabled = enabled && visibleMembers.isNotEmpty()
+            ) {
+                Text(if (allVisibleSelected) "Clear shown" else "Select shown")
+            }
+        }
+        when {
+            members.isEmpty() -> Text(
+                "No team members found.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            visibleMembers.isEmpty() -> Text(
+                "No members match this search.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            else -> visibleMembers.forEach { member ->
+                val selected = member.memberId in selectedMemberIds
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = selected,
+                            enabled = enabled,
+                            role = Role.Checkbox
+                        ) { checked ->
+                            onSelectedMemberIdsChange(
+                                if (checked) selectedMemberIds + member.memberId
+                                else selectedMemberIds - member.memberId
+                            )
+                        }
+                        .semantics {
+                            stateDescription = if (selected) "Selected" else "Not selected"
+                        }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = selected, onCheckedChange = null, enabled = enabled)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            member.displayName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            TeamAccessRules.roleLabel(member.teamRole),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun RehearsalRosterSummaryCard(
     metrics: List<RehearsalRosterMetric>,
     total: Int,
@@ -1488,6 +1653,7 @@ private fun RehearsalEditorDialog(
     }
     var planMenuExpanded by remember { mutableStateOf(false) }
     var membersExpanded by rememberSaveable { mutableStateOf(true) }
+    var memberQuery by rememberSaveable(rehearsal?.id, initialServicePlan?.id) { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1569,39 +1735,14 @@ private fun RehearsalEditorDialog(
                     Text(if (membersExpanded) "Hide" else "Show", color = MaterialTheme.colorScheme.primary)
                 }
                 if (membersExpanded) {
-                    if (members.isEmpty()) {
-                        Text("No team members found.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        members.forEach { member ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .toggleable(
-                                        value = member.memberId in selectedMemberIds,
-                                        enabled = !saving,
-                                        role = Role.Checkbox
-                                    ) { checked ->
-                                        onSelectedMemberIdsChange(
-                                            if (checked) selectedMemberIds + member.memberId
-                                            else selectedMemberIds - member.memberId
-                                        )
-                                    }
-                                    .padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Checkbox(
-                                    checked = member.memberId in selectedMemberIds,
-                                    onCheckedChange = null,
-                                    enabled = !saving
-                                )
-                                Column(Modifier.weight(1f)) {
-                                    Text(member.displayName, style = MaterialTheme.typography.bodyMedium)
-                                    Text(TeamAccessRules.roleLabel(member.teamRole), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
+                    RehearsalMemberInviteSelector(
+                        members = members,
+                        selectedMemberIds = selectedMemberIds,
+                        query = memberQuery,
+                        enabled = !saving,
+                        onQueryChange = { memberQuery = it },
+                        onSelectedMemberIdsChange = onSelectedMemberIdsChange
+                    )
                 }
             }
         },
