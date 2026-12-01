@@ -22,7 +22,7 @@ internal data class HomeGettingStartedTask(
 )
 
 object HomeDashboardRules {
-    fun gettingStartedTasks(
+    internal fun gettingStartedTasks(
         role: String?,
         songCount: Int,
         setlistCount: Int,
