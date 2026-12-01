@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import com.unityhub.app.data.SongDto
+import com.unityhub.app.data.SongPracticeRules
 import com.unityhub.app.domain.chordpro.ChordProLine
 import com.unityhub.app.domain.chordpro.ChordProParser
 import com.unityhub.app.domain.chordpro.ChordProDocument
@@ -78,8 +81,13 @@ import java.nio.charset.StandardCharsets
 fun SongChartScreen(
     song: SongDto,
     onBack: () -> Unit,
+    organizationId: String = song.organizationId,
+    canManagePracticeMedia: Boolean = false,
+    onSongUpdated: (SongDto) -> Unit = {},
+    onTempoSaved: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var practiceModeOpen by rememberSaveable(song.id) { mutableStateOf(false) }
     var transpose by rememberSaveable(song.id) { mutableIntStateOf(0) }
     var chartScale by rememberSaveable(song.id) { mutableFloatStateOf(1f) }
     var performanceSettingsExpanded by rememberSaveable(song.id) { mutableStateOf(false) }
@@ -155,6 +163,9 @@ fun SongChartScreen(
     val displayTempo = song.tempo ?: document?.tempo
     val displayTimeSignature = song.timeSignature.takeIf(String::isNotBlank)
         ?: document?.timeSignature.orEmpty()
+    val practiceSections = remember(song.id, document) {
+        SongPracticeRules.sections(document?.lines.orEmpty())
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
@@ -189,6 +200,9 @@ fun SongChartScreen(
                     if (song.artist.isNotBlank()) {
                         Text(song.artist, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
+                TextButton(onClick = { practiceModeOpen = true }) {
+                    Text("Practice")
                 }
                 if (song.chordpro.isNotBlank()) {
                     IconButton(onClick = {
@@ -236,6 +250,29 @@ fun SongChartScreen(
                         ChartMetadata("Time", displayTimeSignature.ifBlank { "—" })
                         document?.capo?.let { fret ->
                             ChartMetadata("Capo", if (fret == 0) "None" else "$fret")
+                        }
+                    }
+                    if (practiceSections.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            practiceSections.forEach { section ->
+                                val sectionColor = when (section.label.substringBefore(' ').lowercase()) {
+                                    "verse", "intro", "outro" -> MaterialTheme.colorScheme.primaryContainer
+                                    "chorus", "pre-chorus" -> MaterialTheme.colorScheme.secondaryContainer
+                                    else -> MaterialTheme.colorScheme.tertiaryContainer
+                                }
+                                FilterChip(
+                                    selected = false,
+                                    onClick = {
+                                        autoScrollEnabled = false
+                                        chartScope.launch { listState.animateScrollToItem(2 + section.firstLineIndex) }
+                                    },
+                                    label = { Text(section.label) },
+                                    colors = FilterChipDefaults.filterChipColors(containerColor = sectionColor)
+                                )
+                            }
                         }
                     }
                     if (performanceSettingsExpanded) {
@@ -360,6 +397,23 @@ fun SongChartScreen(
         item(key = "${song.id}:chart-bottom-space") { Spacer(Modifier.height(24.dp)) }
         }
 
+    }
+    if (practiceModeOpen) {
+        SongPracticeModeDialog(
+            song = song,
+            organizationId = organizationId,
+            canManage = canManagePracticeMedia,
+            sections = practiceSections,
+            onDismiss = { practiceModeOpen = false },
+            onSongUpdated = onSongUpdated,
+            onTempoSaved = onTempoSaved,
+            onJumpToSection = { lineIndex ->
+                chartScope.launch {
+                    autoScrollEnabled = false
+                    listState.animateScrollToItem(2 + lineIndex)
+                }
+            }
+        )
     }
 }
 
