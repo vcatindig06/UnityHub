@@ -6,6 +6,7 @@ The Community migration must be tested as real authenticated roles, not only by 
 
 - [x] Migration creates all seven Community tables with RLS enabled.
 - [x] Structural pgTAP suite verifies grants and key policy predicates.
+- [x] Community migration follow-up explicitly revokes `PUBLIC` and `anon` table privileges for all seven Community tables; authenticated access remains RLS-governed.
 - [x] Multi-identity behavioral suite switches to the PostgreSQL `authenticated` role and sets distinct JWT subject claims.
 - [x] Regular team member can read their own church profile but cannot read another organization's profile.
 - [x] Private availability is owner-only; organization-shared availability is visible to members; leaders-only availability is hidden from ordinary members.
@@ -15,7 +16,7 @@ The Community migration must be tested as real authenticated roles, not only by 
 - [x] Regular members can create their own availability block and update their own RSVP for a published event.
 - [x] Administrators can update the church profile, create service schedules, and review a member's leave request.
 - [x] Non-members cannot read church profile data.
-- [ ] Confirm the latest PR workflow passes both the structural and behavioral pgTAP suites.
+- [ ] Confirm the latest PR workflow passes both the structural and behavioral pgTAP suites after the anonymous-privilege hardening migration.
 
 ## Scope and limitations
 
