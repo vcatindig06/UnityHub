@@ -438,9 +438,9 @@ fun MyAvailabilityScreen(
             UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     UnityHubSectionHeader(title = if (leaderView) "Leave requests" else "My leave requests")
-                    if (leaveRequests.isEmpty()) {
+                    if (showingCachedAvailability || leaveRequests.isEmpty()) {
                         UnityHubEmptyState(
-                            title = "No leave requests",
+                            title = if (showingCachedAvailability) "Leave requests unavailable offline" else "No leave requests",
                             description = if (showingCachedAvailability) "Leave requests are not stored in the offline availability copy. Connect to load them." else "Submitted leave requests and their review status will appear here.",
                             centered = false
                         )
