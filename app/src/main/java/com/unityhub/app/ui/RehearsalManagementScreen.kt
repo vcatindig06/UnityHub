@@ -304,7 +304,14 @@ fun RehearsalManagementScreen(
     }
 
     fun openDetails(rehearsal: RehearsalDto) {
+        val selectionChanged = selected?.id != rehearsal.id
         selected = rehearsal
+        if (selectionChanged) {
+            // Never flash the previous rehearsal's attendance while the new
+            // rehearsal's roster is being loaded.
+            assignments = emptyList()
+            offlineSnapshot = false
+        }
         loadAssignments(rehearsal)
     }
 
