@@ -1015,20 +1015,26 @@ fun TeamChatScreen(
             )
         }
 
-        messages.lastOrNull { it.pinnedAt != null }?.let { pinnedMessage ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("Pinned", style = MaterialTheme.typography.labelMedium)
-                    Column(Modifier.weight(1f)) {
-                        Text(pinnedMessage.content, maxLines = 2, style = MaterialTheme.typography.bodySmall)
+        val pinnedMessages = messages.filter { it.pinnedAt != null }
+        if (pinnedMessages.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Pinned messages · ${pinnedMessages.size}", style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary)
+                pinnedMessages.forEach { pinnedMessage ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(pinnedMessage.content.ifBlank { "Attachment" }, modifier = Modifier.weight(1f),
+                                maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
