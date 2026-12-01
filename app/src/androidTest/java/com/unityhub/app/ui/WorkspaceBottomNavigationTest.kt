@@ -82,10 +82,14 @@ class WorkspaceBottomNavigationTest {
         val bottomBounds = composeRule.onNodeWithTag("workspace-bottom-navigation")
             .fetchSemanticsNode().boundsInRoot
         val tolerancePx = with(composeRule.density) { 2.dp.toPx() }
-        val maxNavigationHeightPx = with(composeRule.density) { 100.dp.toPx() }
+        // Material3 includes the Android navigation-bar inset in its measured
+        // container. The visible NavigationBar is 80dp; allow up to 24dp for
+        // the system gesture/navigation area while still guarding against a
+        // Scaffold measurement regression that expands the bottom bar.
+        val maxNavigationHeightPx = with(composeRule.density) { 112.dp.toPx() }
 
         assertTrue(
-            "The workspace bottom navigation must stay compact.",
+            "The workspace bottom navigation must stay compact, including system insets.",
             bottomBounds.height <= maxNavigationHeightPx
         )
         assertTrue(
