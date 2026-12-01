@@ -1,9 +1,23 @@
 {
   "schemaVersion": 1,
-  "latestVersionCode": 70,
-  "latestVersionName": "0.70.0",
+  "latestVersionCode": 71,
+  "latestVersionName": "0.71.0",
   "minimumSupportedVersionCode": 1,
   "releases": [
+    {
+      "versionCode": 71,
+      "versionName": "0.71.0",
+      "releasedAt": "2026-12-01",
+      "summary": "Improve worship setlists, connected service rehearsals, and team availability workflows.",
+      "changes": [
+        "Add personal setlist bookmarks, search, cover and 5+ song filters, and sorting by recent update, name, or song count.",
+        "Add team-wide setlist instructions and editable arrangement notes for each song in a saved setlist.",
+        "Import saved song setlists into service plans in order, preserving ChordPro snapshots and arrangement notes.",
+        "Connect rehearsals to service plans, show linked roster readiness, and prefill rehearsal creation from a service.",
+        "Add searchable rehearsal invitees with bulk selection, clearer offline availability responses, and calendar status indicators.",
+        "Improve rehearsal screen-reader announcements, touch targets, and large-font roster usability."
+      ]
+    },
     {
       "versionCode": 70,
       "versionName": "0.70.0",
