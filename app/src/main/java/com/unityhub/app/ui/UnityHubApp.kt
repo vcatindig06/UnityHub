@@ -1291,6 +1291,10 @@ private fun WorkspaceDashboard(
                         showCommunityHub = false
                         showTeamManagement = true
                     },
+                    onOpenChurch = {
+                        communityFeature = "church"
+                        showCommunityHub = false
+                    },
                     onAddSong = {
                         songEditorRequestId += 1
                         navigateToTab(SONGS_TAB_INDEX)
