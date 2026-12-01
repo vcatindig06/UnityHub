@@ -146,10 +146,10 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 ## 13. Calendar, service planning and tasks
 
 - Month/week/day/agenda calendars, event detail/editor, RSVP and attendance.
-- Service plans use shared section headers, search fields, status/view filter chips, service cards, status chips, inline error feedback, loading and empty states.
+- Service plans use shared section headers, search fields, status/view filter chips, service cards, status chips, inline error feedback, loading and empty states. Refresh requests are serialized, load failures with no cached records use a retry state instead of a false 'no services' message, and calendar-mode filters remain horizontally scrollable.
 - Service calendar day cards use shared surfaces and semantic status chips; selected-day empty states use the shared surface pattern.
 - Service detail uses shared offline/read-only surfaces, notes cards, run-sheet summary surfaces, setlist item cards, loading and permission-aware empty states. Team assignment sections use shared section headers, surface cards, semantic response chips, loading/empty/error feedback and shared ministry-role filter chips while retaining offline snapshots and assignment actions. Rehearsal list/calendar filters, cards, retry feedback and empty/loading states use the same shared component library.
-- Service plans, run sheets, templates, rehearsal schedules and assignment views retain their existing scheduling, editing, attendance and assignment behavior.
+- Service plans, run sheets, templates, rehearsal schedules and assignment views retain their existing scheduling, editing, attendance and assignment behavior. Rehearsal refreshes are guarded against overlap, selected-roster requests ignore stale responses, and both calendar and list modes share filtered empty states. Rehearsal details, availability, roster summaries and attendance rows use the shared surface, status, search, filter and feedback components; invite forms display user-facing role labels.
 - Task/checklist, status, priority, due date, assignment, completion progress and history.
 - Timeline and drag/reorder patterns only where they improve the planning workflow.
 
