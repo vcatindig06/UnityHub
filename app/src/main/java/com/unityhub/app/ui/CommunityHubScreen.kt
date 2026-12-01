@@ -274,7 +274,6 @@ fun CommunityHubScreen(
             if (hasLoadedSnapshot) {
                 item {
                     ParticipationSummaryCard(
-                        isLoading = false,
                         completedRehearsals = attendanceSnapshots,
                         upcomingRoleAssignments = upcomingRoleAssignments,
                         selectedPeriod = attendancePeriod,
@@ -346,7 +345,6 @@ fun CommunityHubScreen(
 
 @Composable
 private fun ParticipationSummaryCard(
-    isLoading: Boolean,
     completedRehearsals: List<RehearsalAttendanceSnapshot>,
     upcomingRoleAssignments: List<ServiceAssignmentOverviewEntry>,
     selectedPeriod: AttendancePeriod,
@@ -394,7 +392,6 @@ private fun ParticipationSummaryCard(
                 }
             }
             when {
-                isLoading -> UnityHubLoadingState(label = "Loading completed rehearsal records")
                 completedRehearsals.isEmpty() -> UnityHubEmptyState(
                     title = "No completed rehearsal attendance",
                     description = "Attendance summaries will appear after completed rehearsals have been recorded.",
