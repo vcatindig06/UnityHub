@@ -15,6 +15,9 @@ import androidx.compose.material.icons.filled.ChevronRight
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubCalendarStatusMarker
+import com.unityhub.app.ui.components.UnityHubCalendarStatusMarkers
+import com.unityhub.app.ui.components.UnityHubCalendarStatusLegend
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -131,6 +134,15 @@ fun ServiceCalendarContent(
             }
         }
 
+        UnityHubCalendarStatusLegend(
+            items = listOf(
+                UnityHubCalendarStatusMarker("Draft", UnityHubFeedbackTone.Neutral),
+                UnityHubCalendarStatusMarker("Published", UnityHubFeedbackTone.Success),
+                UnityHubCalendarStatusMarker("Completed", UnityHubFeedbackTone.Warning),
+                UnityHubCalendarStatusMarker("Cancelled", UnityHubFeedbackTone.Error)
+            )
+        )
+
         visibleDays.chunked(7).forEach { week ->
             Row(modifier = Modifier.fillMaxWidth()) {
                 week.forEach { day ->
@@ -204,11 +216,19 @@ private fun CalendarDayCell(
         1 -> "1 planned service"
         else -> "${day.services.size} planned services"
     }
+    val statusMarkers = day.services
+        .map { serviceCalendarStatusMarker(it.status) }
+        .distinctBy { it.label }
+    val statusDescription = statusMarkers.joinToString(", ") { it.label }
 
     Surface(
         onClick = onClick,
         modifier = modifier.semantics {
-            this.contentDescription = "$dateDescription, $serviceCountDescription"
+            this.contentDescription = listOf(
+                dateDescription,
+                serviceCountDescription,
+                statusDescription.takeIf(String::isNotBlank)?.let { "Statuses: $it" }
+            ).filterNotNull().joinToString(", ")
             this.selected = selected
         },
         shape = RoundedCornerShape(10.dp),
@@ -222,10 +242,13 @@ private fun CalendarDayCell(
             Text(day.date.dayOfMonth.toString(), style = MaterialTheme.typography.labelMedium, color = foreground)
             if (day.services.isNotEmpty()) {
                 Text(
-                    day.services.size.toString(),
+                    if (day.services.size > 9) "9+" else day.services.size.toString(),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
                 )
+                UnityHubCalendarStatusMarkers(statusMarkers)
+            } else {
+                Box(Modifier.size(12.dp))
             }
         }
     }
@@ -240,7 +263,8 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
         else -> "Draft"
     }
     val statusTone = when (plan.status) {
-        "published", "completed" -> UnityHubFeedbackTone.Success
+        "published" -> UnityHubFeedbackTone.Success
+        "completed" -> UnityHubFeedbackTone.Warning
         "cancelled" -> UnityHubFeedbackTone.Error
         else -> UnityHubFeedbackTone.Neutral
     }
@@ -280,4 +304,12 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
             Text("Open service plan", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
+}
+
+
+private fun serviceCalendarStatusMarker(status: String): UnityHubCalendarStatusMarker = when (status) {
+    "published" -> UnityHubCalendarStatusMarker("Published", UnityHubFeedbackTone.Success)
+    "completed" -> UnityHubCalendarStatusMarker("Completed", UnityHubFeedbackTone.Warning)
+    "cancelled" -> UnityHubCalendarStatusMarker("Cancelled", UnityHubFeedbackTone.Error)
+    else -> UnityHubCalendarStatusMarker("Draft", UnityHubFeedbackTone.Neutral)
 }
