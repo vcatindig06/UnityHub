@@ -89,6 +89,11 @@ import com.unityhub.app.data.ServiceTemplateDto
 import com.unityhub.app.data.ServiceTemplateRepository
 import com.unityhub.app.data.ServiceAssignmentRules
 import com.unityhub.app.data.TeamAccessRules
+import com.unityhub.app.data.RehearsalDto
+import com.unityhub.app.data.RehearsalAssignmentDto
+import com.unityhub.app.data.RehearsalRepository
+import com.unityhub.app.data.RehearsalRules
+import com.unityhub.app.data.ServiceRehearsalPreparationRules
 import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongSetlistDto
 import com.unityhub.app.data.SongSetlistRepository
@@ -135,6 +140,8 @@ fun ServicePlanningScreen(
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var assignmentOverviewOpen by rememberSaveable { mutableStateOf(false) }
     var rehearsalsOpen by rememberSaveable { mutableStateOf(false) }
+    var createLinkedRehearsalServicePlanId by remember { mutableStateOf<String?>(null) }
+    var createLinkedRehearsalRequestId by remember { mutableStateOf(0) }
     var editingPlan by remember { mutableStateOf<ServicePlanDto?>(null) }
     var hasLoadedPlans by remember { mutableStateOf(false) }
     var consumedNavigationRequestId by remember { mutableStateOf<String?>(null) }
@@ -248,6 +255,9 @@ fun ServicePlanningScreen(
             openRehearsalId = openRehearsalId,
             openRehearsalRequestId = openRehearsalRequestId,
             onOpenRehearsalHandled = onOpenRehearsalHandled,
+            createForServicePlanId = createLinkedRehearsalServicePlanId,
+            createRequestId = createLinkedRehearsalRequestId,
+            onCreateRequestHandled = { createLinkedRehearsalServicePlanId = null },
             onOpenServicePlan = { servicePlanId ->
                 scope.launch {
                     val availablePlans = runCatching {
@@ -319,6 +329,11 @@ fun ServicePlanningScreen(
             onBack = {
                 selectedPlan = null
                 reload()
+            },
+            onScheduleRehearsal = { servicePlanId ->
+                createLinkedRehearsalServicePlanId = servicePlanId
+                createLinkedRehearsalRequestId += 1
+                rehearsalsOpen = true
             },
             onEditPlan = {
                 editingPlan = plan
@@ -756,6 +771,7 @@ private fun ServicePlanDetailScreen(
     offlineOnly: Boolean,
     onBack: () -> Unit,
     onEditPlan: () -> Unit,
+    onScheduleRehearsal: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
