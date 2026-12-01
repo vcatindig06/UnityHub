@@ -289,7 +289,7 @@ fun ChurchEventsScreen(
             item {
                 UnityHubInlineFeedback(
                     message = error,
-                    tone = UnityHubFeedbackTone.Error,
+                    tone = if (error.startsWith("Your response was saved")) UnityHubFeedbackTone.Success else UnityHubFeedbackTone.Error,
                     actionLabel = "Retry",
                     onAction = ::reload
                 )
