@@ -139,12 +139,12 @@ fun CommunityHubScreen(
     LaunchedEffect(organizationId) { refresh() }
 
     val activeMemberIds = remember(members) { members.map { it.memberId }.toSet() }
-    val assignedMemberIds = remember(memberPositions, activeMemberIds) {
-        memberPositions.map { it.memberId }.filter { it in activeMemberIds }.toSet()
-    }
     val existingPositionIds = remember(positions) { positions.map { it.id }.toSet() }
-    val assignedPositionIds = remember(memberPositions, existingPositionIds) {
-        memberPositions.map { it.positionId }.filter { it in existingPositionIds }.toSet()
+    val assignedMemberIds = remember(memberPositions, activeMemberIds, existingPositionIds) {
+        CommunityHubRules.coveredMemberIds(activeMemberIds, existingPositionIds, memberPositions)
+    }
+    val assignedPositionIds = remember(memberPositions, activeMemberIds, existingPositionIds) {
+        CommunityHubRules.coveredPositionIds(activeMemberIds, existingPositionIds, memberPositions)
     }
     val teamSize = if (members.isEmpty()) memberCount else members.size
     val unassignedMembers = (teamSize - assignedMemberIds.size).coerceAtLeast(0)
