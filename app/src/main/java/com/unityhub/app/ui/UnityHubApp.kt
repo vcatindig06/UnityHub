@@ -1245,6 +1245,7 @@ private fun WorkspaceDashboard(
                 organizationId = organization.id,
                 organizationName = organization.name,
                 userId = userId,
+                role = workspace.role,
                 openConversationId = requestedChatConversationId,
                 openMessageId = requestedChatMessageId,
                 onOpenMemberProfile = { member ->
@@ -1257,6 +1258,7 @@ private fun WorkspaceDashboard(
             showSharedFiles -> SharedFilesScreen(
                 organizationId = organization.id,
                 userId = userId,
+                role = workspace.role,
                 modifier = Modifier.padding(innerPadding)
             )
             showCommunityHub -> CommunityHubScreen(
