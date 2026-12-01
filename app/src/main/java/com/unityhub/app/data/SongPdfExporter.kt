@@ -2,7 +2,7 @@ package com.unityhub.app.data
 
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.PdfDocument
+import android.graphics.pdf.PdfDocument
 import android.graphics.Typeface
 import com.unityhub.app.domain.chordpro.ChordProDocument
 import com.unityhub.app.domain.chordpro.ChordProLine
