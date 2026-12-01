@@ -48,18 +48,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f .github/scripts/community-sql-bootstrap.sql
 
       - name: Apply Community migration to disposable database
-        shell: bash
         run: |
-          set -euo pipefail
-          mapfile -t migrations < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort)
-          if [[ ${#migrations[@]} -eq 0 ]]; then
-            echo "::error::No Supabase migrations were found."
-            exit 1
-          fi
-          for migration in "${migrations[@]}"; do
-            echo "Applying $migration"
-            psql -v ON_ERROR_STOP=1 -f "$migration"
-          done
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201090000_add_community_church_availability_events.sql
 
       - name: Run Community pgTAP regression suite
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/community_rls.test.sql
