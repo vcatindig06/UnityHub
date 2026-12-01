@@ -1,9 +1,23 @@
 {
   "schemaVersion": 1,
-  "latestVersionCode": 71,
-  "latestVersionName": "0.71.0",
+  "latestVersionCode": 72,
+  "latestVersionName": "0.72.0",
   "minimumSupportedVersionCode": 1,
   "releases": [
+    {
+      "versionCode": 72,
+      "versionName": "0.72.0",
+      "releasedAt": "2026-12-01",
+      "summary": "Bring Community, worship practice, setlists, and service planning together in the latest UnityHub milestone.",
+      "changes": [
+        "Add My Church, My Availability, and Events to Community, including church details, service schedules, announcements, privacy-aware availability, leave requests, and event RSVPs.",
+        "Expand song practice with a full-screen chart, transpose and text-size controls, tempo tools, reference audio, and YouTube playback with an external fallback.",
+        "Improve saved setlists with library actions, filters, cover and arrangement details, and safer reorder recovery.",
+        "Improve service and rehearsal planning, calendar status cues, accessibility, and rehearsal readiness workflows.",
+        "Add the splash-screen experience, in-app legal and policy pages, and expanded reusable UI components and product documentation.",
+        "Strengthen Community authorization with organization-scoped access rules and automated multi-identity database tests."
+      ]
+    },
     {
       "versionCode": 71,
       "versionName": "0.71.0",
