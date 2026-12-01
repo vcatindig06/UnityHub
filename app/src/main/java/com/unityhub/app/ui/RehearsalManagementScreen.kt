@@ -8,6 +8,7 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubSectionHeader
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -43,22 +44,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,6 +96,7 @@ import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.RehearsalRules
 import com.unityhub.app.data.RehearsalRosterFilter
 import com.unityhub.app.data.RehearsalRosterRules
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.SupabaseClientProvider
@@ -157,7 +154,9 @@ fun RehearsalManagementScreen(
     var editing by remember { mutableStateOf<RehearsalDto?>(null) }
     var editorMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
+    var reloadInProgress by remember { mutableStateOf(false) }
     var assignmentsLoading by remember { mutableStateOf(false) }
+    var assignmentRequestId by remember { mutableStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     var respondingId by remember { mutableStateOf<String?>(null) }
     var pendingResponseStatuses by remember(userId, organizationId) {
@@ -202,12 +201,16 @@ fun RehearsalManagementScreen(
     }
 
     BackHandler(enabled = selected != null) {
+        assignmentRequestId += 1
+        assignmentsLoading = false
         selected = null
         assignments = emptyList()
         error = ""
     }
 
     fun reload() {
+        if (reloadInProgress || saving) return
+        reloadInProgress = true
         scope.launch {
             loading = true
             error = ""
@@ -243,11 +246,14 @@ fun RehearsalManagementScreen(
                 }
             } finally {
                 loading = false
+                reloadInProgress = false
             }
         }
     }
 
     fun loadAssignments(rehearsal: RehearsalDto) {
+        assignmentRequestId += 1
+        val requestId = assignmentRequestId
         scope.launch {
             assignmentsLoading = true
             error = ""
@@ -258,6 +264,7 @@ fun RehearsalManagementScreen(
             try {
                 val loadedAssignments = repository.loadAssignments(rehearsal.id, organizationId)
                 val loadedMembers = repository.loadTeamMembers(organizationId)
+                if (selected?.id != rehearsal.id || requestId != assignmentRequestId) return@launch
                 members = loadedMembers
                 assignments = applyPendingAvailabilityResponses(
                     loadedAssignments,
@@ -277,19 +284,21 @@ fun RehearsalManagementScreen(
                 val cachedRoster = runCatching {
                     offlineCache.loadRoster(userId, organizationId, rehearsal.id)
                 }.getOrNull()
-                if (cachedRoster != null && cachedRoster.assignments.isNotEmpty()) {
-                    members = cachedRoster.members
-                    assignments = applyPendingAvailabilityResponses(
-                        cachedRoster.assignments,
-                        pendingResponseStatuses
-                    )
-                    offlineSnapshot = true
-                    error = ""
-                } else {
-                    error = "The rehearsal team list could not be loaded. Refresh when you are online."
+                if (selected?.id == rehearsal.id && requestId == assignmentRequestId) {
+                    if (cachedRoster != null && cachedRoster.assignments.isNotEmpty()) {
+                        members = cachedRoster.members
+                        assignments = applyPendingAvailabilityResponses(
+                            cachedRoster.assignments,
+                            pendingResponseStatuses
+                        )
+                        offlineSnapshot = true
+                        error = ""
+                    } else {
+                        error = "The rehearsal team list could not be loaded. Refresh when you are online."
+                    }
                 }
             } finally {
-                assignmentsLoading = false
+                if (requestId == assignmentRequestId) assignmentsLoading = false
             }
         }
     }
@@ -633,7 +642,7 @@ fun RehearsalManagementScreen(
             }
         }
 
-        if (error.isNotBlank()) {
+        if (error.isNotBlank() && rehearsals.isNotEmpty()) {
             item {
                 UnityHubInlineFeedback(message = error, tone = UnityHubFeedbackTone.Error, actionLabel = "Retry", onAction = { reload() })
             }
@@ -641,6 +650,16 @@ fun RehearsalManagementScreen(
 
         if (loading) {
             item { UnityHubLoadingState(label = "Loading rehearsals", centered = true) }
+        } else if (rehearsals.isEmpty() && error.isNotBlank()) {
+            item {
+                UnityHubEmptyState(
+                    title = "Rehearsals could not be loaded",
+                    description = error,
+                    actionLabel = "Retry",
+                    centered = false,
+                    onAction = ::reload
+                )
+            }
         } else if (rehearsals.isEmpty()) {
             item {
                 UnityHubSurfaceCard {
@@ -662,7 +681,7 @@ fun RehearsalManagementScreen(
             )
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     RehearsalTimeFilter.values().forEach { filter ->
@@ -695,7 +714,31 @@ fun RehearsalManagementScreen(
                 }
             }
 
-            if (calendarViewMode == "calendar") {
+            if (filteredRehearsals.isEmpty()) {
+                item {
+                    UnityHubSurfaceCard {
+                        UnityHubEmptyState(
+                            title = if (rehearsalSearch.isNotBlank() || statusFilter != RehearsalStatusFilter.ALL) {
+                                "No rehearsals match these filters."
+                            } else when (timeFilter) {
+                                RehearsalTimeFilter.UPCOMING -> "No upcoming rehearsals."
+                                RehearsalTimeFilter.PAST -> "No past rehearsals yet."
+                                RehearsalTimeFilter.ALL -> "No rehearsals are available."
+                            },
+                            description = "Try another date range or clear the current filters.",
+                            actionLabel = if (rehearsalSearch.isNotBlank() || statusFilter != RehearsalStatusFilter.ALL || timeFilter != RehearsalTimeFilter.ALL) "Clear filters" else null,
+                            centered = false,
+                            onAction = {
+                                rehearsalSearch = ""
+                                statusFilter = RehearsalStatusFilter.ALL
+                                timeFilter = RehearsalTimeFilter.ALL
+                                selectedCalendarDate = LocalDate.now().toString()
+                                displayedCalendarMonth = YearMonth.now().toString()
+                            }
+                        )
+                    }
+                }
+            } else if (calendarViewMode == "calendar") {
                 item {
                     RehearsalCalendarContent(
                         rehearsals = filteredRehearsals,
@@ -707,25 +750,6 @@ fun RehearsalManagementScreen(
                         onDisplayedMonthChange = { displayedCalendarMonth = it },
                         onOpenRehearsal = ::openDetails
                     )
-                }
-            } else if (filteredRehearsals.isEmpty()) {
-                item {
-                    UnityHubSurfaceCard {
-                        UnityHubEmptyState(
-                            title = if (rehearsalSearch.isNotBlank() || statusFilter != RehearsalStatusFilter.ALL) "No rehearsals match these filters."
-                                else when (timeFilter) {
-                                    RehearsalTimeFilter.UPCOMING -> "No upcoming rehearsals."
-                                    RehearsalTimeFilter.PAST -> "No past rehearsals yet."
-                                    RehearsalTimeFilter.ALL -> "No rehearsals are available."
-                                },
-                            actionLabel = if (rehearsalSearch.isNotBlank() || statusFilter != RehearsalStatusFilter.ALL || timeFilter != RehearsalTimeFilter.ALL) "Clear filters" else null,
-                            onAction = {
-                                rehearsalSearch = ""
-                                statusFilter = RehearsalStatusFilter.ALL
-                                timeFilter = RehearsalTimeFilter.ALL
-                            }
-                        )
-                    }
                 }
             } else {
                 item {
