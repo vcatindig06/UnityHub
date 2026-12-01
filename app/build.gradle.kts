@@ -97,8 +97,8 @@ val buildCommit = (
     ).take(12)
 val buildRunNumber = providers.environmentVariable("UNITYHUB_BUILD_RUN_NUMBER").orNull
     ?.takeIf(String::isNotBlank) ?: "local"
-val baseAppVersionCode = 71
-val baseAppVersionName = "0.71.0"
+val baseAppVersionCode = 72
+val baseAppVersionName = "0.72.0"
 val isPullRequestTestBuild = buildEvent == "pull_request"
 val testBuildNumber = buildRunNumber.toIntOrNull()?.coerceIn(1, 1_000_000) ?: 1
 val effectiveAppVersionCode = if (isPullRequestTestBuild) 100_000 + testBuildNumber else baseAppVersionCode
