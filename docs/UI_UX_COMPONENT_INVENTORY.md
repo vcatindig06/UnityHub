@@ -215,7 +215,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Home | Section headers, metric cards, shared service/assignment surface cards, semantic response and service-status chips, loading/empty/error feedback, pull-to-refresh |
 | Songs / Setlists | Shared search field, reusable filter chips, surface cards, semantic offline status surface, inline error feedback with retry, shared loading/empty states, permission-aware Add Song empty-state action |
 | Services / Rehearsals | Shared service surfaces/status, search, view/status filters, empty/loading/error feedback, standard create/edit fields and shared copy confirmations |
-| Team | Shared member/position surfaces, role and ownership status chips, search, position/sort filters, ownership-transfer surface, join-request section and empty state, loading/error feedback, validated position fields and role/removal confirmations |
+| Team | Shared member surfaces with explicit profile/manage actions, role and ownership status chips, name/role/position search and combined role/position filters, sort chips, role-aware access descriptions, ownership-transfer surface, join requests, loading/error feedback, validated position fields and role/removal confirmations |
 | Team Chat | Shared selectable conversation cards, list rows, unread count chips, message states, loading/empty/error feedback, composer and touch-friendly actions |
 | Community Hub | Shared metric and surface cards, ministry coverage progress, semantic coverage chips, horizontally scrollable 48 dp period filters, participation summaries, service cards, loading/empty/error feedback and pull-to-refresh |
 | Shared files | Search, category filters, file cards, upload progress, preview and confirmation |
