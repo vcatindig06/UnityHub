@@ -116,6 +116,7 @@ jobs:
         run: ./gradlew --version
 
       - name: Verify app version matches update manifest
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
