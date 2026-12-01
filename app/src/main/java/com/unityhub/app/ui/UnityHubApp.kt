@@ -94,13 +94,14 @@ private data class AppDestination(
 private const val HOME_TAB_INDEX = 0
 private const val SONGS_TAB_INDEX = 1
 private const val SERVICES_TAB_INDEX = 2
-private const val PROFILE_TAB_INDEX = 3
+private const val COMMUNITY_TAB_INDEX = 3
+private const val PROFILE_TAB_INDEX = 4
 
 private val destinations = listOf(
     AppDestination("Home", Icons.Default.Home),
     AppDestination("Songs", Icons.Default.LibraryMusic),
     AppDestination("Services", Icons.Default.CalendarMonth),
-    AppDestination("Profile", Icons.Default.Person)
+    AppDestination("Community", Icons.Default.Groups)
 )
 
 @Composable
@@ -769,6 +770,7 @@ private fun WorkspaceDashboard(
     fun navigateToTab(destination: Int) {
         tabHistory = AppBackNavigationRules.recordTabChange(tabHistory, selectedTab, destination)
         selectedTab = destination
+        showCommunityHub = destination == COMMUNITY_TAB_INDEX
     }
 
     fun returnFromTeamChat() {
@@ -779,7 +781,7 @@ private fun WorkspaceDashboard(
             "team" -> showTeamManagement = true
             "notifications" -> showNotifications = true
             "community" -> showCommunityHub = true
-            "profile" -> navigateToTab(PROFILE_TAB_INDEX)
+            "profile" -> showPersonalProfile = true
         }
         chatReturnDestination = "home"
     }
@@ -802,7 +804,7 @@ private fun WorkspaceDashboard(
                 showSharedFiles = false
                 restoreCommunityIfNeeded()
             }
-            showCommunityHub -> showCommunityHub = false
+            showCommunityHub -> { showCommunityHub = false; selectedTab = HOME_TAB_INDEX }
             showSettings -> showSettings = false
             showPersonalProfile -> {
                 showPersonalProfile = false
@@ -945,10 +947,10 @@ private fun WorkspaceDashboard(
                             Icon(Icons.Default.ChatBubbleOutline, contentDescription = "Team Chat", modifier = Modifier.size(20.dp))
                         }
                         IconButton(
-                            onClick = { showCommunityHub = true },
+                            onClick = { showPersonalProfile = true },
                             modifier = Modifier.size(40.dp)
                         ) {
-                            Icon(Icons.Default.Groups, contentDescription = "Community", modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Person, contentDescription = "My Profile", modifier = Modifier.size(20.dp))
                         }
                         IconButton(
                             onClick = { showNotifications = true },
@@ -977,7 +979,7 @@ private fun WorkspaceDashboard(
             }
         },
         bottomBar = {
-            if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showCommunityHub && !showPersonalProfile && !showSettings) {
+            if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && (!showCommunityHub || selectedTab == COMMUNITY_TAB_INDEX) && !showPersonalProfile && !showSettings) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 3.dp
@@ -1063,8 +1065,8 @@ private fun WorkspaceDashboard(
                         )
                     )
                     NavigationBarItem(
-                        selected = selectedTab == PROFILE_TAB_INDEX,
-                        onClick = { navigateToTab(PROFILE_TAB_INDEX) },
+                        selected = selectedTab == COMMUNITY_TAB_INDEX,
+                        onClick = { navigateToTab(COMMUNITY_TAB_INDEX) },
                         icon = { Icon(destinations[3].icon, contentDescription = null) },
                         label = { Text(destinations[3].label) },
                         alwaysShowLabel = true,
