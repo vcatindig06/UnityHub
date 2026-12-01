@@ -48,3 +48,12 @@ The My Church screen keeps a local snapshot of the church profile, active servic
 When a valid snapshot is available, the screen can render it immediately while attempting a fresh Supabase read. If refresh fails, the screen keeps the saved content visible and labels it as an offline copy with its last-updated time. A successful refresh replaces the snapshot and clears the offline-copy state.
 
 This first Community cache deliberately excludes leave requests, member availability blocks, and RSVP notes because those can contain sensitive personal information. Offline editing, event RSVP submission, church-profile changes, and administrative actions remain online-only; cached data is never treated as authorization to write.
+
+
+## Community events read-only snapshot and RSVP recovery
+
+The Events screen stores a read-only snapshot of events that are both **Published** and **organization-wide**. The snapshot is scoped to the signed-in user and organization, expires after seven days, and is labeled with its last successful refresh time. It can be displayed immediately while the screen attempts to refresh from Supabase.
+
+The cache deliberately excludes drafts, leader-only/restricted-audience events, cancelled or archived events, and all RSVP rows. This prevents a previously authorized leader-only event or draft from being exposed later through a member's offline cache. Event creation, publication, cancellation, archive actions, and RSVP changes remain online-only.
+
+An RSVP selection is reflected in the UI only after Supabase confirms the write. If the write request fails or its response is interrupted, the app re-reads the signed-in user's RSVP rows for that organization and checks whether the requested response actually reached the server. If confirmed, the UI displays a success state; otherwise, the previous selection remains and the user receives a retryable error. No RSVP is queued or replayed offline, and RSVP notes are never stored in the events snapshot.
