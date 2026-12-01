@@ -34,12 +34,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.ChurchAnnouncementDto
 import com.unityhub.app.data.ChurchProfileDto
 import com.unityhub.app.data.ChurchServiceScheduleDto
 import com.unityhub.app.data.CommunityFeatureRepository
+import com.unityhub.app.data.CommunityChurchCache
+import com.unityhub.app.data.CommunityChurchSnapshot
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
@@ -65,7 +68,9 @@ fun MyChurchScreen(
     onOpenServices: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
+    val churchCache = remember(context) { CommunityChurchCache(context) }
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
     var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
@@ -74,6 +79,8 @@ fun MyChurchScreen(
     var loading by remember(organizationId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var showingCachedSnapshot by remember(organizationId, userId) { mutableStateOf(false) }
+    var cachedAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
     var editOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
     var shortDescription by rememberSaveable(organizationId) { mutableStateOf("") }
     var bio by rememberSaveable(organizationId) { mutableStateOf("") }
@@ -113,21 +120,45 @@ fun MyChurchScreen(
         scope.launch {
             loading = true
             error = ""
+            if (profile == null && schedules.isEmpty() && announcements.isEmpty()) {
+                churchCache.load(userId, organizationId)?.let { snapshot ->
+                    profile = snapshot.profile
+                    schedules = snapshot.schedules
+                    announcements = snapshot.announcements
+                    cachedAtMillis = snapshot.savedAtMillis
+                    showingCachedSnapshot = true
+                }
+            }
             try {
-                profile = repository.loadChurchProfile(organizationId)
-                schedules = repository.loadServiceSchedules(organizationId)
-                announcements = repository.loadAnnouncements(organizationId)
+                val freshProfile = repository.loadChurchProfile(organizationId)
+                val freshSchedules = repository.loadServiceSchedules(organizationId)
+                val freshAnnouncements = repository.loadAnnouncements(organizationId)
+                profile = freshProfile
+                schedules = freshSchedules
+                announcements = freshAnnouncements
+                val savedAt = System.currentTimeMillis()
+                churchCache.saveScoped(
+                    userId,
+                    organizationId,
+                    CommunityChurchSnapshot(freshProfile, freshSchedules, freshAnnouncements, savedAt)
+                )
+                cachedAtMillis = savedAt
+                showingCachedSnapshot = false
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                error = failure.message ?: "Church information could not be loaded."
+                error = if (showingCachedSnapshot) {
+                    "Showing your last saved church information. Connect to refresh it."
+                } else {
+                    failure.message ?: "Church information could not be loaded."
+                }
             } finally {
                 loading = false
             }
         }
     }
 
-    LaunchedEffect(organizationId) { reload() }
+    LaunchedEffect(organizationId, userId) { reload() }
 
     LazyColumn(
         modifier = modifier,
@@ -139,6 +170,15 @@ fun MyChurchScreen(
                 title = "My Church",
                 supportingText = "Church information and shared details."
             )
+        }
+        if (showingCachedSnapshot && cachedAtMillis != null) {
+            item {
+                Text(
+                    "Offline copy · last updated " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(cachedAtMillis!!)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         if (error.isNotBlank()) {
             item {
