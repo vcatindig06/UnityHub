@@ -372,6 +372,7 @@ fun SongLibraryScreen(
                 song = song,
                 onBack = { selectedSong = null },
                 organizationId = organizationId,
+                userId = userId,
                 canManagePracticeMedia = canEdit,
                 onSongUpdated = { updatedSong ->
                     selectedSong = updatedSong
