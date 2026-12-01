@@ -1,26 +1,26 @@
 # UnityHub — Release QA Notes
 
-**Snapshot date:** 2026-12-01  
+**Snapshot date:** 2026-12-01 · refreshed after PR #74 head `907d64e`  
 **Repository:** `vcatindig06/UnityHub`  
 **Roadmap PR:** [#74](https://github.com/vcatindig06/UnityHub/pull/74)  
 **Scope:** Release validation only. No production migration or data changes were made.
 
 ## 1. Android build evidence
 
-The combined roadmap commit `f29e9c74ac2fd2f3963edc71c7789e21528bf3c6` passed GitHub Actions run [46631580812](https://github.com/vcatindig06/UnityHub/actions/runs/46631580812).
+The latest combined PR head `907d64ebe14d67f6a2a1d20e2c7c41331eaecd58` passed GitHub Actions run [46648387519](https://github.com/vcatindig06/UnityHub/actions/runs/46648387519). This supersedes the earlier run references below for Android CI status.
 
 | Check | Result |
 |---|---|
 | Java / Android SDK / Gradle setup | Passed |
 | Supabase mobile build configuration check | Passed |
 | Gradle wrapper validation | Passed |
-| App version vs update manifest | Passed |
+| App version vs update manifest | Skipped for PR build; test-channel publisher generated the monotonic PR version |
 | `testDebugUnitTest` | Passed |
 | `assembleDebug` | Passed |
 | Workspace navigation Compose UI emulator tests | Passed |
 | Debug APK artifact upload | Passed |
 
-Artifact: `unityhub-debug-apk` (GitHub Actions artifact; archive size about 28.3 MB). The artifact is a debug test build, not a signed production release. The workflow's signed in-app publication step was skipped for this pull-request run, as expected for PR events.
+Artifact: `unityhub-debug-apk` (GitHub Actions artifact; archive size about 28.3 MB). The artifact is a debug test build, not a signed production release. The stable signed in-app publication step was skipped for this pull-request run, as expected. The separate PR-only test publisher succeeded and published `0.71.0-test.777` to `unityhub-updates-test`.
 
 ## 2. Supabase production snapshot
 
@@ -113,4 +113,32 @@ Pull-request workflows upload `unityhub-debug-apk` but intentionally skip the si
 
 The Android updater now selects its manifest bucket from the build channel: stable builds use `unityhub-updates`; PR builds use `unityhub-updates-test`. The PR workflow creates/configures only the test bucket, uploads the persistent-key-signed APK under a monotonically increasing run-number version, writes the test manifest last, and reads it back to verify publication. The production bucket and production manifest are untouched.
 
-A stable-channel installation cannot discover the test channel without first installing one signed PR artifact manually. Once that bootstrap APK is installed, later PR builds can be discovered and installed through Account → About's update checker. The PR workflow must confirm the Supabase secret API key is present and can publish the test bucket; this remains pending until the M15 CI run completes. No database migration or production release is involved.
+A stable-channel installation cannot discover the test channel without first installing one signed PR artifact manually. Once that bootstrap APK is installed, later PR builds can be discovered and installed through Account → About's update checker. The PR workflow verified the Supabase secret API key, uploaded the signed test APK and manifest, then fetched the public manifest back and verified its latest version. Run [46648387519](https://github.com/vcatindig06/UnityHub/actions/runs/46648387519) confirms successful publication of `0.71.0-test.777`. Physical-device discovery/installation is still pending. No database migration or stable production release is involved.
+
+
+## 11. Latest combined PR validation — 2026-12-01
+
+| Evidence | Result |
+|---|---|
+| PR head | `907d64ebe14d67f6a2a1d20e2c7c41331eaecd58` |
+| Base relationship | 115 commits ahead of `main`; 0 commits behind at validation time |
+| GitHub Actions run | [46648387519](https://github.com/vcatindig06/UnityHub/actions/runs/46648387519) — success |
+| Unit tests | Passed (`testDebugUnitTest`) |
+| Debug APK | Passed (`assembleDebug`) |
+| Workspace navigation Compose emulator tests | Passed |
+| Debug APK artifact | Uploaded: `unityhub-debug-apk`, 28,341,850 bytes |
+| Artifact SHA-256 | `7c2e491ad3b08ce2eedcc92bc308f18ec89965b9d142466e4f86982419e690d5` |
+| PR test update | Published and manifest read-back verified: `0.71.0-test.777` in `unityhub-updates-test` |
+| Stable update channel | Not modified; stable publisher skipped |
+| Production database | Unchanged; Community migration not applied |
+
+The job completed successfully. Non-blocking runner/toolchain warnings remain: deprecated `actions/setup-java@v4`, Node 20 compatibility warnings for several Actions, Android `sdkmanager` deprecation, and a deprecated Android `versionCode` API use in `AppUpdateManager.kt`. The emulator emitted transient ADB/network warnings, but the Compose UI test step completed successfully. These warnings should be cleaned up in a maintenance pass; they did not fail this workflow.
+
+## 12. Remaining approval and release gates
+
+1. **Staging database:** no development branches exist. The Supabase branch quote is US$0.01344/hour (approximately US$0.32/day or US$9.68 per 30 days if left running). Do not create it until the project owner explicitly approves the compute cost. After approval, create the isolated branch, apply the PR migration there, run pgTAP plus multi-identity behavioral RLS tests, run staging advisors, and delete the branch immediately after validation.
+2. **Physical Android QA:** CI emulator tests are not a substitute for device testing of real audio, YouTube WebView/Referer, native PrintManager, reduced motion, long-press gestures, accessibility, and network transitions.
+3. **Legal/supply chain:** Terms remain draft copy pending qualified jurisdiction-specific review. Generate and verify the resolved/transitive dependency license report before release.
+4. **In-app test updates:** install the signed PR bootstrap artifact, then verify update discovery and installation from Account → About on a physical device. PR test publication success alone does not prove the device-side update flow.
+
+**Decision remains: NOT READY FOR PRODUCTION RELEASE.** PR #74 remains open/draft. No production migration, stable update publication, or release was performed.
