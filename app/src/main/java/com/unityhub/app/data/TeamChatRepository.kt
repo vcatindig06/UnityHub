@@ -5,6 +5,7 @@ import io.github.jan.supabase.annotations.SupabaseExperimental
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
@@ -308,6 +309,29 @@ class TeamChatRepository(private val client: SupabaseClient) {
         conversationId: String,
         before: TeamChatMessageDto
     ): TeamChatMessagePage = loadMessagePage(organizationId, conversationId, before)
+
+    /**
+     * Loads every pinned message independently of the paged chat timeline.
+     * Conversation Details must not silently omit older pins simply because
+     * their messages are outside the currently loaded page.
+     */
+    suspend fun loadPinnedMessages(
+        organizationId: String,
+        conversationId: String
+    ): List<TeamChatMessageDto> {
+        require(organizationId.isNotBlank() && conversationId.isNotBlank())
+        return client.from("team_messages").select {
+            filter {
+                eq("organization_id", organizationId)
+                eq("conversation_id", conversationId)
+                filterNot("pinned_at", FilterOperator.IS, null)
+            }
+        }.decodeList<TeamChatMessageDto>()
+            .sortedWith(
+                compareByDescending<TeamChatMessageDto> { it.pinnedAt }
+                    .thenByDescending { it.createdAt }
+            )
+    }
 
     private suspend fun loadMessagePage(
         organizationId: String,
