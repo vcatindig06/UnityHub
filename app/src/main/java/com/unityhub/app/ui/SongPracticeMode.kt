@@ -63,6 +63,7 @@ import java.util.Locale
 fun SongPracticeModeDialog(
     song: SongDto,
     organizationId: String,
+    userId: String,
     canManage: Boolean,
     sections: List<SongPracticeSection>,
     onDismiss: () -> Unit,
@@ -132,6 +133,7 @@ fun SongPracticeModeDialog(
                     repository.updatePracticeReference(
                         organizationId = organizationId,
                         songId = song.id,
+                        userId = userId,
                         referenceAudioPath = path,
                         referenceYoutubeUrl = youtubeUrl.takeIf(String::isNotBlank)
                     )
@@ -215,7 +217,7 @@ fun SongPracticeModeDialog(
                                     if (value in 20..300 && canManage) {
                                         scope.launch {
                                             busy = true
-                                            runCatching { repository.updateSongTempo(organizationId, song.id, value) }
+                                            runCatching { repository.updateSongTempo(organizationId, song.id, userId, value) }
                                                 .onSuccess {
                                                     onTempoSaved(value)
                                                     feedback = "Song tempo updated to $value BPM."
@@ -278,7 +280,7 @@ fun SongPracticeModeDialog(
                                     busy = true
                                     runCatching {
                                         repository.updatePracticeReference(
-                                            organizationId, song.id, audioPath,
+                                            organizationId, song.id, userId, audioPath,
                                             candidate.takeIf(String::isNotBlank)
                                         )
                                     }.onSuccess {
