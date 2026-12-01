@@ -175,7 +175,7 @@ object SongPdfExporter {
                         var end = minOf(lyrics.length, start + maxCharacters)
                         if (end < lyrics.length) {
                             val breakAt = lyrics.lastIndexOf(' ', end - 1).takeIf { it > start + 8 }
-                            if (breakAt != null) end = breakAt
+                            if (breakAt != null) end = breakAt + 1
                         }
                         val chunk = lyrics.substring(start, end).trimEnd()
                         val chords = line.chords.filter { chord ->
@@ -196,7 +196,6 @@ object SongPdfExporter {
                         canvas!!.drawText(chunk, LEFT, y + lyricsPaint.textSize, lyricsPaint)
                         y += 17f
                         start = end
-                        while (start < lyrics.length && lyrics[start].isWhitespace()) start++
                         if (lyrics.isEmpty()) break
                     }
                     y += 1f
