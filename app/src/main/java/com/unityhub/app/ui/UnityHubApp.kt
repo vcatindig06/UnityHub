@@ -1324,6 +1324,18 @@ private fun WorkspaceDashboard(
                         navigateToTab(SERVICES_TAB_INDEX)
                     },
                     onRefreshWorkspace = onRefresh,
+                    onOpenTeam = {
+                        showCommunityHub = false
+                        showTeamManagement = true
+                    },
+                    onAddSong = {
+                        songEditorRequestId += 1
+                        navigateToTab(SONGS_TAB_INDEX)
+                    },
+                    onCreateSetlist = {
+                        createSetlistRequestId += 1
+                        navigateToTab(SONGS_TAB_INDEX)
+                    },
                     modifier = Modifier.padding(innerPadding)
                 )
                 SONGS_TAB_INDEX -> SongLibraryScreen(
@@ -1375,6 +1387,18 @@ private fun WorkspaceDashboard(
                         navigateToTab(SERVICES_TAB_INDEX)
                     },
                     onRefreshWorkspace = onRefresh,
+                    onOpenTeam = {
+                        showCommunityHub = false
+                        showTeamManagement = true
+                    },
+                    onAddSong = {
+                        songEditorRequestId += 1
+                        navigateToTab(SONGS_TAB_INDEX)
+                    },
+                    onCreateSetlist = {
+                        createSetlistRequestId += 1
+                        navigateToTab(SONGS_TAB_INDEX)
+                    },
                     modifier = Modifier.padding(innerPadding)
                 )
             }
