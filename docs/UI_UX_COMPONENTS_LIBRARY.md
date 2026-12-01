@@ -301,7 +301,7 @@ These components extend the existing library for My Church, My Availability, Eve
 
 ### Community / Availability
 - **Availability chip:** Available, Busy, Unavailable, Tentative, Not set. Reuse `UnityHubAvailabilityChip`.
-- **Availability calendar block:** all-day/time-range visualization with timezone and privacy-aware rendering. Multi-day blocks appear on every local day they overlap; the database interval uses an exclusive end, so a block ending at midnight does not occupy the following date.
+- **Availability calendar block:** all-day/time-range visualization with timezone and privacy-aware rendering. Multi-day blocks appear on every local day they overlap; the database interval uses an exclusive end, so a block ending at midnight does not occupy the following date. Daily rows distinguish start, continuation, and end segments instead of repeating the original start time.
 - **Calendar interval query:** retrieve every block overlapping the visible range, including blocks that began before the month; do not filter only by the block's start timestamp.
 - **Calendar status markers / legend:** color-coded date markers with a textual legend and accessible state description. Reuse `UnityHubCalendarStatusMarkers` and `UnityHubCalendarStatusLegend`.
 - **Recurring availability editor:** repeat days, start/end, effective date range, exceptions, and clear recurrence summary.
