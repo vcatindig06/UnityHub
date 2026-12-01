@@ -395,3 +395,12 @@ The roadmap splash is based on the AndroidX SplashScreen API, with restrained br
 - **Stale event state:** show an offline-copy label and last successful refresh timestamp; render cached events immediately while a refresh is running.
 - **RSVP confirmation recovery:** reflect a changed selection only after server confirmation. If the request result is interrupted, re-read the current user's RSVP and reconcile the server value before showing success or failure.
 - **No offline RSVP queue:** do not store RSVP notes or replay event responses later; event administration and RSVP writes remain online-only.
+
+
+### Community / My Availability offline and privacy states
+
+- **Personal availability snapshot:** cache only blocks whose user ID equals the active signed-in user; include private blocks only for that same user.
+- **Month and identity scope:** key snapshots by user ID, organization ID, and YearMonth; reject mismatched identity/month, invalid/future timestamps, and snapshots older than seven days.
+- **No shared/private-request cache:** never persist other members' availability, member names, leave requests, leave reasons, handoff notes, or reviewer notes.
+- **Offline disclosure:** label the snapshot with its last successful refresh time and explicitly state that team availability and leave requests need a connection.
+- **Write boundary:** adding/removing availability and submitting/reviewing leave remain online-only; local display data is not authorization.
