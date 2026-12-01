@@ -93,3 +93,10 @@ Production migration deployment is a separate release action and is not authoriz
 **Current decision: NOT READY FOR PRODUCTION RELEASE.**
 
 Android CI and the debug artifact are green. The Community schema is intentionally not deployed, staging behavioral tests require explicit approval for the hourly branch cost, and physical-device/legal checks remain open.
+
+
+## 8. Community authorization regression guardrails (M13)
+
+The PR adds 18 pgTAP assertions to `supabase/tests/community_rls.test.sql` (45 total assertions). In addition to table existence, RLS enablement, grants, and policy presence, the new checks inspect policy expressions for critical guardrails: authenticated organization membership, creator/organizer identity, audience and publication state, availability ownership/visibility, leave requester/reviewer separation, RSVP self-ownership, and organization scoping.
+
+**Validation limitation:** these assertions inspect the installed policy definitions in PostgreSQL's policy catalog. They do not simulate multiple real authenticated users or prove that every row operation behaves correctly under RLS. The pgTAP suite has not yet been executed against the Community migration in an isolated staging database. Do not treat M13 as security sign-off. Staging branch creation still requires explicit approval because of its hourly compute cost. Production remains untouched.
