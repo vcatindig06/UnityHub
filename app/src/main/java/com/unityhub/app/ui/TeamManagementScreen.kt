@@ -102,7 +102,7 @@ import kotlinx.coroutines.launch
 fun TeamManagementScreen(
     workspace: OrganizationWorkspace,
     currentUserId: String,
-    onReviewRequest: (String, Boolean) -> Unit,
+    onReviewRequest: (String, Boolean, String) -> Unit,
     errorMessage: String,
     onWorkspaceChanged: () -> Unit = {},
     onOpenMemberProfile: (ServiceMemberOption) -> Unit = {},
@@ -728,8 +728,8 @@ fun TeamManagementScreen(
                     TeamJoinRequestCard(
                         request = request,
                         loading = saving,
-                        onApprove = { onReviewRequest(request.id, true) },
-                        onDecline = { onReviewRequest(request.id, false) }
+                        onApprove = { role -> onReviewRequest(request.id, true, role) },
+                        onDecline = { onReviewRequest(request.id, false, request.requestedRole) }
                     )
                 }
             }
@@ -1197,9 +1197,13 @@ private fun ManageMemberPositionsDialog(
 private fun TeamJoinRequestCard(
     request: OrganizationJoinRequestDto,
     loading: Boolean,
-    onApprove: () -> Unit,
+    onApprove: (String) -> Unit,
     onDecline: () -> Unit
 ) {
+    var selectedRole by rememberSaveable(request.id) {
+        mutableStateOf(TeamAccessRules.normalizeRequestedRole(request.requestedRole))
+    }
+    var roleMenuExpanded by rememberSaveable(request.id) { mutableStateOf(false) }
     UnityHubSurfaceCard(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
     ) {
@@ -1209,11 +1213,56 @@ private fun TeamJoinRequestCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
+            Text(
+                "Requested: ${TeamAccessRules.roleLabel(request.requestedRole)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (request.message.isNotBlank()) {
                 Text(request.message, style = MaterialTheme.typography.bodyMedium)
             }
+            Box {
+                OutlinedButton(
+                    onClick = { roleMenuExpanded = true },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Approve as ${TeamAccessRules.roleLabel(selectedRole)}")
+                        Text("⌄")
+                    }
+                }
+                DropdownMenu(
+                    expanded = roleMenuExpanded,
+                    onDismissRequest = { roleMenuExpanded = false }
+                ) {
+                    TeamAccessRules.joinRequestRoles.forEach { role ->
+                        DropdownMenuItem(
+                            text = { Text(TeamAccessRules.roleLabel(role)) },
+                            onClick = {
+                                selectedRole = role
+                                roleMenuExpanded = false
+                            },
+                            enabled = !loading
+                        )
+                    }
+                }
+            }
+            Text(
+                TeamAccessRules.roleDescription(selectedRole),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onApprove, enabled = !loading, modifier = Modifier.weight(1f)) {
+                Button(
+                    onClick = { onApprove(selectedRole) },
+                    enabled = !loading,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text("Approve")
                 }
                 TextButton(onClick = onDecline, enabled = !loading, modifier = Modifier.weight(1f)) {
