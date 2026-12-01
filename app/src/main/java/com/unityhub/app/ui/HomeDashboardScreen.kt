@@ -766,7 +766,7 @@ private fun dashboardRoleLabel(role: String?): String = when (role) {
     "admin" -> "Administrator"
     "worship_leader" -> "Worship Leader"
     "song_editor" -> "Song Editor"
-    "viewer" -> "Viewer"
+    "viewer" -> "Guest"
     "team_member" -> "Team Member"
     else -> "Team Member"
 }
