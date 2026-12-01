@@ -70,45 +70,45 @@ select is((select count(*) from public.church_events),1::bigint,'member sees pub
 select is((select count(*) from public.church_event_rsvps),2::bigint,'published organization event RSVP summaries are visible to members');
 
 select lives_ok(
- $$insert into public.member_availability_blocks(organization_id,user_id,status,starts_at,ends_at,visibility)
-   values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','available',now(),now()+interval '1 hour','private')$$,
+ $$$insert into public.member_availability_blocks(organization_id,user_id,status,starts_at,ends_at,visibility)
+   values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','available',now(),now()+interval '1 hour','private')$$$,
  'member can create their own availability block'
 );
 select throws_ok(
- $$insert into public.member_availability_blocks(organization_id,user_id,status,starts_at,ends_at)
-   values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','available',now(),now()+interval '1 hour')$$,
+ $$$insert into public.member_availability_blocks(organization_id,user_id,status,starts_at,ends_at)
+   values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','available',now(),now()+interval '1 hour')$$$,
  '42501', null, 'member cannot create availability for another user'
 );
 select throws_ok(
- $$insert into public.member_leave_requests(organization_id,user_id,starts_at,ends_at,reason,status)
-   values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002',now(),now()+interval '1 day','self approved','approved')$$,
+ $$$insert into public.member_leave_requests(organization_id,user_id,starts_at,ends_at,reason,status)
+   values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002',now(),now()+interval '1 day','self approved','approved')$$$,
  '42501', null, 'member cannot submit an already-approved leave request'
 );
 select throws_ok(
- $$update public.member_leave_requests set status='approved',reviewer_id='00000000-0000-0000-0000-000000000002',reviewed_at=now()
-   where reason='Member own reason'$$,
+ $$$update public.member_leave_requests set status='approved',reviewer_id='00000000-0000-0000-0000-000000000002',reviewed_at=now()
+   where reason='Member own reason'$$$,
  '42501', null, 'member cannot approve their own leave request or set reviewer fields'
 );
 select throws_ok(
- $$insert into public.church_events(organization_id,title,starts_at,ends_at,organizer_id,status)
-   values('10000000-0000-0000-0000-000000000001','Unauthorized',now(),now()+interval '1 hour','00000000-0000-0000-0000-000000000002','published')$$,
+ $$$insert into public.church_events(organization_id,title,starts_at,ends_at,organizer_id,status)
+   values('10000000-0000-0000-0000-000000000001','Unauthorized',now(),now()+interval '1 hour','00000000-0000-0000-0000-000000000002','published')$$$,
  '42501', null, 'regular member cannot create church events'
 );
 select throws_ok(
- $insert into public.church_event_rsvps(event_id,organization_id,user_id,response)
-   values('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','going')$,
+ $$insert into public.church_event_rsvps(event_id,organization_id,user_id,response)
+   values('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','going')$$,
  '42501', null, 'member cannot RSVP to an unpublished event'
 );
 select throws_ok(
- $$insert into public.church_profiles(organization_id,short_description,created_by)
-   values('10000000-0000-0000-0000-000000000001','Unauthorized','00000000-0000-0000-0000-000000000002')$$,
+ $$$insert into public.church_profiles(organization_id,short_description,created_by)
+   values('10000000-0000-0000-0000-000000000001','Unauthorized','00000000-0000-0000-0000-000000000002')$$$,
  '42501', null, 'regular member cannot create or edit church profile'
 );
 select is((select count(*) from public.church_profiles where organization_id='10000000-0000-0000-0000-000000000002'),0::bigint,'member cannot read a different organization profile');
 select lives_ok(
- $update public.church_event_rsvps set response='maybe',note='Updated by owner'
+ $$update public.church_event_rsvps set response='maybe',note='Updated by owner'
    where event_id='20000000-0000-0000-0000-000000000001'
-     and user_id='00000000-0000-0000-0000-000000000002'$,
+     and user_id='00000000-0000-0000-0000-000000000002'$$,
  'member can update their own RSVP for a published event'
 );
 
@@ -116,19 +116,19 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select lives_ok(
- $update public.church_profiles set short_description='Updated by admin'
-   where organization_id='10000000-0000-0000-0000-000000000001'$,
+ $$update public.church_profiles set short_description='Updated by admin'
+   where organization_id='10000000-0000-0000-0000-000000000001'$$,
  'administrator can update their church profile'
 );
 select lives_ok(
- $insert into public.church_service_schedules(organization_id,title,day_of_week,start_time,created_by)
-   values('10000000-0000-0000-0000-000000000001','Sunday Worship',7,'10:00','00000000-0000-0000-0000-000000000001')$,
+ $$insert into public.church_service_schedules(organization_id,title,day_of_week,start_time,created_by)
+   values('10000000-0000-0000-0000-000000000001','Sunday Worship',7,'10:00','00000000-0000-0000-0000-000000000001')$$,
  'administrator can create a church service schedule'
 );
 select lives_ok(
- $update public.member_leave_requests
+ $$update public.member_leave_requests
    set status='approved',reviewer_id='00000000-0000-0000-0000-000000000001',reviewed_at=now(),reviewer_note='Approved'
-   where user_id='00000000-0000-0000-0000-000000000002' and status='pending'$,
+   where user_id='00000000-0000-0000-0000-000000000002' and status='pending'$$,
  'administrator can review a member leave request'
 );
 
