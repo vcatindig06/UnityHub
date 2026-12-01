@@ -68,6 +68,30 @@ class MemberAdministrationRulesTest {
     }
 
     @Test
+    fun collaborativeRolesAreAllowedToSubmitAssignmentResponses() {
+        listOf("admin", "worship_leader", "song_editor", "team_member").forEach { role ->
+            assertTrue("Expected $role to participate", TeamAccessRules.canParticipate(role))
+        }
+        assertFalse(TeamAccessRules.canParticipate("viewer"))
+        assertFalse(TeamAccessRules.canParticipate("guest"))
+        assertFalse(TeamAccessRules.canParticipate(null))
+        assertFalse(TeamAccessRules.canParticipate("unknown"))
+    }
+
+    @Test
+    fun sharedFileManagementIsLimitedToAdminsOrTheUploader() {
+        assertTrue(TeamAccessRules.canManageSharedFile("admin", "someone-else", "current-user"))
+        assertTrue(TeamAccessRules.canManageSharedFile("team_member", "current-user", "current-user"))
+        assertTrue(TeamAccessRules.canManageSharedFile("song_editor", "current-user", "current-user"))
+        assertTrue(TeamAccessRules.canManageSharedFile("worship_leader", "current-user", "current-user"))
+
+        assertFalse(TeamAccessRules.canManageSharedFile("team_member", "someone-else", "current-user"))
+        assertFalse(TeamAccessRules.canManageSharedFile("song_editor", "", "current-user"))
+        assertFalse(TeamAccessRules.canManageSharedFile("viewer", "current-user", "current-user"))
+        assertFalse(TeamAccessRules.canManageSharedFile("guest", "current-user", "current-user"))
+    }
+
+    @Test
     fun onlyAdminsCanManageOtherMembersWhoAreNotTheOwner() {
         assertTrue(
             TeamAccessRules.canManageMember(
