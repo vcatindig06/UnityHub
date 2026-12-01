@@ -122,6 +122,7 @@ import com.unityhub.app.data.TeamChatRealtimeEvent
 import com.unityhub.app.data.TeamChatRepository
 import com.unityhub.app.data.TeamChatRules
 import com.unityhub.app.data.TeamAccessRules
+import com.unityhub.app.data.GroupChatPermissionRules
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -167,6 +168,7 @@ fun TeamChatScreen(
     var showConversationDetails by rememberSaveable(organizationId) { mutableStateOf(false) }
     var showAddGroupMemberDialog by rememberSaveable(organizationId) { mutableStateOf(false) }
     var pendingGroupRemoval by remember { mutableStateOf<ServiceMemberOption?>(null) }
+    var changingGroupMemberId by remember { mutableStateOf<String?>(null) }
     var groupTitleDraft by remember(activeConversationId) { mutableStateOf("") }
     var uploadingAttachment by remember { mutableStateOf(false) }
     var isRecordingVoice by remember { mutableStateOf(false) }
@@ -1487,9 +1489,15 @@ fun TeamChatScreen(
         if (detailConversation != null) {
             val conversation = detailConversation.conversation
             val isGroup = conversation.conversationType == "group"
-            val isGroupOwner = canParticipateInChat && detailConversation.members.any {
-                it.userId == userId && it.memberRole == "owner"
+            val isGroupOwner = canParticipateInChat && (
+                role?.trim()?.lowercase() == "admin" || detailConversation.members.any {
+                    it.userId == userId && it.memberRole == "owner"
+                }
+            )
+            val isGroupModerator = canParticipateInChat && detailConversation.members.any {
+                it.userId == userId && it.memberRole == "moderator"
             }
+            val canManageGroupMembers = isGroupOwner || isGroupModerator
             val detailTitle = when (conversation.conversationType) {
                 "organization" -> organizationName
                 "direct" -> detailConversation.members.firstOrNull { it.userId != userId }
@@ -1619,9 +1627,16 @@ fun TeamChatScreen(
                             if (detailConversation.members.size == 1) "1 member" else "${detailConversation.members.size} members",
                             style = MaterialTheme.typography.labelLarge
                         )
-                        if (isGroup && isGroupOwner) {
+                        if (isGroup && canManageGroupMembers) {
                             TextButton(onClick = { showAddGroupMemberDialog = true }) {
                                 Text("Add member")
+                            }
+                            if (isGroupModerator && !isGroupOwner) {
+                                Text(
+                                    "Moderators can add members and remove regular members.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                         detailConversation.members
@@ -1637,8 +1652,13 @@ fun TeamChatScreen(
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(memberName, style = MaterialTheme.typography.bodyMedium)
+                                        val memberRoleLabel = when (member.memberRole) {
+                                            "owner" -> "Owner"
+                                            "moderator" -> "Moderator"
+                                            else -> "Member"
+                                        }
                                         Text(
-                                            if (member.userId == userId) "You · ${member.memberRole}" else member.memberRole,
+                                            if (member.userId == userId) "You · $memberRoleLabel" else memberRoleLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1649,7 +1669,57 @@ fun TeamChatScreen(
                                                 Text("Profile")
                                             }
                                         }
-                                        if (isGroup && isGroupOwner && member.memberRole != "owner" && memberProfile != null) {
+                                        if (isGroup && isGroupOwner && member.userId != userId &&
+                                            member.memberRole != "owner"
+                                        ) {
+                                            var roleMenuExpanded by remember(member.userId) { mutableStateOf(false) }
+                                            Box {
+                                                TextButton(
+                                                    onClick = { roleMenuExpanded = true },
+                                                    enabled = changingGroupMemberId != member.userId
+                                                ) {
+                                                    Text(if (changingGroupMemberId == member.userId) "Updating" else "Role")
+                                                }
+                                                DropdownMenu(
+                                                    expanded = roleMenuExpanded,
+                                                    onDismissRequest = { roleMenuExpanded = false }
+                                                ) {
+                                                    listOf("moderator", "member").forEach { targetRole ->
+                                                        DropdownMenuItem(
+                                                            text = {
+                                                                Text(if (targetRole == "moderator") "Make moderator" else "Make member")
+                                                            },
+                                                            enabled = member.memberRole != targetRole &&
+                                                                GroupChatPermissionRules.canChangeMemberRole("owner", member.memberRole) &&
+                                                                changingGroupMemberId == null,
+                                                            onClick = {
+                                                                roleMenuExpanded = false
+                                                                if (!GroupChatPermissionRules.canChangeMemberRole("owner", member.memberRole)) {
+                                                                    errorMessage = "Only a group owner can change member permissions."
+                                                                    return@DropdownMenuItem
+                                                                }
+                                                                changingGroupMemberId = member.userId
+                                                                scope.launch {
+                                                                    runCatching {
+                                                                        repository.setGroupMemberRole(conversation.id, member.userId, targetRole)
+                                                                    }.onSuccess {
+                                                                        conversations = repository.loadConversations(organizationId)
+                                                                    }.onFailure {
+                                                                        errorMessage = it.message ?: "Member permissions could not be updated."
+                                                                    }
+                                                                    changingGroupMemberId = null
+                                                                }
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        val actorRole = if (isGroupOwner) "owner" else if (isGroupModerator) "moderator" else "member"
+                                        val canRemoveThisMember = GroupChatPermissionRules.canRemoveMember(actorRole, member.memberRole)
+                                        if (isGroup && canRemoveThisMember && memberProfile != null &&
+                                            member.userId != userId
+                                        ) {
                                             TextButton(onClick = { pendingGroupRemoval = memberProfile }) {
                                                 Text("Remove", color = MaterialTheme.colorScheme.error)
                                             }
@@ -1666,9 +1736,11 @@ fun TeamChatScreen(
         }
     }
 
-    if (showAddGroupMemberDialog) {
+    if (showAddGroupMemberDialog && canParticipateInChat) {
         val currentGroup = conversations.firstOrNull { it.conversation.id == activeConversationId }
         val currentIds = currentGroup?.members?.map { it.userId }?.toSet().orEmpty()
+        val currentActorRole = if (role?.trim()?.lowercase() == "admin") "owner"
+            else currentGroup?.members?.firstOrNull { it.userId == userId }?.memberRole.orEmpty()
         AlertDialog(
             onDismissRequest = { showAddGroupMemberDialog = false },
             title = { Text("Add group member") },
@@ -1684,6 +1756,10 @@ fun TeamChatScreen(
                             TextButton(
                                 onClick = {
                                     val conversationId = activeConversationId ?: return@TextButton
+                                    if (!GroupChatPermissionRules.canManageMembers(currentActorRole)) {
+                                        errorMessage = "You do not have permission to add group members."
+                                        return@TextButton
+                                    }
                                     scope.launch {
                                         runCatching { repository.addGroupMember(conversationId, candidate.userId) }
                                             .onSuccess {
@@ -1704,7 +1780,7 @@ fun TeamChatScreen(
         )
     }
 
-    pendingGroupRemoval?.let { memberToRemove ->
+    if (canParticipateInChat) pendingGroupRemoval?.let { memberToRemove ->
         AlertDialog(
             onDismissRequest = { pendingGroupRemoval = null },
             title = { Text("Remove ${memberToRemove.displayName}?") },
@@ -1712,6 +1788,18 @@ fun TeamChatScreen(
             confirmButton = {
                 TextButton(onClick = {
                     val conversationId = activeConversationId
+                    val currentGroup = conversations.firstOrNull {
+                        it.conversation.id == conversationId
+                    } ?: return@TextButton
+                    val targetRole = currentGroup.members.firstOrNull {
+                        it.userId == memberToRemove.userId
+                    }?.memberRole ?: return@TextButton
+                    val actorRole = if (role?.trim()?.lowercase() == "admin") "owner"
+                        else currentGroup.members.firstOrNull { it.userId == userId }?.memberRole.orEmpty()
+                    if (!GroupChatPermissionRules.canRemoveMember(actorRole, targetRole)) {
+                        errorMessage = "You do not have permission to remove this group member."
+                        return@TextButton
+                    }
                     pendingGroupRemoval = null
                     if (conversationId != null) {
                         scope.launch {

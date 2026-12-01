@@ -61,6 +61,7 @@ import com.unityhub.app.data.OfflineServiceCache
 import com.unityhub.app.data.PendingServiceAssignmentResponseQueue
 import com.unityhub.app.data.ServiceAssignmentRepository
 import com.unityhub.app.data.ServiceAssignmentRules
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.ServicePlanRepository
 import com.unityhub.app.data.SongRepository
@@ -104,6 +105,7 @@ fun HomeDashboardScreen(
     val context = LocalContext.current
     val offlineServiceCache = remember(context) { OfflineServiceCache(context) }
     val responseQueue = remember(context) { PendingServiceAssignmentResponseQueue(context) }
+    val canRespondToAssignments = TeamAccessRules.canParticipate(role)
     val scope = rememberCoroutineScope()
     var plans by remember { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var songCount by remember { mutableStateOf<Int?>(null) }
@@ -255,6 +257,10 @@ fun HomeDashboardScreen(
         response: String,
         responseNote: String = ""
     ) {
+        if (!canRespondToAssignments) {
+            assignmentErrorMessage = "Guest access is read-only. Ask a team administrator to update your role to respond."
+            return
+        }
         scope.launch {
             respondingAssignmentId = item.assignment.id
             assignmentErrorMessage = ""
@@ -576,6 +582,7 @@ fun HomeDashboardScreen(
                         MyUpcomingAssignmentCard(
                             item = assignment,
                             today = today,
+                            allowResponses = canRespondToAssignments,
                             responding = respondingAssignmentId == assignment.assignment.id,
                             onOpen = { onOpenServicePlan(assignment.servicePlan.id) },
                             onConfirm = { respondToAssignment(assignment, "confirmed") },
@@ -686,13 +693,14 @@ fun HomeDashboardScreen(
 private fun MyUpcomingAssignmentCard(
     item: MyServiceAssignment,
     today: LocalDate,
+    allowResponses: Boolean,
     responding: Boolean,
     onOpen: () -> Unit,
     onConfirm: () -> Unit,
     onDecline: () -> Unit
 ) {
     val status = item.assignment.responseStatus
-    val canRespond = ServiceAssignmentRules.canRespondToService(item.servicePlan.status)
+    val canRespond = allowResponses && ServiceAssignmentRules.canRespondToService(item.servicePlan.status)
 
     UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth(),

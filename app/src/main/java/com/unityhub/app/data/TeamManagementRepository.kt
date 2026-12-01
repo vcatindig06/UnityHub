@@ -81,15 +81,28 @@ internal object TeamAccessRules {
         else -> "Participate in team chat, services, rehearsals and assignments."
     }
 
-    fun canParticipateInChat(role: String?): Boolean =
-        role?.trim()?.lowercase() in setOf(
-            "admin", "worship_leader", "song_editor", "team_member"
-        )
+    private val collaborativeRoles = setOf(
+        "admin", "worship_leader", "song_editor", "team_member"
+    )
 
-    fun canManageSharedFiles(role: String?): Boolean =
-        role?.trim()?.lowercase() in setOf(
-            "admin", "worship_leader", "song_editor", "team_member"
-        )
+    fun canParticipate(role: String?): Boolean =
+        role?.trim()?.lowercase()?.let { it in collaborativeRoles } == true
+
+    fun isReadOnlyGuest(role: String?): Boolean =
+        role?.trim()?.lowercase() == "viewer" || role?.trim()?.lowercase() == "guest"
+
+    fun canManageSharedFile(
+        role: String?,
+        uploaderUserId: String,
+        currentUserId: String
+    ): Boolean =
+        role?.trim()?.lowercase() == "admin" ||
+            (canParticipate(role) && uploaderUserId.isNotBlank() &&
+                uploaderUserId == currentUserId)
+
+    fun canParticipateInChat(role: String?): Boolean = canParticipate(role)
+
+    fun canManageSharedFiles(role: String?): Boolean = canParticipate(role)
 
     fun canManageMember(
         isAdmin: Boolean,
