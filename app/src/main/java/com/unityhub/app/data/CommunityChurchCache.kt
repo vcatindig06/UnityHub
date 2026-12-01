@@ -59,8 +59,7 @@ class CommunityChurchCache(context: Context) {
             .getOrNull()?.takeIf { it.savedAtMillis == savedAt }
     }
 
-    private fun key(userId: String, organizationId: String) =
-        "${userId.hashCode()}_${organizationId.hashCode()}"
+    private fun key(userId: String, organizationId: String) = "$userId:$organizationId"
 
     fun saveScoped(userId: String, organizationId: String, snapshot: CommunityChurchSnapshot) {
         save(userId, organizationId, snapshot)
