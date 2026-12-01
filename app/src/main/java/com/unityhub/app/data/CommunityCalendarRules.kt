@@ -12,6 +12,13 @@ import java.time.ZoneId
  * PostgreSQL range-query semantics and avoids counting an interval on the day
  * immediately after it ends at midnight.
  */
+internal enum class AvailabilityBlockDaySegment {
+    SINGLE_DAY,
+    START,
+    CONTINUATION,
+    END
+}
+
 internal object CommunityCalendarRules {
 
     fun isValidInstantRange(startInclusive: String, endExclusive: String): Boolean =
@@ -55,6 +62,35 @@ internal object CommunityCalendarRules {
         }
 
         return grouped.mapValues { (_, dayBlocks) -> dayBlocks.toList() }
+    }
+
+    /**
+     * Identifies how a block relates to one visible local day so the UI does
+     * not repeat the original start time on continuation days.
+     */
+    fun availabilityBlockDaySegment(
+        block: MemberAvailabilityBlockDto,
+        day: LocalDate,
+        zone: ZoneId
+    ): AvailabilityBlockDaySegment? {
+        val interval = runCatching {
+            Instant.parse(block.startsAt) to Instant.parse(block.endsAt)
+        }.getOrNull() ?: return null
+
+        val start = interval.first
+        val endExclusive = interval.second
+        if (!endExclusive.isAfter(start)) return null
+
+        val firstDay = start.atZone(zone).toLocalDate()
+        val lastDay = endExclusive.minusNanos(1).atZone(zone).toLocalDate()
+        if (day.isBefore(firstDay) || day.isAfter(lastDay)) return null
+
+        return when {
+            firstDay == lastDay -> AvailabilityBlockDaySegment.SINGLE_DAY
+            day == firstDay -> AvailabilityBlockDaySegment.START
+            day == lastDay -> AvailabilityBlockDaySegment.END
+            else -> AvailabilityBlockDaySegment.CONTINUATION
+        }
     }
 
     /**
