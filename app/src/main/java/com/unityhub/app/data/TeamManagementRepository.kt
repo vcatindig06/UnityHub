@@ -132,7 +132,8 @@ internal object TeamDirectoryRules {
         members: List<ServiceMemberOption>,
         assignedPositionsByMember: Map<String, List<String>>,
         searchQuery: String,
-        selectedPosition: String
+        selectedPosition: String,
+        selectedRole: String = ""
     ): List<ServiceMemberOption> {
         val query = searchQuery.trim()
 
@@ -147,8 +148,10 @@ internal object TeamDirectoryRules {
 
             val matchesPosition = selectedPosition.isBlank() ||
                 assignedPositions.any { it.equals(selectedPosition, ignoreCase = true) }
+            val matchesRole = selectedRole.isBlank() ||
+                member.teamRole.equals(selectedRole, ignoreCase = true)
 
-            matchesSearch && matchesPosition
+            matchesSearch && matchesPosition && matchesRole
         }.sortedWith(
             compareBy<ServiceMemberOption> { it.displayName.lowercase() }
                 .thenBy { it.memberId }
