@@ -37,7 +37,7 @@ class CommunityChurchCache(context: Context) {
     )
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun save(userId: String, organizationId: String, snapshot: CommunityChurchSnapshot) {
+    private fun save(userId: String, organizationId: String, snapshot: CommunityChurchSnapshot) {
         if (userId.isBlank() || organizationId.isBlank()) return
         val key = key(userId, organizationId)
         preferences.edit()
@@ -50,8 +50,8 @@ class CommunityChurchCache(context: Context) {
         val key = key(userId, organizationId)
         val savedAt = preferences.getLong("${key}_saved_at", 0L)
         if (!CommunityChurchCacheRules.isUsable(
-                userId, preferences.getString("${key}_user", userId),
-                organizationId, preferences.getString("${key}_organization", organizationId),
+                userId, preferences.getString("${key}_user", null),
+                organizationId, preferences.getString("${key}_organization", null),
                 savedAt, nowMillis
             )) return null
         val raw = preferences.getString("${key}_snapshot", null) ?: return null
