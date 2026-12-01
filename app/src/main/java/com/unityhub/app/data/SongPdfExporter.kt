@@ -33,6 +33,9 @@ object SongPdfExporter {
         transpose: Int,
         output: OutputStream
     ) {
+        require(!document.isTruncated) {
+            "This chart exceeds the safe PDF export limit. Shorten the chart or export the original ChordPro file."
+        }
         val pdf = PdfDocument()
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF1E382B.toInt()
