@@ -24,6 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.RehearsalMonthCalendarRules
 import com.unityhub.app.data.RehearsalDto
@@ -195,9 +198,21 @@ private fun RehearsalMonthCalendarDayCell(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val dateDescription = day.date.format(
+        DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault())
+    )
+    val rehearsalCountDescription = when (day.rehearsals.size) {
+        0 -> "No rehearsals"
+        1 -> "1 rehearsal"
+        else -> "${day.rehearsals.size} rehearsals"
+    }
+
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics {
+            this.contentDescription = "$dateDescription, $rehearsalCountDescription"
+            this.selected = selected
+        },
         shape = RoundedCornerShape(10.dp),
         color = background
     ) {
