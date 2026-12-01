@@ -19,7 +19,8 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Create a documented UI/UX component inventory in `docs/UI_UX_COMPONENT_INVENTORY.md`.
 - [x] Add reusable section headers, surface cards, status chips, inline feedback, empty states, loading states, search fields, primary buttons and accessible icon buttons.
 - [x] Add reusable progress indicators and accessible checklist rows for role-aware Getting Started guidance.
-- [x] Apply the shared components to Home, Songs, Team, Notifications, Profile and Team Chat.
+- [x] Reuse the labeled progress indicator for ministry coverage and standardize Community Hub metric, surface, status, filter and feedback components.
+- [x] Apply the shared components to Home, Songs, Team, Community Hub, Notifications, Profile and Team Chat.
 - [x] Expand the shared library with metric cards, settings toggles, aligned info rows, filter chips, labeled fields and section dividers.
 - [x] Apply shared states and surfaces to Account Settings, Assignment Overview, Member Profile, Rehearsal Management and Calendar, Setlists, Service Templates, Offline Workspace and Song Chart.
 - [x] Add a shared confirmation dialog with loading/destructive states and reuse it for team member/position removal, setlist deletion and service/template confirmations.
@@ -75,6 +76,15 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Bound saved chart display parsing to 12,000 rows and 8,192 characters per row; show when the rendered copy is shortened without changing the original ChordPro source.
 - [x] Keep the original ChordPro text unchanged when showing a preview sample or transposed chart.
 - [ ] Manually test a long imported chart, rapid song/setlist switching, and auto-scroll on a physical Android device.
+
+## Community Hub
+
+- [x] Use shared metric cards and bordered surface cards for community and participation summaries.
+- [x] Show ministry coverage with a labeled progress indicator and semantic coverage status chips.
+- [x] Use 48 dp shared filter chips in a horizontally scrollable attendance-period selector.
+- [x] Standardize service cards, section headers, loading feedback, empty states and retry errors.
+- [x] Load community information as one consistent snapshot and prevent overlapping refresh requests.
+- [ ] Manually verify period-filter scrolling, service navigation and pull-to-refresh on a physical Android phone.
 
 ## Team Chat
 
