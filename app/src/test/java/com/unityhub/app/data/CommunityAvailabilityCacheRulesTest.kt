@@ -46,7 +46,8 @@ class CommunityAvailabilityCacheRulesTest {
     fun cacheIncludesOnlySignedInUsersOwnBlocks() {
         val mine = block("user-a")
         val anotherMember = block("user-b")
-        assertEquals(listOf(mine), CommunityAvailabilityCacheRules.personalBlocks(listOf(mine, anotherMember), "user-a"))
+        val otherOrganization = block("user-a").copy(id = "foreign-org", organizationId = "org-b")
+        assertEquals(listOf(mine), CommunityAvailabilityCacheRules.personalBlocks(listOf(mine, anotherMember, otherOrganization), "user-a", "org-a"))
     }
 
     private fun block(userId: String) = MemberAvailabilityBlockDto(
