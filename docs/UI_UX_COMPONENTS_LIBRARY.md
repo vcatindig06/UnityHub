@@ -283,3 +283,60 @@ core/
 - [ ] Confirm existing features, data flows, and navigation remain intact.
 
 **Guiding principle:** Build each component once, establish its visual and behavioral standards, and reuse it throughout UnityHub. This inventory is the master checklist for future UI/UX milestones; it should evolve alongside the app rather than trigger a risky, all-at-once redesign.
+
+
+---
+
+## 26. Product-roadmap components (requested 2026-12-01)
+
+These components extend the existing library for My Church, My Availability, Events, practice, setlist, calendar, and legal workflows. Keep domain data and authorization outside composables; components receive already-authorized display models and callbacks.
+
+### Community / My Church
+- **Church profile header:** church logo, name, short bio, verified contact links, and edit action only when permitted.
+- **Home church summary:** concise name/description/next-service line with an open-details action; suppress missing fields instead of showing placeholders.
+- **Church contact row:** label/value/link with accessible action description.
+- **Service schedule row:** day, start/end time, timezone, location, and service category.
+- **Member list row:** member identity, ministry positions, app role, and profile navigation using existing member profile components.
+- **Announcement card:** author, publish/expiry state, audience, pin status, body preview, and attachment preview.
+
+### Community / Availability
+- **Availability chip:** Available, Busy, Unavailable, Tentative, Not set. Reuse `UnityHubAvailabilityChip`.
+- **Availability calendar block:** all-day/time-range visualization with timezone and privacy-aware rendering.
+- **Calendar status markers / legend:** color-coded date markers with a textual legend and accessible state description. Reuse `UnityHubCalendarStatusMarkers` and `UnityHubCalendarStatusLegend`.
+- **Recurring availability editor:** repeat days, start/end, effective date range, exceptions, and clear recurrence summary.
+- **Conflict row:** overlapping service, rehearsal, event, assignment, or leave range with the action needed to resolve it.
+- **Leave request form sections:** leave type, date/time range, excuse, affected commitments, handoff/coverage, attachment, and review status.
+- **Leave decision timeline:** submitted, reviewed, approved/declined, withdrawn/cancelled, reviewer, and optional note. Keep the excuse private to authorized reviewers.
+
+### Community / Events
+- **Event summary card:** title, date/time/timezone, location/meeting link, category, organizer, and event status.
+- **RSVP selector:** Going, Maybe, Not going, and Not responded with clear selected semantics.
+- **Attendee summary:** count/capacity/waitlist without exposing members outside the event audience.
+- **Event status chip:** Draft, Published, Completed, Cancelled, Archived.
+- **Event reminder row:** reminder schedule, permission state, and notification status.
+
+### Songs / Practice / Print
+- **Dedicated Practice page:** reuse the song chart content and performance controls without duplicating parser or chord rendering logic.
+- **Metronome transport:** play/pause, BPM, beat pulse, meter/accent, tap tempo, mute/tone, and lifecycle state.
+- **Reference media panel:** reference audio, waveform/progress/seek, A/B loop, YouTube embed, and external-open fallback.
+- **Print entry point:** launch Android PrintManager preview and expose document-generation progress/error states.
+- **Bookmark icon button:** use `UnityHubBookmarkIconButton`; preserve the existing per-user saved-song database records during the visual rename.
+
+### Setlists
+- **Library overflow actions:** cover, edit, duplicate, delete with permission-aware icon actions and descriptive labels.
+- **Long-press reorder row:** complete row as drag target, stable lazy key, drag/drop state, smooth placement animation, and TalkBack move-before/move-after actions.
+- **Custom filter bar:** useful data filters such as Bookmarked, Recently updated, and song-count ranges; avoid cover-presence filters.
+
+### Shared status and motion rules
+- Awaiting/Pending uses the muted-gold warning token in both light and dark palettes; never use the existing red/terrracotta destructive tone for Awaiting.
+- A calendar date cell must provide an accessible description containing the date, item count, and the statuses represented by its markers.
+- Use text labels/legends in addition to date dots; color is supplementary.
+- Prefer spring-based reorder placement and short purposeful enter/exit transitions; do not add idle animation to static content.
+- Respect Android animation scale / reduced-motion preferences; preserve a usable non-animated state.
+- New long-form Legal & Policies screens use a readable document layout, version/date metadata, headings, external-link handling, and no dense stacked cards.
+
+### Adoption rules for this roadmap
+- Reuse the existing `UnityHubSurfaceCard`, `UnityHubSectionHeader`, `UnityHubStatusChip`, `UnityHubInlineFeedback`, `UnityHubEmptyState`, `UnityHubLoadingState`, and `UnityHubConfirmationDialog` where their behavior matches.
+- Use `UnityHubAvailabilityChip`, `UnityHubCalendarStatusMarkers`, `UnityHubCalendarStatusLegend`, and `UnityHubBookmarkIconButton` for their defined semantics rather than recreating local variants.
+- Keep components presentation-only. Supabase reads/writes, role decisions, availability privacy, RSVP authorization, leave approval, and event permissions belong in repositories/domain rules/RLS.
+- Add preview states and Compose/domain tests before applying a new component to all screens.
