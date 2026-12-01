@@ -39,3 +39,12 @@ Signing out clears the current user's queued service and rehearsal responses, ca
 WorkManager requires a validated network connection and retries temporary upload or download failures. The worker submits queued service and rehearsal responses before refreshing songs, service plans, setlists, assignments, rehearsals, and rehearsal rosters.
 
 Offline response status is local until the server accepts it. If access or the underlying assignment changes before synchronization, UnityHub discards the stale response rather than replaying it later. Offline song editing, service-plan editing, assignment creation/removal, rehearsal management, attendance recording, member administration, and other writes are not enabled.
+
+
+## Community church read-only snapshot
+
+The My Church screen keeps a local snapshot of the church profile, active service schedules, and published announcements after a successful online load. The snapshot is scoped to both the authenticated user ID and organization ID, and is accepted for offline display for up to seven days. A snapshot older than that, with a missing timestamp, implausible future timestamp, mismatched account, or mismatched organization is rejected.
+
+When a valid snapshot is available, the screen can render it immediately while attempting a fresh Supabase read. If refresh fails, the screen keeps the saved content visible and labels it as an offline copy with its last-updated time. A successful refresh replaces the snapshot and clears the offline-copy state.
+
+This first Community cache deliberately excludes leave requests, member availability blocks, and RSVP notes because those can contain sensitive personal information. Offline editing, event RSVP submission, church-profile changes, and administrative actions remain online-only; cached data is never treated as authorization to write.
