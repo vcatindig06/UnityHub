@@ -324,3 +324,10 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 ### M17 — Song & Practice Mode QA
 
 - 2026-12-01 — Practice Mode contained a BPM timing engine and lifecycle stop logic but exposed no user-facing metronome transport. Added Start/Stop controls and a beat counter, preserved an always-available Stop action, displayed a clear unavailable-audio state, and changed playback state from saveable to transient so Android process restoration cannot unexpectedly restart audio. Expanded tests for supported YouTube URL variants/lookalike hosts, tap-tempo interval boundaries, and BPM clamping. Added a physical-device QA checklist for metronome timing, audio loop, YouTube playback, and PrintManager. The latest code changes still require a fresh passing Android CI run and physical-device checks. Release remains held.
+
+
+| M18 — Setlist & Services QA | Validate drag/drop rollback, setlist filters/actions, service status consistency, calendar navigation, rehearsal role behavior, and offline safety | Found and fixed optimistic reorder rollback and Completed status-tone inconsistency; added device QA checklist; latest Android CI and physical-device checks pending | [Setlist & Services QA](SETLIST_SERVICES_QA.md) |
+
+### M18 — Setlist & Services QA
+
+- 2026-12-01 — Code review found that setlist drag reorder updated the visible list optimistically but left the reordered list on screen if the repository write failed. The row now restores the pre-drag, server-confirmed order before reporting the error. Completed service status previously used Success in list cards but Warning in the calendar card/marker; these semantics are now consistent. Added a dedicated setlist/services device QA checklist covering drag/drop, role access, filters, status colors, calendar navigation, offline safety, rehearsal linking, Back behavior, and accessibility. Latest Android build validation and physical-device checks remain pending.
