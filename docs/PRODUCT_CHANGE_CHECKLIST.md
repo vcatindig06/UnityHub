@@ -331,3 +331,10 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 ### M18 — Setlist & Services QA
 
 - 2026-12-01 — Code review found that setlist drag reorder updated the visible list optimistically but left the reordered list on screen if the repository write failed. The row now restores the pre-drag, server-confirmed order before reporting the error. Completed service status previously used Success in list cards but Warning in the calendar card/marker; these semantics are now consistent. Added a dedicated setlist/services device QA checklist covering drag/drop, role access, filters, status colors, calendar navigation, offline safety, rehearsal linking, Back behavior, and accessibility. Latest Android build validation and physical-device checks remain pending.
+
+
+| M19 — Community behavioral authorization | Exercise Community RLS as authenticated admin, team member, and non-member identities in the zero-cost disposable PostgreSQL job | Added 19 behavioral assertions covering read isolation, private availability/leave reasons, draft/audience visibility, member write restrictions, owner RSVP updates, and administrator management/review permissions; execution pending | [Community Authorization QA](COMMUNITY_AUTHORIZATION_QA.md) |
+
+### M19 — Community behavioral authorization
+
+- 2026-12-01 — The original 44 pgTAP checks verified RLS enablement, grants, and key policy expressions, but did not execute requests as different authenticated users. Added a separate 19-assertion behavioral suite. It seeds two organizations and multiple identities, switches to the actual `authenticated` database role with distinct JWT subject claims, and checks both allowed and denied reads/writes for members, administrators, and a non-member. The existing disposable PostgreSQL workflow now runs this suite after the structural checks. This closes an important gap in the free validation approach; the new suite must pass in CI before Community authorization is considered validated. It still does not replace hosted Supabase advisors, Storage policy checks, or real-device/session tests.
