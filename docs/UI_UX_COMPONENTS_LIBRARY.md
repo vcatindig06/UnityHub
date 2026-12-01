@@ -362,3 +362,16 @@ These components extend the existing library for My Church, My Availability, Eve
 - A long press initiates reorder; the drag target covers the full row, not a separate handle.
 - Keep note/remove icon actions independently tappable and don't let their taps open the chart.
 - Animate only while dragging/placing; support reduced-motion preferences and avoid a persistent wobble/pulse.
+
+
+---
+
+## 28. Splash-screen design and implementation references
+
+The roadmap splash is based on the AndroidX SplashScreen API, with restrained brand motion and a static fallback. Open-source examples reviewed for implementation patterns:
+
+- [kibotu/androidx-splashscreen-compose](https://github.com/kibotu/androidx-splashscreen-compose) — AndroidX SplashScreen with a Compose transition example.
+- [js-bhavyansh/SplashScreen](https://github.com/js-bhavyansh/SplashScreen) — a Jetpack Compose and Android SplashScreen API sample.
+- Keep app startup deterministic: native system splash first, then a short branded in-app loading state only while authentication/session restoration is genuinely pending.
+- Use the app's established forest-green/cream/gold palette, avoid blocking animation loops, and honor system animation scale/reduced-motion preferences.
+- Do not add third-party animation dependencies solely for the splash unless a future design genuinely requires one.
