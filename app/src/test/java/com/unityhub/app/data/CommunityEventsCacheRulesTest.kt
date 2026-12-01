@@ -40,10 +40,11 @@ class CommunityEventsCacheRulesTest {
         val draft = event("draft", "organization")
         val restricted = event("published", "leaders")
         val cancelled = event("cancelled", "organization")
+        val otherOrganization = publicEvent.copy(id = "other-org", organizationId = "org-b")
 
         assertEquals(
             listOf(publicEvent),
-            CommunityEventsCacheRules.cacheableEvents(listOf(publicEvent, draft, restricted, cancelled))
+            CommunityEventsCacheRules.cacheableEvents(listOf(publicEvent, draft, restricted, cancelled, otherOrganization), "org-a")
         )
     }
 
