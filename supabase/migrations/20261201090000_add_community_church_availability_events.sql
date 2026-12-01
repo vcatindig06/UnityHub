@@ -204,6 +204,16 @@ with check (
     )
 );
 
+drop policy if exists church_profiles_admin_delete on public.church_profiles;
+create policy church_profiles_admin_delete on public.church_profiles
+for delete to authenticated
+using (exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_profiles.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role = 'admin'
+));
+
 -- Shared schedule is readable by all members; leaders manage it.
 drop policy if exists church_service_schedules_member_read on public.church_service_schedules;
 create policy church_service_schedules_member_read on public.church_service_schedules
@@ -214,15 +224,9 @@ using (exists (
       and m.user_id = (select auth.uid())
 ));
 
-drop policy if exists church_service_schedules_leader_write on public.church_service_schedules;
-create policy church_service_schedules_leader_write on public.church_service_schedules
-for all to authenticated
-using (exists (
-    select 1 from public.organization_members m
-    where m.organization_id = church_service_schedules.organization_id
-      and m.user_id = (select auth.uid())
-      and m.role in ('admin', 'worship_leader')
-))
+drop policy if exists church_service_schedules_leader_insert on public.church_service_schedules;
+create policy church_service_schedules_leader_insert on public.church_service_schedules
+for insert to authenticated
 with check (
     created_by = (select auth.uid())
     and exists (
@@ -232,6 +236,32 @@ with check (
           and m.role in ('admin', 'worship_leader')
     )
 );
+
+drop policy if exists church_service_schedules_leader_update on public.church_service_schedules;
+create policy church_service_schedules_leader_update on public.church_service_schedules
+for update to authenticated
+using (exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_service_schedules.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin', 'worship_leader')
+))
+with check (exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_service_schedules.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin', 'worship_leader')
+));
+
+drop policy if exists church_service_schedules_leader_delete on public.church_service_schedules;
+create policy church_service_schedules_leader_delete on public.church_service_schedules
+for delete to authenticated
+using (exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_service_schedules.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin', 'worship_leader')
+));
 
 -- Published announcements are visible to the audience; only leaders author them.
 drop policy if exists church_announcements_audience_read on public.church_announcements;
@@ -251,15 +281,9 @@ using (
     )
 );
 
-drop policy if exists church_announcements_leader_write on public.church_announcements;
-create policy church_announcements_leader_write on public.church_announcements
-for all to authenticated
-using (exists (
-    select 1 from public.organization_members m
-    where m.organization_id = church_announcements.organization_id
-      and m.user_id = (select auth.uid())
-      and m.role in ('admin', 'worship_leader')
-))
+drop policy if exists church_announcements_leader_insert on public.church_announcements;
+create policy church_announcements_leader_insert on public.church_announcements
+for insert to authenticated
 with check (
     created_by = (select auth.uid())
     and exists (
@@ -269,6 +293,32 @@ with check (
           and m.role in ('admin', 'worship_leader')
     )
 );
+
+drop policy if exists church_announcements_leader_update on public.church_announcements;
+create policy church_announcements_leader_update on public.church_announcements
+for update to authenticated
+using (exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_announcements.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin', 'worship_leader')
+))
+with check (exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_announcements.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin', 'worship_leader')
+));
+
+drop policy if exists church_announcements_leader_delete on public.church_announcements;
+create policy church_announcements_leader_delete on public.church_announcements
+for delete to authenticated
+using (exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_announcements.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin', 'worship_leader')
+));
 
 -- Availability: private blocks are visible only to their owner. Leader visibility
 -- is limited to administrators/worship leaders; organization visibility is shared.
@@ -405,15 +455,9 @@ using (
     )
 );
 
-drop policy if exists church_events_leader_write on public.church_events;
-create policy church_events_leader_write on public.church_events
-for all to authenticated
-using (exists (
-    select 1 from public.organization_members m
-    where m.organization_id = church_events.organization_id
-      and m.user_id = (select auth.uid())
-      and m.role in ('admin', 'worship_leader')
-))
+drop policy if exists church_events_leader_insert on public.church_events;
+create policy church_events_leader_insert on public.church_events
+for insert to authenticated
 with check (
     organizer_id = (select auth.uid())
     and exists (
@@ -423,6 +467,32 @@ with check (
           and m.role in ('admin', 'worship_leader')
     )
 );
+
+drop policy if exists church_events_leader_update on public.church_events;
+create policy church_events_leader_update on public.church_events
+for update to authenticated
+using (exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_events.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin', 'worship_leader')
+))
+with check (exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_events.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin', 'worship_leader')
+));
+
+drop policy if exists church_events_leader_delete on public.church_events;
+create policy church_events_leader_delete on public.church_events
+for delete to authenticated
+using (exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_events.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin', 'worship_leader')
+));
 
 -- A member may RSVP only as themselves to an event they can see. Leader views
 -- can summarize attendance/response counts for the whole event.
@@ -488,6 +558,19 @@ grant select, insert, update, delete on public.church_profiles to authenticated;
 grant select, insert, update, delete on public.church_service_schedules to authenticated;
 grant select, insert, update, delete on public.church_announcements to authenticated;
 grant select, insert, update, delete on public.member_availability_blocks to authenticated;
-grant select, insert, update, delete on public.member_leave_requests to authenticated;
+
+-- Separate leave requester fields from reviewer decision fields. RLS determines
+-- which member may update a row; column grants prevent a requester from setting
+-- reviewer identity or approval timestamps.
+revoke update on public.member_leave_requests from public, anon, authenticated;
+grant select, insert, delete on public.member_leave_requests to authenticated;
+grant update (
+    leave_type, starts_at, ends_at, is_all_day, time_zone,
+    reason, notes, handoff_notes, affected_commitment_ids, updated_at
+) on public.member_leave_requests to authenticated;
+grant update (
+    status, reviewer_id, reviewer_note, reviewed_at, updated_at
+) on public.member_leave_requests to authenticated;
+
 grant select, insert, update, delete on public.church_events to authenticated;
 grant select, insert, update, delete on public.church_event_rsvps to authenticated;
