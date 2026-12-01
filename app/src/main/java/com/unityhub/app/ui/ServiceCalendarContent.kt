@@ -265,7 +265,7 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
     }
     val statusTone = when (plan.status) {
         "published" -> UnityHubFeedbackTone.Success
-        "completed" -> UnityHubFeedbackTone.Warning
+        "completed" -> UnityHubFeedbackTone.Success
         "cancelled" -> UnityHubFeedbackTone.Error
         else -> UnityHubFeedbackTone.Neutral
     }
