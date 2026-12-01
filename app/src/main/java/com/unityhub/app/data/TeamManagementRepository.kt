@@ -81,6 +81,16 @@ internal object TeamAccessRules {
         else -> "Participate in team chat, services, rehearsals and assignments."
     }
 
+    fun canParticipateInChat(role: String?): Boolean =
+        role?.trim()?.lowercase() in setOf(
+            "admin", "worship_leader", "song_editor", "team_member"
+        )
+
+    fun canManageSharedFiles(role: String?): Boolean =
+        role?.trim()?.lowercase() in setOf(
+            "admin", "worship_leader", "song_editor", "team_member"
+        )
+
     fun canManageMember(
         isAdmin: Boolean,
         currentUserId: String,
