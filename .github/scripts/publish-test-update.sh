@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+write_summary() {
+  {
+    echo '## Isolated in-app test update'
+    echo
+    echo "**Status:** $1"
+    echo
+    echo "$2"
+  } >> "$GITHUB_STEP_SUMMARY"
+}
+
+if [[ "${STABLE_SIGNING_ENABLED:-false}" != "true" ]]; then
+  write_summary 'Not published' 'The persistent signing key is missing. Configure the four UNITYHUB_KEYSTORE_* secrets before using in-app test updates.'
+  echo '::error::The test update cannot be published without the persistent signing key.'
+  exit 1
+fi
+
+if [[ -z "${SUPABASE_URL:-}" && -f supabase-config.properties ]]; then
+  SUPABASE_URL="$(awk -F= '$1 == "SUPABASE_URL" { sub(/^[^=]*=/, ""); print; exit }' supabase-config.properties)"
+fi
+if [[ "${SUPABASE_URL:-}" != https://* || -z "${SUPABASE_SECRET_KEY:-}" ]]; then
+  write_summary 'Not published' 'Configure the UnityHub HTTPS SUPABASE_URL and a server-only SUPABASE_SECRET_KEY (or SUPABASE_SECRET_API_KEY) GitHub Actions secret. The APK artifact is still available for manual installation.'
+  echo '::error::The isolated test updater needs the Supabase HTTPS URL and a server-only secret API key.'
+  exit 1
+fi
+
+SUPABASE_AUTH_HEADERS=(-H "apikey: $SUPABASE_SECRET_KEY")
+if [[ "$SUPABASE_SECRET_KEY" == sb_secret_* ]]; then
+  :
+elif [[ "$SUPABASE_SECRET_KEY" == eyJ* ]]; then
+  JWT_PAYLOAD_PART="$(printf '%s' "$SUPABASE_SECRET_KEY" | cut -d '.' -f 2 | tr '_-' '/+')"
+  case $((${#JWT_PAYLOAD_PART} % 4)) in
+    2) JWT_PAYLOAD_PART+='==' ;;
+    3) JWT_PAYLOAD_PART+='=' ;;
+    0) ;;
+    *) JWT_PAYLOAD_PART='' ;;
+  esac
+  JWT_PAYLOAD="$(printf '%s' "$JWT_PAYLOAD_PART" | base64 --decode 2>/dev/null || true)"
+  JWT_ROLE="$(jq -r '.role // empty' <<< "$JWT_PAYLOAD" 2>/dev/null || true)"
+  if [[ "$JWT_ROLE" != service_role ]]; then
+    write_summary 'Rejected' 'The configured legacy key is not a service_role JWT. Use a Supabase secret API key.'
+    echo '::error::The test publisher refuses a non-service_role JWT.'
+    exit 1
+  fi
+  SUPABASE_AUTH_HEADERS+=(-H "Authorization: Bearer $SUPABASE_SECRET_KEY")
+else
+  write_summary 'Rejected' 'The configured key is not a Supabase secret API key.'
+  echo '::error::Use a Supabase sb_secret_... key, never the publishable/anon key.'
+  exit 1
+fi
+
+if [[ ! "${GITHUB_RUN_NUMBER:-}" =~ ^[0-9]+$ ]]; then
+  echo '::error::GitHub Actions did not provide a valid run number.'
+  exit 1
+fi
+APK_PATH='app/build/outputs/apk/debug/app-debug.apk'
+if [[ ! -f "$APK_PATH" ]]; then
+  echo '::error::The test APK is missing.'
+  exit 1
+fi
+
+BASE_VERSION_CODE="$(jq -r '.latestVersionCode' app-updates/release-notes.json)"
+BASE_VERSION_NAME="$(jq -r '.latestVersionName' app-updates/release-notes.json)"
+VERSION_CODE="$((100000 + GITHUB_RUN_NUMBER))"
+VERSION_NAME="${BASE_VERSION_NAME}-test.${GITHUB_RUN_NUMBER}"
+FILE_NAME="UnityHub-${VERSION_NAME}.apk"
+DOWNLOAD_PATH="releases/${VERSION_CODE}/${FILE_NAME}"
+APK_SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+APK_SIZE="$(stat -c '%s' "$APK_PATH")"
+STORAGE_BASE="${SUPABASE_URL%/}/storage/v1"
+BUCKET='unityhub-updates-test'
+
+BASE_RELEASE="$(jq -c --argjson code "$BASE_VERSION_CODE" '.releases[] | select(.versionCode == $code)' app-updates/release-notes.json)"
+if [[ -z "$BASE_RELEASE" ]]; then
+  echo '::error::The base release notes are missing for this test build.'
+  exit 1
+fi
+CHANGES="$(jq -c '.changes' <<< "$BASE_RELEASE")"
+
+BUCKET_BODY="$(jq -nc --arg id "$BUCKET" '{id:$id,name:$id,public:true,allowed_mime_types:["application/vnd.android.package-archive","application/json"]}')"
+BUCKET_UPDATE_BODY="$(jq -nc '{public:true,file_size_limit:null,allowed_mime_types:["application/vnd.android.package-archive","application/json"]}')"
+BUCKET_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-bucket.json" -w '%{http_code}' -X POST "$STORAGE_BASE/bucket" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$BUCKET_BODY")"
+if [[ "$BUCKET_STATUS" == '409' ]] || jq -e '.code == "BucketAlreadyExists"' "$RUNNER_TEMP/test-bucket.json" > /dev/null 2>&1; then
+  UPDATE_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-bucket-update.json" -w '%{http_code}' -X PUT "$STORAGE_BASE/bucket/$BUCKET" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$BUCKET_UPDATE_BODY")"
+  if [[ "$UPDATE_STATUS" != '200' && "$UPDATE_STATUS" != '201' ]]; then
+    cat "$RUNNER_TEMP/test-bucket-update.json"
+    echo '::error::Could not configure the isolated test update bucket.'
+    exit 1
+  fi
+elif [[ "$BUCKET_STATUS" != '200' && "$BUCKET_STATUS" != '201' ]]; then
+  cat "$RUNNER_TEMP/test-bucket.json"
+  echo '::error::Could not create the isolated test update bucket.'
+  exit 1
+fi
+
+APK_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-apk-upload.json" -w '%{http_code}' -X POST "$STORAGE_BASE/object/$BUCKET/$DOWNLOAD_PATH" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/vnd.android.package-archive' -H 'Cache-Control: public, max-age=31536000, immutable' -H 'x-upsert: true' --data-binary "@$APK_PATH")"
+if [[ "$APK_STATUS" != '200' && "$APK_STATUS" != '201' ]]; then
+  cat "$RUNNER_TEMP/test-apk-upload.json"
+  echo '::error::The isolated UnityHub test APK could not be uploaded.'
+  exit 1
+fi
+
+jq -n \
+  --argjson versionCode "$VERSION_CODE" \
+  --arg versionName "$VERSION_NAME" \
+  --arg releasedAt "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+  --arg summary "Pull-request preview from ${GITHUB_HEAD_REF:-branch} at ${GITHUB_SHA:0:12}." \
+  --arg downloadPath "$DOWNLOAD_PATH" \
+  --arg sha256 "$APK_SHA256" \
+  --argjson sizeBytes "$APK_SIZE" \
+  --argjson changes "$CHANGES" \
+  '{schemaVersion:1,latestVersionCode:$versionCode,latestVersionName:$versionName,minimumSupportedVersionCode:1,releases:[{versionCode:$versionCode,versionName:$versionName,releasedAt:$releasedAt,summary:$summary,changes:$changes,downloadPath:$downloadPath,sha256:$sha256,sizeBytes:$sizeBytes}]}' \
+  > "$RUNNER_TEMP/test-manifest.json"
+
+MANIFEST_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-manifest-upload.json" -w '%{http_code}' -X POST "$STORAGE_BASE/object/$BUCKET/manifest.json" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' -H 'Cache-Control: public, max-age=60' -H 'x-upsert: true' --data-binary "@$RUNNER_TEMP/test-manifest.json")"
+if [[ "$MANIFEST_STATUS" != '200' && "$MANIFEST_STATUS" != '201' ]]; then
+  cat "$RUNNER_TEMP/test-manifest-upload.json"
+  echo '::error::The isolated UnityHub test manifest could not be published.'
+  exit 1
+fi
+
+curl -fsS "$STORAGE_BASE/object/public/$BUCKET/manifest.json?cacheBust=$(date +%s)" -o "$RUNNER_TEMP/published-test-manifest.json"
+jq -e --argjson versionCode "$VERSION_CODE" '.latestVersionCode == $versionCode' "$RUNNER_TEMP/published-test-manifest.json" > /dev/null
+
+{
+  echo '## Isolated in-app test update'
+  echo
+  echo '**Status:** Published successfully.'
+  echo
+  echo '- Channel: test'
+  echo "- Version: ${VERSION_NAME} (${VERSION_CODE})"
+  echo "- Source commit: ${GITHUB_SHA:0:12}"
+  echo "- APK size: ${APK_SIZE} bytes"
+  echo "- Storage bucket: ${BUCKET}"
+} >> "$GITHUB_STEP_SUMMARY"
+echo "Published isolated UnityHub test build ${VERSION_NAME} to ${BUCKET}."

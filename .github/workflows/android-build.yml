@@ -209,6 +209,14 @@ jobs:
             gradle/wrapper/gradle-wrapper.properties
           if-no-files-found: error
 
+      - name: Publish pull-request test update to isolated storage
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY || secrets.SUPABASE_SECRET_API_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          STABLE_SIGNING_ENABLED: ${{ steps.prepare-update-signing.outputs.enabled }}
+        run: bash .github/scripts/publish-test-update.sh
       - name: Publish signed update to UnityHub storage
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         shell: bash
