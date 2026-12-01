@@ -26,6 +26,9 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Add a shared confirmation dialog with loading/destructive states and reuse it for team member/position removal, setlist deletion and service/template confirmations.
 - [x] Extend the shared labeled field for placeholders, keyboard options and visual transformations; apply it to Team position, Service Planning and Service Template forms.
 - [x] Standardize Service Planning and Team Management filters, cards, and loading/empty/error states.
+- [x] Prevent overlapping Service Planning and Rehearsal reloads; preserve actionable failure states instead of showing failed requests as empty schedules.
+- [x] Show the same no-results state in Rehearsal calendar and list modes, with horizontally scrollable time filters.
+- [x] Ignore stale roster responses when the selected rehearsal changes and apply shared surfaces, status chips, search and response filters to attendance details.
 - [x] Add role filters that combine with member search and ministry-position filters; reset stale selections when members or positions change.
 - [x] Use explicit profile and permission-aware management actions on member cards instead of nested clickable surfaces.
 - [x] Preserve the last consistent Team snapshot during failed reloads and distinguish saved changes from refresh failures.
