@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,11 +34,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -97,6 +100,7 @@ fun SongChartScreen(
     modifier: Modifier = Modifier
 ) {
     var practiceModeOpen by rememberSaveable(song.id) { mutableStateOf(false) }
+    var chartActionsExpanded by rememberSaveable(song.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val chartScope = rememberCoroutineScope()
     val artworkRepository = remember { SongArtworkRepository(SupabaseClientProvider.client) }
@@ -314,36 +318,56 @@ fun SongChartScreen(
                         Text(song.artist, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (canManagePracticeMedia) {
-                    TextButton(
-                        onClick = { artworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
-                        enabled = !artworkUploading
-                    ) { Text(if (song.artworkPath.isNullOrBlank()) "Add cover" else "Change cover") }
-                }
-                TextButton(onClick = { practiceModeOpen = true }) {
-                    Text("Practice")
-                }
-                TextButton(
-                    onClick = {
-                        val fileName = song.title
-                            .replace(Regex("[^A-Za-z0-9._-]+"), "_")
-                            .trim('_')
-                            .ifBlank { "UnityHub_Song" }
-                        pdfExportLauncher.launch("$fileName.pdf")
-                    },
-                    enabled = !isParsingDocument && document?.lines?.isNotEmpty() == true
-                ) {
-                    Text("PDF")
-                }
-                if (song.chordpro.isNotBlank()) {
-                    IconButton(onClick = {
-                        val fileName = song.title
-                            .replace(Regex("[^A-Za-z0-9._-]+"), "_")
-                            .trim('_')
-                            .ifBlank { "UnityHub_Song" }
-                        exportLauncher.launch("$fileName.cho")
-                    }) {
-                        Icon(Icons.Default.FileDownload, contentDescription = "Export ChordPro file")
+                Box {
+                    IconButton(onClick = { chartActionsExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Song chart actions")
+                    }
+                    DropdownMenu(
+                        expanded = chartActionsExpanded,
+                        onDismissRequest = { chartActionsExpanded = false }
+                    ) {
+                        if (canManagePracticeMedia) {
+                            DropdownMenuItem(
+                                text = { Text(if (song.artworkPath.isNullOrBlank()) "Add cover image" else "Change cover image") },
+                                onClick = {
+                                    chartActionsExpanded = false
+                                    artworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                                },
+                                enabled = !artworkUploading
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Practice Mode") },
+                            onClick = {
+                                chartActionsExpanded = false
+                                practiceModeOpen = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Export PDF") },
+                            onClick = {
+                                chartActionsExpanded = false
+                                val fileName = song.title
+                                    .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                                    .trim('_')
+                                    .ifBlank { "UnityHub_Song" }
+                                pdfExportLauncher.launch("$fileName.pdf")
+                            },
+                            enabled = !isParsingDocument && document?.lines?.isNotEmpty() == true
+                        )
+                        if (song.chordpro.isNotBlank()) {
+                            DropdownMenuItem(
+                                text = { Text("Export ChordPro") },
+                                onClick = {
+                                    chartActionsExpanded = false
+                                    val fileName = song.title
+                                        .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                                        .trim('_')
+                                        .ifBlank { "UnityHub_Song" }
+                                    exportLauncher.launch("$fileName.cho")
+                                }
+                            )
+                        }
                     }
                 }
             }
