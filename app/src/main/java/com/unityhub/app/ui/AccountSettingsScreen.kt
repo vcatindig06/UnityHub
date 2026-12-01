@@ -593,7 +593,7 @@ fun AccountSettingsScreen(
                     SettingsValueRow(label = "Source commit", value = BuildConfig.BUILD_COMMIT)
                     SettingsValueRow(label = "CI run", value = BuildConfig.BUILD_RUN_NUMBER)
                     Text(
-                        "This debug APK is for review and testing. Pull-request builds are downloaded from GitHub Actions and are not published to the normal in-app update channel.",
+                        "This debug APK uses the isolated preview update channel. It can receive later pull-request builds without changing updates offered to normal UnityHub installations.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

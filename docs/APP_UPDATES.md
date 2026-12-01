@@ -63,17 +63,19 @@ UnityHub can only check for new releases after CI has successfully published the
 
 Android may require the user to allow **Install unknown apps** for UnityHub. This is an OS-level approval, followed by Android's normal confirmation screen. The auto-download option does not bypass either step.
 
-## Testing a pull-request build
+## Testing a pull-request build with in-app updates
 
-Pull-request builds are intentionally **not** published to the public in-app update bucket. This prevents an unfinished review branch from replacing the update offered to every installed app.
+Pull-request test builds publish to a **separate public read-only bucket**, `unityhub-updates-test`. The stable `unityhub-updates` bucket and the version offered to ordinary installations are not changed.
 
-1. Open the PR's **Checks** tab or its linked Android build workflow run.
-2. Wait for unit tests, debug APK assembly, emulator UI tests, and artifact upload to finish successfully.
-3. Download the `unityhub-debug-apk` workflow artifact and extract the ZIP.
-4. Install the APK on a test device. If Android reports a signing-certificate mismatch, do not uninstall the current app until team data and pending offline responses are synced; the APK may have been signed with the temporary debug key.
-5. In UnityHub, open **Account → About** and check the **TEST BUILD** section. It shows the source branch, source commit, and CI run number so feedback can be tied to the exact build.
+1. Wait for the PR's Android workflow. It runs unit tests, builds the APK, runs emulator UI tests, uploads the artifact, then publishes the signed APK and test manifest to the isolated test bucket.
+2. Download the `unityhub-debug-apk` artifact once and extract it.
+3. Install this first test-channel APK manually. Existing stable-channel installations cannot discover a different test bucket until they have installed an app build configured for the test channel.
+4. Open **Account → About** and confirm the TEST BUILD section says Pull request test. The app checks the isolated test manifest at launch; **Check for updates** also performs a fresh check.
+5. Subsequent successful PR builds receive a higher test version code based on the GitHub Actions run number. The already-installed test build can discover, download, verify, and install those updates through the normal in-app update UI.
 
-A PR artifact can exercise the Android code, but Community features that depend on the new database tables remain limited until the migration is tested and applied to an approved non-production environment. A green Android build does not deploy SQL migrations or publish the in-app update manifest.
+Test APKs use the persistent UnityHub signing key so Android can update the same package in place. The test publisher requires the signing keystore and a server-only Supabase secret API key in GitHub Actions. It never compiles that secret into the Android app. If the secret is missing or upload/verification fails, the workflow reports a publication failure instead of silently claiming the updater is ready.
+
+Community features that depend on new database tables remain limited until the migration is tested and applied to an approved non-production environment. A successful test-channel APK publication does not deploy SQL migrations or change the production update manifest.
 
 ## Publishing a release
 

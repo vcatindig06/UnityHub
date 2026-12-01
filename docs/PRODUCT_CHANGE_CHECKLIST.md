@@ -288,3 +288,10 @@ See [docs/RELEASE_QA_NOTES.md](RELEASE_QA_NOTES.md) for the production database 
 ### M14 — Test-build provenance
 
 - 2026-12-01 — Added non-secret build provenance fields to debug APKs. GitHub Actions passes the PR source SHA/ref and run number into Gradle; Account → About exposes them only in debug builds. The screen explicitly explains that PR artifacts are not published to the normal in-app update channel. Added a documented artifact-install and signing-mismatch safety procedure. No app version bump, update publication, production migration, or PR merge was performed.
+
+
+| M15 — Isolated in-app test update channel | Separate Supabase Storage bucket for PR builds, monotonic test version codes, build-channel-aware manifest lookup, cache-busted manifest checks, and verified in-app updates between PR commits | Implemented in PR #74; workflow publication and device update test pending | [Update workflow](../.github/workflows/android-build.yml) |
+
+### M15 — Isolated in-app test update channel
+
+- 2026-12-01 — Added a test-only update channel using `unityhub-updates-test`; stable installations continue to read only `unityhub-updates`. PR builds use version codes derived from the CI run number (100000 + run number) and version names suffixed with the run number, ensuring each test build is newer than the prior test build without changing the production version. The test publisher uploads the signed APK first and the cache-limited manifest last, then fetches the manifest back and verifies its version. The Android client selects the bucket from a non-secret BuildConfig channel and cache-busts manifest reads. The persistent signing key is present in the latest PR build; availability/validity of the Supabase publisher secret and test-bucket upload remain to be confirmed by the new CI run. No production manifest or SQL migration is changed.

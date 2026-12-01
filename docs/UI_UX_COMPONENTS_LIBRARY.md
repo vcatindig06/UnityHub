@@ -421,3 +421,13 @@ The roadmap splash is based on the AndroidX SplashScreen API, with restrained br
 - **Review-channel disclosure:** state that PR artifacts are downloaded from GitHub Actions and are not published to the normal in-app update service.
 - **No secret metadata:** build provenance must contain only public branch/ref, commit SHA, event type, and workflow run number; never embed signing credentials or Supabase secret keys.
 - **Install safety:** warn testers not to uninstall an existing app until synced data and pending offline responses are safe when APK signing identities differ.
+
+
+### In-app update channel separation (M15)
+
+- **Stable channel:** ordinary/main-branch builds read only the `unityhub-updates` public manifest and APKs.
+- **Preview channel:** pull-request builds read only the `unityhub-updates-test` bucket. Never point a test build at the stable bucket or publish preview manifests to the stable path.
+- **Traceable test versions:** assign a monotonically increasing test version code from the workflow run number and display source branch/commit/run in Account → About.
+- **Fresh manifest check:** bypass stale manifest cache on each explicit check and on app-start check; immutable versioned APK paths may remain CDN-cached.
+- **Safe install:** validate size, SHA-256, package, version, and signing certificate before handing the APK to Android. Keep the standard Android install confirmation.
+- **First install boundary:** users on the stable channel must sideload one signed test APK before the installed app can check the separate test bucket; subsequent preview updates install through the in-app flow.

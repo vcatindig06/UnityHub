@@ -107,3 +107,10 @@ The PR adds 17 pgTAP assertions to `supabase/tests/community_rls.test.sql` (44 t
 Debug builds now embed the GitHub Actions source branch/ref, source commit (12 characters), build event/channel, and workflow run number in BuildConfig. The Account → About screen displays these values only when `BuildConfig.DEBUG` is true. This makes tester reports traceable to the exact PR artifact without adding secrets or changing the production package identity.
 
 Pull-request workflows upload `unityhub-debug-apk` but intentionally skip the signed Supabase update publisher. PR artifacts therefore do not appear in the installed app's normal update check. Download and install the workflow artifact directly; inspect the TEST BUILD section to confirm its provenance. Signing mismatch remains a possible first-install/reinstall boundary, so sync user data before uninstalling an existing installation.
+
+
+## 10. Isolated in-app test channel (M15)
+
+The Android updater now selects its manifest bucket from the build channel: stable builds use `unityhub-updates`; PR builds use `unityhub-updates-test`. The PR workflow creates/configures only the test bucket, uploads the persistent-key-signed APK under a monotonically increasing run-number version, writes the test manifest last, and reads it back to verify publication. The production bucket and production manifest are untouched.
+
+A stable-channel installation cannot discover the test channel without first installing one signed PR artifact manually. Once that bootstrap APK is installed, later PR builds can be discovered and installed through Account → About's update checker. The PR workflow must confirm the Supabase secret API key is present and can publish the test bucket; this remains pending until the M15 CI run completes. No database migration or production release is involved.

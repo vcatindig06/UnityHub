@@ -97,6 +97,12 @@ val buildCommit = (
     ).take(12)
 val buildRunNumber = providers.environmentVariable("UNITYHUB_BUILD_RUN_NUMBER").orNull
     ?.takeIf(String::isNotBlank) ?: "local"
+val baseAppVersionCode = 71
+val baseAppVersionName = "0.71.0"
+val isPullRequestTestBuild = buildEvent == "pull_request"
+val testBuildNumber = buildRunNumber.toIntOrNull()?.coerceIn(1, 1_000_000) ?: 1
+val effectiveAppVersionCode = if (isPullRequestTestBuild) 100_000 + testBuildNumber else baseAppVersionCode
+val effectiveAppVersionName = if (isPullRequestTestBuild) "$baseAppVersionName-test.$testBuildNumber" else baseAppVersionName
 
 val stableUpdateKeystorePath = providers.environmentVariable("UNITYHUB_KEYSTORE_PATH")
     .orNull?.takeIf(String::isNotBlank)
@@ -121,8 +127,8 @@ android {
         applicationId = "com.unityhub.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 71
-        versionName = "0.71.0"
+        versionCode = effectiveAppVersionCode
+        versionName = effectiveAppVersionName
 
         buildConfigField("String", "SUPABASE_URL", supabaseUrl.asBuildConfigString())
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", supabasePublishableKey.asBuildConfigString())
@@ -134,6 +140,7 @@ android {
         buildConfigField("String", "BUILD_REF", buildRef.asBuildConfigString())
         buildConfigField("String", "BUILD_COMMIT", buildCommit.asBuildConfigString())
         buildConfigField("String", "BUILD_RUN_NUMBER", buildRunNumber.asBuildConfigString())
+        buildConfigField("String", "UPDATE_CHANNEL", (if (isPullRequestTestBuild) "test" else "stable").asBuildConfigString())
 
         // These resource names are read by FirebaseInitProvider before an Activity or
         // FirebaseMessagingService starts, so notification delivery also works from a
