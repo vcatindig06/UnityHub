@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.unityhub.app.data.CommunityCalendarRules
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.MemberAvailabilityBlockDto
 import com.unityhub.app.data.MemberLeaveRequestDto
@@ -145,10 +146,8 @@ fun MyAvailabilityScreen(
 
     LaunchedEffect(organizationId, displayedMonth, userId, leaderView) { loadMonth() }
 
-    val blocksByDate = remember(blocks, zone) {
-        blocks.groupBy { runCatching { Instant.parse(it.startsAt).atZone(zone).toLocalDate() }.getOrNull() }
-            .filterKeys { it != null }
-            .mapKeys { it.key!! }
+    val blocksByDate = remember(blocks, zone, displayedMonth) {
+        CommunityCalendarRules.availabilityBlocksByDate(blocks, displayedMonth, zone)
     }
     val selectedBlocks = blocksByDate[selectedDate].orEmpty()
     val memberNames = remember(members) { members.associate { it.userId to it.displayName } }
@@ -419,10 +418,18 @@ fun MyAvailabilityScreen(
                                         }
                                     )
                                 }
-                                Text(
-                                    request.startsAt.take(10) + " – " + request.endsAt.take(10),
-                                    style = MaterialTheme.typography.bodySmall
+                                val requestDateRange = CommunityCalendarRules.inclusiveLocalDateRange(
+                                    request.startsAt,
+                                    request.endsAt,
+                                    zone
                                 )
+                                val requestDateLabel = requestDateRange?.let { (firstDay, lastDay) ->
+                                    val dateFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
+                                    val firstLabel = firstDay.format(dateFormatter)
+                                    val lastLabel = lastDay.format(dateFormatter)
+                                    if (firstDay == lastDay) firstLabel else "$firstLabel – $lastLabel"
+                                } ?: "Dates unavailable"
+                                Text(requestDateLabel, style = MaterialTheme.typography.bodySmall)
                                 if (request.userId == userId || leaderView) {
                                     Text(request.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
