@@ -300,8 +300,10 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         client.from("member_availability_blocks").select {
             filter {
                 eq("organization_id", organizationId)
-                gte("starts_at", startInclusive)
+                // An interval overlaps the visible month when it starts before
+                // the month ends and ends after the month starts.
                 lt("starts_at", endExclusive)
+                gt("ends_at", startInclusive)
             }
         }.decodeList<MemberAvailabilityBlockDto>()
             .sortedBy { it.startsAt }
@@ -319,7 +321,9 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
     ) {
         require(status in setOf("available", "busy", "unavailable", "tentative"))
         require(visibility in setOf("private", "leaders", "organization"))
-        require(startsAt < endsAt) { "End time must be after the start time." }
+        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
+            "Enter valid start and end times. The end must be after the start."
+        }
         require(title.trim().length <= 120)
         client.from("member_availability_blocks").insert(
             NewAvailabilityBlock(
@@ -352,7 +356,9 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         handoffNotes: String
     ) {
         require(leaveType in setOf("personal", "sick", "family", "travel", "emergency", "other"))
-        require(startsAt < endsAt) { "End time must be after the start time." }
+        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
+            "Enter valid start and end dates. The end must be after the start."
+        }
         require(reason.trim().isNotEmpty() && reason.trim().length <= 1_000)
         require(notes.length <= 2_000 && handoffNotes.length <= 1_000)
         client.from("member_leave_requests").insert(
@@ -420,7 +426,10 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
     ) {
         require(title.trim().isNotEmpty() && title.length <= 180)
         require(summary.length <= 280 && description.length <= 8_000)
-        require(category.length <= 80 && startsAt < endsAt)
+        require(category.length <= 80)
+        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
+            "Enter valid event times. The end must be after the start."
+        }
         require(audience in setOf("organization", "leaders"))
         client.from("church_events").insert(
             NewChurchEvent(
