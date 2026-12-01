@@ -418,10 +418,11 @@ fun MyAvailabilityScreen(
                                         }
                                     )
                                 }
+                                val requestZone = runCatching { ZoneId.of(request.timeZone) }.getOrDefault(zone)
                                 val requestDateRange = CommunityCalendarRules.inclusiveLocalDateRange(
                                     request.startsAt,
                                     request.endsAt,
-                                    zone
+                                    requestZone
                                 )
                                 val requestDateLabel = requestDateRange?.let { (firstDay, lastDay) ->
                                     val dateFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
