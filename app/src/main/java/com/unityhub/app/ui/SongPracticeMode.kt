@@ -449,7 +449,7 @@ fun SongPracticeModeDialog(
                                         metronomeRunning = true
                                     }
                                 },
-                                enabled = toneGenerator != null && tappedBpm in 20..300
+                                enabled = metronomeRunning || (toneGenerator != null && tappedBpm in 20..300)
                             ) {
                                 Text(if (metronomeRunning) "Stop" else "Start")
                             }
