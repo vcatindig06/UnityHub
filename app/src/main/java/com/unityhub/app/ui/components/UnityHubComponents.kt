@@ -880,7 +880,8 @@ fun UnityHubExpandableCard(
 fun UnityHubProgressIndicator(
     completedCount: Int,
     totalCount: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    progressLabel: String = "complete"
 ) {
     val safeTotal = totalCount.coerceAtLeast(0)
     val safeCompleted = completedCount.coerceIn(0, safeTotal)
@@ -895,7 +896,7 @@ fun UnityHubProgressIndicator(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "$safeCompleted of $safeTotal complete",
+                "$safeCompleted of $safeTotal $progressLabel",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
