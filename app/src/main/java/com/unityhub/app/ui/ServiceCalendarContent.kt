@@ -310,7 +310,7 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
 
 private fun serviceCalendarStatusMarker(status: String): UnityHubCalendarStatusMarker = when (status) {
     "published" -> UnityHubCalendarStatusMarker("Published", UnityHubFeedbackTone.Success)
-    "completed" -> UnityHubCalendarStatusMarker("Completed", UnityHubFeedbackTone.Warning)
+    "completed" -> UnityHubCalendarStatusMarker("Completed", UnityHubFeedbackTone.Success)
     "cancelled" -> UnityHubCalendarStatusMarker("Cancelled", UnityHubFeedbackTone.Error)
     else -> UnityHubCalendarStatusMarker("Draft", UnityHubFeedbackTone.Neutral)
 }
