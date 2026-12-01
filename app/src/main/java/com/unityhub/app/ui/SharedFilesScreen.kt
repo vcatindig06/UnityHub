@@ -75,6 +75,7 @@ import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.SharedFileCategory
 import com.unityhub.app.data.SharedFileLibraryRules
 import com.unityhub.app.data.SharedFilePreviewRules
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.SupabaseClientProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -87,9 +88,11 @@ import java.util.Locale
 fun SharedFilesScreen(
     organizationId: String,
     userId: String,
+    role: String? = "team_member",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val canManageFiles = TeamAccessRules.canManageSharedFiles(role)
     val scope = rememberCoroutineScope()
     val fileRepository = remember { ChatFileRepository(SupabaseClientProvider.client) }
     val memberRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
@@ -164,7 +167,7 @@ fun SharedFilesScreen(
     }
 
     fun upload(uri: Uri, category: SharedFileCategory) {
-        if (uploading) return
+        if (!canManageFiles || uploading) return
         scope.launch {
             uploading = true
             errorMessage = ""
@@ -298,14 +301,22 @@ fun SharedFilesScreen(
                         title = "Team files",
                         supportingText = "Shared documents and media for this organization"
                     )
-                    UnityHubPrimaryButton(
-                        label = if (uploading) "Uploading" else "Upload",
-                        onClick = { showUploadDialog = true },
-                        enabled = !uploading,
-                        loading = uploading,
-                        leadingIcon = if (uploading) null else Icons.Default.UploadFile,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (canManageFiles) {
+                        UnityHubPrimaryButton(
+                            label = if (uploading) "Uploading" else "Upload",
+                            onClick = { showUploadDialog = true },
+                            enabled = !uploading,
+                            loading = uploading,
+                            leadingIcon = if (uploading) null else Icons.Default.UploadFile,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Text(
+                            "Guest access · You can view and open shared files, but cannot upload, rename or delete them.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
@@ -497,7 +508,7 @@ fun SharedFilesScreen(
                                 }
                             },
                             trailingContent = {
-                                if (SharedFilePreviewRules.canManage(file, userId)) {
+                                if (canManageFiles && SharedFilePreviewRules.canManage(file, userId)) {
                                     Box {
                                         IconButton(onClick = { fileMenuId = file.id }) {
                                             Icon(
@@ -624,7 +635,7 @@ fun SharedFilesScreen(
         )
     }
 
-    if (showUploadDialog) {
+    if (showUploadDialog && canManageFiles) {
         AlertDialog(
             onDismissRequest = { showUploadDialog = false },
             title = { Text("Upload team file") },
