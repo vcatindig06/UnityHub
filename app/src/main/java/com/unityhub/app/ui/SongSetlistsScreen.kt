@@ -298,7 +298,7 @@ fun SongSetlistsScreen(
                         bytes = bytes
                     )
                     artworkRepository.updateSetlistArtwork(organizationId, targetSetlist.id, path)
-                    reloadData(selectedId = targetSetlist.id)
+                    reloadData(selectedId = selectedSetlist?.id)
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
@@ -1061,7 +1061,7 @@ fun SongSetlistsScreen(
         )
     }
 
-    if (renameDialogOpen && selectedSetlist != null) {
+    if (renameDialogOpen && editingSetlist != null) {
         AlertDialog(
             onDismissRequest = { if (!saving) renameDialogOpen = false },
             title = { Text("Edit setlist") },
@@ -1088,7 +1088,7 @@ fun SongSetlistsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val current = selectedSetlist ?: return@Button
+                        val current = editingSetlist ?: return@Button
                         performAction({
                             repository.renameSetlist(
                                 current.id,
@@ -1096,7 +1096,8 @@ fun SongSetlistsScreen(
                                 setlistNameDraft,
                                 setlistDescriptionDraft
                             )
-                        })
+                        }, selectIdAfter = selectedSetlist?.id)
+                        editingSetlist = null
                         renameDialogOpen = false
                     },
                     enabled = !saving && setlistNameDraft.trim().length in 2..100 &&
@@ -1104,14 +1105,14 @@ fun SongSetlistsScreen(
                 ) { Text("Save changes") }
             },
             dismissButton = {
-                TextButton(onClick = { renameDialogOpen = false }, enabled = !saving) {
+                TextButton(onClick = { renameDialogOpen = false; editingSetlist = null }, enabled = !saving) {
                     Text("Cancel")
                 }
             }
         )
     }
 
-    if (duplicateDialogOpen && selectedSetlist != null) {
+    if (duplicateDialogOpen && duplicateCandidate != null) {
         AlertDialog(
             onDismissRequest = { if (!saving) duplicateDialogOpen = false },
             title = { Text("Duplicate setlist") },
@@ -1129,7 +1130,8 @@ fun SongSetlistsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val current = selectedSetlist ?: return@Button
+                        val current = duplicateCandidate ?: return@Button
+                        val shouldOpenDuplicatedSetlist = openDuplicatedSetlistAfterCreate
                         performAction(
                             action = {
                                 val duplicated = repository.duplicateSetlist(
@@ -1138,18 +1140,19 @@ fun SongSetlistsScreen(
                                     userId,
                                     duplicateNameDraft
                                 )
-                                selectedSetlist = duplicated
+                                if (shouldOpenDuplicatedSetlist) selectedSetlist = duplicated
                             },
-                            selectIdAfter = null,
-                            useUpdatedSelection = true
+                            selectIdAfter = if (shouldOpenDuplicatedSetlist) null else selectedSetlist?.id,
+                            useUpdatedSelection = shouldOpenDuplicatedSetlist
                         )
+                        duplicateCandidate = null
                         duplicateDialogOpen = false
                     },
                     enabled = !saving && duplicateNameDraft.trim().length in 2..100
                 ) { Text("Duplicate") }
             },
             dismissButton = {
-                TextButton(onClick = { duplicateDialogOpen = false }, enabled = !saving) {
+                TextButton(onClick = { duplicateDialogOpen = false; duplicateCandidate = null }, enabled = !saving) {
                     Text("Cancel")
                 }
             }
