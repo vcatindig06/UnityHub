@@ -368,7 +368,22 @@ fun SongLibraryScreen(
 
     selectedSong?.let { song ->
         key(song.id) {
-            SongChartScreen(song = song, onBack = { selectedSong = null }, modifier = modifier)
+            SongChartScreen(
+                song = song,
+                onBack = { selectedSong = null },
+                organizationId = organizationId,
+                canManagePracticeMedia = canEdit,
+                onSongUpdated = { updatedSong ->
+                    selectedSong = updatedSong
+                    songs = songs.map { if (it.id == updatedSong.id) updatedSong else it }
+                },
+                onTempoSaved = { updatedTempo ->
+                    val updatedSong = song.copy(tempo = updatedTempo)
+                    selectedSong = updatedSong
+                    songs = songs.map { if (it.id == updatedSong.id) updatedSong else it }
+                },
+                modifier = modifier
+            )
         }
         return
     }
