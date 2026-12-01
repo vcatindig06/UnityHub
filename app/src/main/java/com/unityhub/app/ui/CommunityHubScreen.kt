@@ -2,6 +2,14 @@ package com.unityhub.app.ui
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import com.unityhub.app.ui.components.UnityHubListItem
+import com.unityhub.app.ui.components.UnityHubMetricCard
+import com.unityhub.app.ui.components.UnityHubFilterChip
+import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubFeedbackTone
+import com.unityhub.app.ui.components.UnityHubStatusChip
+import com.unityhub.app.ui.components.UnityHubProgressIndicator
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,18 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -93,29 +95,44 @@ fun CommunityHubScreen(
     var attendancePeriod by rememberSaveable { mutableStateOf(AttendancePeriod.LAST_90_DAYS) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
+    var refreshInProgress by remember { mutableStateOf(false) }
+    var hasLoadedSnapshot by remember { mutableStateOf(false) }
     var loadingError by remember { mutableStateOf("") }
 
     fun refresh(showIndicator: Boolean = false) {
+        if (refreshInProgress) return
+        refreshInProgress = true
         scope.launch {
             refreshing = showIndicator
             loading = true
             loadingError = ""
             try {
-                members = assignmentRepository.loadTeamMembers(organizationId)
-                positions = teamRepository.loadMinistryPositions(organizationId)
-                memberPositions = teamRepository.loadMemberPositions(organizationId)
+                // Commit one complete snapshot so a failed request never mixes
+                // freshly loaded sections with stale sections.
+                val loadedMembers = assignmentRepository.loadTeamMembers(organizationId)
+                val loadedPositions = teamRepository.loadMinistryPositions(organizationId)
+                val loadedMemberPositions = teamRepository.loadMemberPositions(organizationId)
                 val todayValue = LocalDate.now().toString()
-                upcomingServices = serviceRepository.loadPlans(organizationId).filter { plan ->
+                val loadedUpcomingServices = serviceRepository.loadPlans(organizationId).filter { plan ->
                     plan.status != "completed" && plan.status != "cancelled" &&
                         (plan.serviceDate.isNullOrBlank() || plan.serviceDate >= todayValue)
                 }.take(4)
-                serviceAssignments = assignmentRepository.loadOrganizationAssignments(organizationId)
-                attendanceSnapshots = rehearsalRepository.loadCompletedAttendance(organizationId)
+                val loadedServiceAssignments = assignmentRepository.loadOrganizationAssignments(organizationId)
+                val loadedAttendanceSnapshots = rehearsalRepository.loadCompletedAttendance(organizationId)
+
+                members = loadedMembers
+                positions = loadedPositions
+                memberPositions = loadedMemberPositions
+                upcomingServices = loadedUpcomingServices
+                serviceAssignments = loadedServiceAssignments
+                attendanceSnapshots = loadedAttendanceSnapshots
+                hasLoadedSnapshot = true
             } catch (_: Exception) {
-                loadingError = "Some community information could not be loaded. Check your connection and refresh."
+                loadingError = "Some community information could not be loaded. Check your connection and retry."
             } finally {
                 loading = false
                 refreshing = false
+                refreshInProgress = false
             }
         }
     }
@@ -149,41 +166,103 @@ fun CommunityHubScreen(
                     supportingText = "A snapshot of your worship team and what is coming up."
                 )
             }
+            if (loadingError.isNotBlank()) {
+                item {
+                    UnityHubInlineFeedback(
+                        title = "Community data",
+                        message = loadingError,
+                        tone = UnityHubFeedbackTone.Error,
+                        actionLabel = "Retry",
+                        onAction = { refresh() }
+                    )
+                }
+            }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    CommunityMetric("Members", if (loading) "—" else teamSize.toString(), Modifier.weight(1f))
-                    CommunityMetric("Ministries", if (loading) "—" else positions.size.toString(), Modifier.weight(1f))
-                    CommunityMetric("Upcoming", if (loading) "—" else upcomingServices.size.toString(), Modifier.weight(1f))
+                    UnityHubMetricCard("Members", if (!hasLoadedSnapshot) "—" else teamSize.toString(), Modifier.weight(1f))
+                    UnityHubMetricCard("Ministries", if (!hasLoadedSnapshot) "—" else positions.size.toString(), Modifier.weight(1f))
+                    UnityHubMetricCard("Upcoming", if (!hasLoadedSnapshot) "—" else upcomingServices.size.toString(), Modifier.weight(1f))
                 }
             }
             item {
                 UnityHubSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(0.dp)
+                    contentPadding = PaddingValues(15.dp)
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Ministry coverage", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        UnityHubSectionHeader(
+                            title = "Ministry coverage",
+                            actionLabel = "Manage",
+                            onAction = onOpenTeam
+                        )
                         when {
-                            loading -> Text("Loading team coverage…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            positions.isEmpty() -> Text("No ministry positions have been created yet. Add positions from Team to start organizing ministry coverage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            loading && !hasLoadedSnapshot -> UnityHubLoadingState(label = "Loading team coverage")
+                            !hasLoadedSnapshot -> UnityHubEmptyState(
+                                title = "Coverage unavailable",
+                                description = "Team ministry coverage will appear when workspace data is available.",
+                                centered = false
+                            )
+                            positions.isEmpty() -> UnityHubEmptyState(
+                                title = "No ministry positions yet",
+                                description = "Create ministry positions in Team to start organizing coverage.",
+                                centered = false
+                            )
                             else -> {
                                 val assignedCount = assignedMemberIds.size.coerceAtMost(teamSize)
-                                Text(assignedCount.toString() + " of " + teamSize + " members have at least one ministry position.", style = MaterialTheme.typography.bodyMedium)
-                                Text(unassignedMembers.toString() + if (unassignedMembers == 1) " member has no ministry position assigned." else " members have no ministry position assigned.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(assignedPositionIds.size.toString() + " of " + positions.size + " ministry positions have at least one member.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    "$assignedCount of $teamSize members have at least one ministry position.",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                UnityHubProgressIndicator(
+                                    completedCount = assignedCount,
+                                    totalCount = teamSize,
+                                    progressLabel = "members assigned"
+                                )
+                                Text(
+                                    "$unassignedMembers " + if (unassignedMembers == 1) {
+                                        "member has no ministry position assigned."
+                                    } else {
+                                        "members have no ministry position assigned."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "${assignedPositionIds.size} of ${positions.size} ministry positions have at least one member.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
-                        if (positions.isNotEmpty() && !loading) {
+                        if (positions.isNotEmpty() && hasLoadedSnapshot) {
                             positions.take(5).forEach { position ->
                                 val count = memberPositions.count { it.positionId == position.id }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(position.name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                                    Text(if (count == 0) "Needs coverage" else count.toString() + if (count == 1) " member" else " members", style = MaterialTheme.typography.labelMedium, color = if (count == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        position.name,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    UnityHubStatusChip(
+                                        label = if (count == 0) "Needs coverage" else {
+                                            "$count " + if (count == 1) "member" else "members"
+                                        },
+                                        tone = if (count == 0) UnityHubFeedbackTone.Warning else UnityHubFeedbackTone.Success
+                                    )
                                 }
                             }
-                            if (positions.size > 5) Text((positions.size - 5).toString() + " more ministries in Team", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (positions.size > 5) {
+                                Text(
+                                    "${positions.size - 5} more ministries in Team",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                        OutlinedButton(onClick = onOpenTeam, modifier = Modifier.fillMaxWidth()) { Text("Manage team and ministries") }
                     }
                 }
             }
@@ -198,41 +277,51 @@ fun CommunityHubScreen(
                 )
             }
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Upcoming services", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    TextButton(onClick = onOpenServices) { Text("View all") }
-                }
+                UnityHubSectionHeader(
+                    title = "Upcoming services",
+                    actionLabel = "View all",
+                    onAction = onOpenServices
+                )
             }
-            if (loading && upcomingServices.isEmpty()) {
+            if (loading && !hasLoadedSnapshot) {
                 item {
-                    Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text("Loading service schedule…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    UnityHubLoadingState(label = "Loading service schedule")
                 }
-            } else if (upcomingServices.isEmpty()) {
+            } else if (hasLoadedSnapshot && upcomingServices.isEmpty()) {
                 item {
-                    Card(shape = RoundedCornerShape(14.dp)) {
-                        Text("No upcoming services scheduled.", modifier = Modifier.fillMaxWidth().padding(15.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    UnityHubEmptyState(
+                        title = "No upcoming services",
+                        description = "Your team's scheduled services will appear here.",
+                        actionLabel = "Open services",
+                        onAction = onOpenServices,
+                        centered = false
+                    )
                 }
-            } else {
+            } else if (hasLoadedSnapshot) {
                 items(upcomingServices, key = { it.id }) { service ->
                     val entries = servicesById[service.id].orEmpty()
                     val confirmed = entries.count { it.assignment.responseStatus == "confirmed" }
-                    Card(modifier = Modifier.fillMaxWidth().clickable { onOpenServicePlan(service.id) }, shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(service.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(communityDateLabel(service.serviceDate, service.startTime, today), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(entries.size.toString() + " assigned " + (if (entries.size == 1) "role" else "roles") + " · " + confirmed + " confirmed", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    UnityHubSurfaceCard(
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenServicePlan(service.id) },
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                service.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                communityDateLabel(service.serviceDate, service.startTime, today),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            UnityHubStatusChip(
+                                label = "${entries.size} assigned · $confirmed confirmed",
+                                tone = if (confirmed > 0) UnityHubFeedbackTone.Success else UnityHubFeedbackTone.Neutral
+                            )
                         }
                     }
-                }
-            }
-            if (loadingError.isNotBlank()) {
-                item {
-                    Text(loadingError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { refresh() }) { Icon(Icons.Default.Refresh, contentDescription = null); Text("Try again") }
                 }
             }
             item {
@@ -272,26 +361,26 @@ private fun ParticipationSummaryCard(
     val declinedRoles = upcomingRoleAssignments.count { it.assignment.responseStatus == "declined" }
     val awaitingRoles = (upcomingRoleAssignments.size - confirmedRoles - declinedRoles).coerceAtLeast(0)
 
-    Card(
+    UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        contentPadding = PaddingValues(15.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Text("Participation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("Rehearsal attendance", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            UnityHubSectionHeader(
+                title = "Participation",
+                supportingText = "Rehearsal attendance"
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 AttendancePeriod.values().forEach { period ->
-                    FilterChip(
+                    UnityHubFilterChip(
                         selected = selectedPeriod == period,
                         onClick = { onPeriodChange(period) },
-                        label = { Text(period.label) }
+                        label = period.label
                     )
                 }
             }
@@ -313,9 +402,9 @@ private fun ParticipationSummaryCard(
                 )
                 else -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                        CommunityMetric("Attended", attended.toString(), Modifier.weight(1f))
-                        CommunityMetric("Absent", absent.toString(), Modifier.weight(1f))
-                        CommunityMetric("Not recorded", notRecorded.toString(), Modifier.weight(1f))
+                        UnityHubMetricCard("Attended", attended.toString(), Modifier.weight(1f))
+                        UnityHubMetricCard("Absent", absent.toString(), Modifier.weight(1f), accentColor = MaterialTheme.colorScheme.error)
+                        UnityHubMetricCard("Not recorded", notRecorded.toString(), Modifier.weight(1f), accentColor = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(
                         attendanceRate?.let { "$it% of recorded attendance outcomes are marked attended." }
@@ -323,7 +412,7 @@ private fun ParticipationSummaryCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text("Recent completed rehearsals", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    UnityHubSectionHeader(title = "Recent completed rehearsals")
                     rehearsalSummaries.take(3).forEach { (snapshot, summary) ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(snapshot.rehearsal.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
@@ -346,9 +435,9 @@ private fun ParticipationSummaryCard(
                 Spacer(Modifier.height(2.dp))
                 Text("Upcoming service responses", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                    CommunityMetric("Confirmed", confirmedRoles.toString(), Modifier.weight(1f))
-                    CommunityMetric("Declined", declinedRoles.toString(), Modifier.weight(1f))
-                    CommunityMetric("Awaiting", awaitingRoles.toString(), Modifier.weight(1f))
+                    UnityHubMetricCard("Confirmed", confirmedRoles.toString(), Modifier.weight(1f))
+                    UnityHubMetricCard("Declined", declinedRoles.toString(), Modifier.weight(1f), accentColor = MaterialTheme.colorScheme.error)
+                    UnityHubMetricCard("Awaiting", awaitingRoles.toString(), Modifier.weight(1f), accentColor = MaterialTheme.colorScheme.secondary)
                 }
                 Text(
                     "Responses are commitments to serve, not attendance records.",
@@ -356,16 +445,6 @@ private fun ParticipationSummaryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun CommunityMetric(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, shape = RoundedCornerShape(13.dp)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
