@@ -139,11 +139,14 @@ internal object TeamDirectoryRules {
 
         return members.filter { member ->
             val assignedPositions = assignedPositionsByMember[member.memberId].orEmpty()
-            val searchableRole = member.teamRole.replace('_', ' ')
+            val searchableRoles = listOf(
+                member.teamRole.replace('_', ' '),
+                TeamAccessRules.roleLabel(member.teamRole)
+            )
 
             val matchesSearch = query.isBlank() ||
                 member.displayName.contains(query, ignoreCase = true) ||
-                searchableRole.contains(query, ignoreCase = true) ||
+                searchableRoles.any { it.contains(query, ignoreCase = true) } ||
                 assignedPositions.any { it.contains(query, ignoreCase = true) }
 
             val matchesPosition = selectedPosition.isBlank() ||
