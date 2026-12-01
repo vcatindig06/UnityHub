@@ -9,7 +9,6 @@ import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
 import com.unityhub.app.ui.components.UnityHubSectionHeader
-import com.unityhub.app.ui.components.UnityHubSectionHeader
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -97,7 +96,6 @@ import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.RehearsalRules
 import com.unityhub.app.data.RehearsalRosterFilter
 import com.unityhub.app.data.RehearsalRosterRules
-import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.ServicePlanDto
@@ -1157,7 +1155,7 @@ private fun RehearsalDetailContent(
                         supportingText = "${assignments.size} invited members"
                     )
                 }
-                if (assignmentsLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             }
         }
 
