@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -46,7 +47,7 @@ class SongChartRegressionTest {
                         modifier = Modifier.testTag("chordpro-editor"),
                         label = { androidx.compose.material3.Text("ChordPro") }
                     )
-                    Box(Modifier.testTag("live-chart-preview")) {
+                    Box(Modifier.testTag("live-chart-preview").semantics(mergeDescendants = true) { }) {
                         ChordProPreview(source = chartText, maxLines = 8)
                     }
                 }
