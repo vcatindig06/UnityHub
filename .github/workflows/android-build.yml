@@ -191,7 +191,7 @@ jobs:
           fi
 
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
-          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\\1/p' app/build.gradle.kts | head -n1)"
+          VERSION_CODE="$(awk -F= '/^[[:space:]]*versionCode[[:space:]]*=/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' app/build.gradle.kts)"
           VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\\1/p' app/build.gradle.kts | head -n1)"
           if [[ -z "$VERSION_CODE" || -z "$VERSION_NAME" || ! -f "$APK_PATH" ]]; then
             echo "::error::Could not read the app version or locate the built APK."
