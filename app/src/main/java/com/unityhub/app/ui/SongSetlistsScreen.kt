@@ -548,27 +548,77 @@ fun SongSetlistsScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
-                                    IconButton(
+                                    UnityHubBookmarkIconButton(
+                                        bookmarked = setlist.id in bookmarkedSetlistIds,
                                         onClick = { toggleBookmark(setlist) },
-                                        enabled = setlist.id !in bookmarkingSetlistIds
-                                    ) {
-                                        Icon(
-                                            imageVector = if (setlist.id in bookmarkedSetlistIds) {
-                                                Icons.Default.Bookmark
-                                            } else {
-                                                Icons.Default.BookmarkBorder
+                                        enabled = setlist.id !in bookmarkingSetlistIds,
+                                        contentDescription = if (setlist.id in bookmarkedSetlistIds) {
+                                            "Remove bookmark from " + setlist.name
+                                        } else {
+                                            "Bookmark " + setlist.name
+                                        }
+                                    )
+                                    if (canManage) {
+                                        IconButton(
+                                            onClick = {
+                                                artworkTargetSetlistId = setlist.id
+                                                setlistArtworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
                                             },
-                                            contentDescription = if (setlist.id in bookmarkedSetlistIds) {
-                                                "Remove bookmark"
-                                            } else {
-                                                "Bookmark setlist"
+                                            enabled = !saving
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Image,
+                                                contentDescription = if (setlist.artworkPath.isNullOrBlank()) {
+                                                    "Add cover image to " + setlist.name
+                                                } else {
+                                                    "Change cover image for " + setlist.name
+                                                }
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                editingSetlist = setlist
+                                                setlistNameDraft = setlist.name
+                                                setlistDescriptionDraft = setlist.description
+                                                renameDialogOpen = true
                                             },
-                                            tint = if (setlist.id in bookmarkedSetlistIds) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                        )
+                                            enabled = !saving
+                                        ) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit " + setlist.name)
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                duplicateCandidate = setlist
+                                                openDuplicatedSetlistAfterCreate = false
+                                                duplicateNameDraft = setlist.name + " (copy)"
+                                                duplicateDialogOpen = true
+                                            },
+                                            enabled = !saving
+                                        ) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate " + setlist.name)
+                                        }
+                                        IconButton(
+                                            onClick = { deleteCandidate = setlist },
+                                            enabled = !saving
+                                        ) {
+                                            Icon(
+                                                Icons.Default.DeleteOutline,
+                                                contentDescription = "Delete " + setlist.name,
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    } else {
+                                        IconButton(
+                                            onClick = {
+                                                duplicateCandidate = setlist
+                                                openDuplicatedSetlistAfterCreate = false
+                                                duplicateNameDraft = setlist.name + " (copy)"
+                                                duplicateDialogOpen = true
+                                            },
+                                            enabled = !saving
+                                        ) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate " + setlist.name)
+                                        }
                                     }
                                 }
                             }
