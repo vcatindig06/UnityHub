@@ -79,7 +79,7 @@ class SongChartRegressionTest {
         val song = song(
             id = "song-chart-open",
             title = "Saved chart regression",
-            chordpro = "{start_of_verse}\\n[G]Amazing grace\\n{end_of_verse}"
+            chordpro = "{start_of_verse}\n[G]Amazing grace\n{end_of_verse}"
         )
 
         composeRule.setContent {
