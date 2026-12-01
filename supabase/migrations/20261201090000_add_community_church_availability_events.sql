@@ -409,6 +409,7 @@ with check (
     user_id = (select auth.uid())
     and status in ('pending', 'withdrawn')
     and reviewer_id is null
+    and reviewer_note = ''
     and reviewed_at is null
 );
 
