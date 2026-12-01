@@ -16,6 +16,13 @@ val localProperties = Properties().apply {
 // Firebase Android client values are public project/app identifiers. Keep them
 // separate from private server credentials and load them from a checked-in,
 // four-field config so CI can build without manually copying GitHub secrets.
+val supabaseProperties = Properties().apply {
+    val propertiesFile = rootProject.file("supabase-config.properties")
+    if (propertiesFile.exists()) {
+        propertiesFile.inputStream().use(::load)
+    }
+}
+
 val firebaseProperties = Properties().apply {
     val propertiesFile = rootProject.file("firebase-config.properties")
     if (propertiesFile.exists()) {
@@ -27,6 +34,7 @@ fun configurationValue(name: String): String =
     providers.environmentVariable(name).orNull
         ?.takeIf(String::isNotBlank)
         ?: localProperties.getProperty(name).orEmpty().takeIf(String::isNotBlank)
+        ?: supabaseProperties.getProperty(name).orEmpty().takeIf(String::isNotBlank)
         ?: firebaseProperties.getProperty(name).orEmpty()
 
 fun String.asBuildConfigString(): String =
@@ -37,6 +45,28 @@ fun String.asBuildConfigString(): String =
 
 val supabaseUrl = configurationValue("SUPABASE_URL")
 val supabasePublishableKey = configurationValue("SUPABASE_PUBLISHABLE_KEY")
+
+val verifySupabaseClientConfiguration by tasks.registering {
+    group = "verification"
+    description = "Verifies that the Android app has a public Supabase URL and publishable client key."
+
+    doLast {
+        check(supabaseUrl.isNotBlank()) {
+            "SUPABASE_URL is missing. Configure supabase-config.properties or the SUPABASE_URL environment variable."
+        }
+        check(
+            supabasePublishableKey.startsWith("sb_publishable_") ||
+                supabasePublishableKey.startsWith("eyJ")
+        ) {
+            "SUPABASE_PUBLISHABLE_KEY is missing or is not a supported publishable/legacy anon key. Never use a Supabase secret key in the Android app."
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(verifySupabaseClientConfiguration)
+}
+
 val firebaseApiKey = configurationValue("FIREBASE_API_KEY")
 val firebaseApplicationId = configurationValue("FIREBASE_APPLICATION_ID")
 val firebaseProjectId = configurationValue("FIREBASE_PROJECT_ID")
