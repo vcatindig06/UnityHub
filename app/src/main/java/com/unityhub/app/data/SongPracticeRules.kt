@@ -12,19 +12,19 @@ object SongPracticeRules {
     fun sections(lines: List<ChordProLine>): List<SongPracticeSection> {
         val occurrences = mutableMapOf<String, Int>()
         val result = mutableListOf<SongPracticeSection>()
-        var previousSection: String? = null
 
         lines.forEachIndexed { index, line ->
             val section = line.section?.trim()?.takeIf(String::isNotBlank)
-            if (section != null && section != previousSection) {
-                val occurrence = (occurrences[section] ?: 0) + 1
-                occurrences[section] = occurrence
+            val isSectionMarker = section != null && line.lyrics.isBlank() && line.chords.isEmpty()
+            if (isSectionMarker) {
+                val label = section!!
+                val occurrence = (occurrences[label] ?: 0) + 1
+                occurrences[label] = occurrence
                 result += SongPracticeSection(
-                    label = if (occurrence == 1) section else "$section $occurrence",
+                    label = if (occurrence == 1) label else "$label $occurrence",
                     firstLineIndex = index
                 )
             }
-            if (section != null) previousSection = section
         }
         return result
     }
