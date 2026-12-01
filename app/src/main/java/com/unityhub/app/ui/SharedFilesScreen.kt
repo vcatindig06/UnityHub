@@ -177,7 +177,6 @@ fun SharedFilesScreen(
                 }
                 fileRepository.uploadSharedLibraryFile(
                     organizationId = organizationId,
-                    uploaderId = userId,
                     fileName = picked.fileName,
                     mimeType = picked.mimeType,
                     bytes = picked.bytes,
@@ -236,7 +235,6 @@ fun SharedFilesScreen(
             try {
                 fileRepository.updateSharedLibraryFile(
                     fileId = file.id,
-                    uploaderId = userId,
                     fileName = editFileName,
                     category = SharedFileCategory.fromKey(editCategory)
                 )
@@ -510,8 +508,7 @@ fun SharedFilesScreen(
                                 }
                             },
                             trailingContent = {
-                                if (TeamAccessRules.canManageSharedFile(role, file.uploaderId, userId) &&
-                                    SharedFilePreviewRules.canManage(file, userId)) {
+                                if (TeamAccessRules.canManageSharedFile(role, file.uploaderId, userId)) {
                                     Box {
                                         IconButton(onClick = { fileMenuId = file.id }) {
                                             Icon(
