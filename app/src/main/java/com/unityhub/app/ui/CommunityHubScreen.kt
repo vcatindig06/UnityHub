@@ -98,11 +98,11 @@ fun CommunityHubScreen(
     var hasLoadedSnapshot by remember { mutableStateOf(false) }
     var loadingError by remember { mutableStateOf("") }
 
-    fun refresh() {
+    fun refresh(showIndicator: Boolean = false) {
         if (refreshInProgress) return
         refreshInProgress = true
         scope.launch {
-            refreshing = true
+            refreshing = showIndicator
             loading = true
             loadingError = ""
             try {
@@ -178,7 +178,7 @@ fun CommunityHubScreen(
                         message = loadingError,
                         tone = UnityHubFeedbackTone.Error,
                         actionLabel = "Retry",
-                        onAction = { refresh() }
+                        onAction = { refresh(showIndicator = true) }
                     )
                 }
             }
