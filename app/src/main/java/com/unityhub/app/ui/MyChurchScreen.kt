@@ -190,7 +190,7 @@ fun MyChurchScreen(
                 )
             }
         }
-        if (loading) {
+        if (loading && !showingCachedSnapshot) {
             item { UnityHubLoadingState(label = "Loading church details") }
         } else {
             item {
