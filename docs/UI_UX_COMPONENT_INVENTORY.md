@@ -161,6 +161,7 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 - Password visibility, confirmation and inline field validation.
 - Organization create/join, invitation acceptance and approval states.
 - Getting Started checklist, first-use guidance and contextual permission education.
+- Home Getting Started uses a reusable expandable surface, shared linear progress indicator, accessible checklist rows, completion state and retry feedback. Progress is derived from songs, setlists, service plans, rehearsals and workspace membership; task copy/actions adapt to the member's role.
 - Profile, security, privacy, session, connected account, data export and deletion settings.
 
 ## 16. Settings and preferences
