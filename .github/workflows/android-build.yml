@@ -183,10 +183,13 @@ jobs:
               echo ""
               echo "**Status:** Not published."
               echo ""
-              echo "The APK was built for testing with a temporary debug signing key. Configure all four UNITYHUB_KEYSTORE_* Actions secrets before expecting in-app updates to work."
+              echo "The APK was built for testing with a temporary debug signing key. Configure all four UNITYHUB_KEYSTORE_* secrets or their ANDROID_KEYSTORE_* aliases before expecting in-app updates to work."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::warning::In-app publication skipped. Configure the four UNITYHUB_KEYSTORE_* secrets (or their ANDROID_KEYSTORE_* aliases) first; the current debug APK uses a temporary signing key."
             exit 0
+          fi
+          if [[ -z "$SUPABASE_URL" && -f "supabase-config.properties" ]]; then
+            SUPABASE_URL="$(awk -F= '$1 == "SUPABASE_URL" { sub(/^[^=]*=/, ""); print; exit }' supabase-config.properties)"
           fi
           if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_SECRET_KEY" ]]; then
             {
@@ -194,7 +197,7 @@ jobs:
               echo ""
               echo "**Status:** Not published."
               echo ""
-              echo "The persistent signing key is configured, but SUPABASE_SECRET_KEY is missing. Add the Supabase secret API key (sb_secret_...) as a GitHub Actions secret."
+              echo "The persistent signing key is configured, but the Supabase publisher key is missing. Add SUPABASE_SECRET_KEY, SUPABASE_SECRET_API_KEY, or SUPABASE_SERVICE_ROLE_KEY as a GitHub Actions secret."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::warning::In-app publication skipped. Configure SUPABASE_SECRET_KEY, SUPABASE_SECRET_API_KEY, or SUPABASE_SERVICE_ROLE_KEY as a GitHub Actions secret."
             exit 0
@@ -225,9 +228,6 @@ jobs:
             exit 1
           fi
 
-          if [[ -z "$SUPABASE_URL" && -f "supabase-config.properties" ]]; then
-            SUPABASE_URL="$(awk -F= '$1 == "SUPABASE_URL" { sub(/^[^=]*=/, ""); print; exit }' supabase-config.properties)"
-          fi
           if [[ "$SUPABASE_URL" != https://* ]]; then
             echo "::error::SUPABASE_URL must be the HTTPS URL of the UnityHub Supabase project."
             exit 1
