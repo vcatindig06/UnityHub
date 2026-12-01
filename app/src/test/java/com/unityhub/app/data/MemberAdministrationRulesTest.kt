@@ -58,6 +58,16 @@ class MemberAdministrationRulesTest {
     }
 
     @Test
+    fun guestHasReadOnlyChatAndSharedFileAccess() {
+        assertFalse(TeamAccessRules.canParticipateInChat("viewer"))
+        assertFalse(TeamAccessRules.canManageSharedFiles("guest"))
+        assertTrue(TeamAccessRules.canParticipateInChat("team_member"))
+        assertTrue(TeamAccessRules.canParticipateInChat("song_editor"))
+        assertTrue(TeamAccessRules.canManageSharedFiles("admin"))
+        assertTrue(TeamAccessRules.canManageSharedFiles("worship_leader"))
+    }
+
+    @Test
     fun onlyAdminsCanManageOtherMembersWhoAreNotTheOwner() {
         assertTrue(
             TeamAccessRules.canManageMember(
