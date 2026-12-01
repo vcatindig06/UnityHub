@@ -69,9 +69,9 @@ fun ChurchEventsScreen(
     val canManage = role == "admin" || role == "worship_leader"
     val canRespond = TeamAccessRules.canParticipate(role)
 
-    var events by remember(organizationId) { mutableStateOf<List<ChurchEventDto>>(emptyList()) }
+    var events by remember(organizationId, userId) { mutableStateOf<List<ChurchEventDto>>(emptyList()) }
     val myRsvps = remember(organizationId, userId) { mutableStateMapOf<String, String>() }
-    var loading by remember(organizationId) { mutableStateOf(true) }
+    var loading by remember(organizationId, userId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var showingCachedEvents by remember(organizationId, userId) { mutableStateOf(false) }
@@ -221,10 +221,14 @@ fun ChurchEventsScreen(
             } catch (failure: Exception) {
                 // A network interruption can happen after the server committed the RSVP.
                 // Re-read this user's row before telling them the action failed.
-                val confirmedResponse = runCatching {
+                val confirmedResponse = try {
                     repository.loadMyEventRsvps(organizationId, userId)
                         .firstOrNull { it.eventId == event.id }
-                }.getOrNull()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
                 if (confirmedResponse?.response == response) {
                     myRsvps[event.id] = response
                     error = "Your response was saved and has been checked with the server."
