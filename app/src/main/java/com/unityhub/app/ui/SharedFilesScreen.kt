@@ -180,6 +180,7 @@ fun SharedFilesScreen(
                     fileName = picked.fileName,
                     mimeType = picked.mimeType,
                     bytes = picked.bytes,
+                    uploaderId = userId,
                     category = category
                 )
                 files = fileRepository.loadSharedFiles(organizationId)
@@ -261,7 +262,6 @@ fun SharedFilesScreen(
             try {
                 fileRepository.deleteSharedLibraryFile(
                     fileId = file.id,
-                    uploaderId = userId,
                     storagePath = file.storagePath
                 )
                 files = fileRepository.loadSharedFiles(organizationId)
