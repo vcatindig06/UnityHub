@@ -777,6 +777,7 @@ private fun ServicePlanDetailScreen(
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
     val templateRepository = remember { ServiceTemplateRepository(SupabaseClientProvider.client) }
     val songSetlistRepository = remember { SongSetlistRepository(SupabaseClientProvider.client) }
+    val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
     val context = LocalContext.current
     val offlineCache = remember(context) { OfflineServiceCache(context) }
     val scope = rememberCoroutineScope()
@@ -786,6 +787,13 @@ private fun ServicePlanDetailScreen(
     var songs by remember(plan.id) { mutableStateOf<List<SongDto>>(emptyList()) }
     var savedSongSetlists by remember(plan.id) { mutableStateOf<List<SongSetlistDto>>(emptyList()) }
     var songSetlistCounts by remember(plan.id) { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var linkedRehearsals by remember(plan.id) { mutableStateOf<List<RehearsalDto>>(emptyList()) }
+    var linkedRehearsalAssignments by remember(plan.id) {
+        mutableStateOf<Map<String, List<RehearsalAssignmentDto>>>(emptyMap())
+    }
+    var linkedRehearsalsLoading by remember(plan.id) { mutableStateOf(true) }
+    var linkedRehearsalRosterLoaded by remember(plan.id) { mutableStateOf(false) }
+    var linkedRehearsalsError by remember(plan.id) { mutableStateOf("") }
     var currentStatus by remember(plan.id) { mutableStateOf(plan.status) }
     var loading by remember(plan.id) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
@@ -840,6 +848,18 @@ private fun ServicePlanDetailScreen(
             error = ""
             try {
                 if (offlineOnly || usingOfflineCopy) {
+                    linkedRehearsalsLoading = true
+                    linkedRehearsals = ServiceRehearsalPreparationRules.linkedToService(
+                        runCatching {
+                            OfflineRehearsalCache(context).loadRehearsals(currentUserId, organizationId)
+                        }.getOrDefault(emptyList()),
+                        organizationId,
+                        plan.id
+                    )
+                    linkedRehearsalAssignments = emptyMap()
+                    linkedRehearsalRosterLoaded = false
+                    linkedRehearsalsError = ""
+                    linkedRehearsalsLoading = false
                     items = offlineCache.loadPlanItems(currentUserId, organizationId, plan.id)
                     songs = emptyList()
                     savedSongSetlists = emptyList()
@@ -850,6 +870,26 @@ private fun ServicePlanDetailScreen(
                     }
                 } else {
                     try {
+                        linkedRehearsalsLoading = true
+                        linkedRehearsalsError = ""
+                        try {
+                            val organizationRehearsals = rehearsalRepository.loadRehearsals(organizationId)
+                            linkedRehearsals = ServiceRehearsalPreparationRules.linkedToService(
+                                organizationRehearsals, organizationId, plan.id
+                            )
+                            val organizationAssignments = runCatching {
+                                rehearsalRepository.loadAssignmentsForOrganization(organizationId)
+                            }.onFailure {
+                                linkedRehearsalsError = "Roster readiness could not be loaded. Open a rehearsal to refresh."
+                            }.getOrNull()
+                            val linkedIds = linkedRehearsals.mapTo(mutableSetOf()) { it.id }
+                            linkedRehearsalAssignments = organizationAssignments.orEmpty()
+                                .filter { it.rehearsalId in linkedIds }
+                                .groupBy { it.rehearsalId }
+                            linkedRehearsalRosterLoaded = organizationAssignments != null
+                        } finally {
+                            linkedRehearsalsLoading = false
+                        }
                         items = repository.loadPlanItems(plan.id, organizationId)
                         songs = repository.loadSongs(organizationId)
                         val storedSongLists = songSetlistRepository.loadSetlists(organizationId)
@@ -865,6 +905,16 @@ private fun ServicePlanDetailScreen(
                         usingOfflineCopy = false
                         refreshTemplates()
                     } catch (_: Exception) {
+                        linkedRehearsalsLoading = false
+                        linkedRehearsals = ServiceRehearsalPreparationRules.linkedToService(
+                            runCatching {
+                                OfflineRehearsalCache(context).loadRehearsals(currentUserId, organizationId)
+                            }.getOrDefault(emptyList()),
+                            organizationId,
+                            plan.id
+                        )
+                        linkedRehearsalAssignments = emptyMap()
+                        linkedRehearsalRosterLoaded = false
                         items = offlineCache.loadPlanItems(currentUserId, organizationId, plan.id)
                         songs = emptyList()
                         savedSongSetlists = emptyList()
@@ -1218,6 +1268,24 @@ private fun ServicePlanDetailScreen(
         }
 
         item {
+            ServiceRehearsalPreparationSection(
+                rehearsals = linkedRehearsals,
+                assignmentsByRehearsal = linkedRehearsalAssignments,
+                rosterSummaryAvailable = linkedRehearsalRosterLoaded,
+                loading = linkedRehearsalsLoading,
+                errorMessage = linkedRehearsalsError,
+                canManage = effectiveCanManage &&
+                    currentStatus != "completed" && currentStatus != "cancelled",
+                offlineCopy = usingOfflineCopy || offlineOnly,
+                onSchedule = { onScheduleRehearsal(plan.id) },
+                onOpen = { rehearsal ->
+                    // The parent route resolves the linked service when opening a rehearsal.
+                    onScheduleRehearsal("open:${rehearsal.id}")
+                }
+            )
+        }
+
+        item {
             ServiceAssignmentsSection(
                 servicePlanId = plan.id,
                 organizationId = organizationId,
@@ -1434,6 +1502,136 @@ private fun ServicePlanDetailScreen(
         }
         if (!offlineOnly) {
             item { TextButton(onClick = { reload() }, enabled = !loading && !saving) { Text("Refresh setlist") } }
+        }
+    }
+}
+
+@Composable
+private fun ServiceRehearsalPreparationSection(
+    rehearsals: List<RehearsalDto>,
+    assignmentsByRehearsal: Map<String, List<RehearsalAssignmentDto>>,
+    rosterSummaryAvailable: Boolean,
+    loading: Boolean,
+    errorMessage: String,
+    canManage: Boolean,
+    offlineCopy: Boolean,
+    onSchedule: () -> Unit,
+    onOpen: (RehearsalDto) -> Unit
+) {
+    UnityHubSurfaceCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "Rehearsal preparation",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        if (rehearsals.isEmpty()) "No rehearsals linked to this service"
+                        else "${rehearsals.size} linked ${if (rehearsals.size == 1) "rehearsal" else "rehearsals"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (canManage) {
+                    OutlinedButton(onClick = onSchedule, enabled = !loading) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Text(if (rehearsals.isEmpty()) "Schedule" else "Add")
+                    }
+                }
+            }
+            when {
+                loading -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text("Loading linked rehearsals…", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                rehearsals.isEmpty() -> {
+                    Text(
+                        if (offlineCopy) {
+                            "No linked rehearsal is available in the saved offline copy."
+                        } else {
+                            "Schedule a rehearsal here to keep its date, invited team and availability connected to this service."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                else -> {
+                    rehearsals.forEach { rehearsal ->
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    rehearsal.title,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    rehearsal.status.replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Text(
+                                "${RehearsalRules.formatDate(rehearsal.rehearsalDate)} · ${RehearsalRules.formatTime(rehearsal.startTime)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (rehearsal.location.isNotBlank()) {
+                                Text(
+                                    rehearsal.location,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (rosterSummaryAvailable) {
+                                val assignments = assignmentsByRehearsal[rehearsal.id].orEmpty()
+                                val available = assignments.count { it.responseStatus == "available" }
+                                val unavailable = assignments.count { it.responseStatus == "unavailable" }
+                                val awaiting = assignments.size - available - unavailable
+                                Text(
+                                    "${assignments.size} invited · $available available · $unavailable unavailable · $awaiting awaiting",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(onClick = { onOpen(rehearsal) }, enabled = !loading) {
+                                Text("Open rehearsal roster")
+                            }
+                        }
+                    }
+                }
+            }
+            if (errorMessage.isNotBlank()) {
+                Text(errorMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            if (offlineCopy) {
+                Text(
+                    "Offline copy · rehearsal scheduling and roster changes are read-only.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
