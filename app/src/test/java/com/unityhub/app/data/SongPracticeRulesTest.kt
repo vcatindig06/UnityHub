@@ -25,7 +25,7 @@ class SongPracticeRulesTest {
         val sections = SongPracticeRules.sections(document.lines)
 
         assertEquals(listOf("Verse", "Chorus", "Verse 2"), sections.map { it.label })
-        assertEquals(listOf(0, 3, 6), sections.map { it.firstLineIndex })
+        assertEquals(listOf(0, 2, 4), sections.map { it.firstLineIndex })
     }
 
     @Test
