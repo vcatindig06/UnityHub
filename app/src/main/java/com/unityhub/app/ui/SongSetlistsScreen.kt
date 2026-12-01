@@ -403,7 +403,7 @@ fun SongSetlistsScreen(
                     item(key = "setlist-filters") {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 FilterChip(
@@ -412,30 +412,25 @@ fun SongSetlistsScreen(
                                     label = { Text("All") }
                                 )
                                 FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.WITH_COVER,
-                                    onClick = { setlistFilter = SongSetlistFilter.WITH_COVER },
-                                    label = { Text("With cover") }
+                                    selected = setlistFilter == SongSetlistFilter.BOOKMARKED,
+                                    onClick = { setlistFilter = SongSetlistFilter.BOOKMARKED },
+                                    label = { Text("Bookmarked") }
                                 )
-                                FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.WITHOUT_COVER,
-                                    onClick = { setlistFilter = SongSetlistFilter.WITHOUT_COVER },
-                                    label = { Text("No cover") }
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
                                 FilterChip(
                                     selected = setlistFilter == SongSetlistFilter.FIVE_OR_MORE_SONGS,
                                     onClick = { setlistFilter = SongSetlistFilter.FIVE_OR_MORE_SONGS },
                                     label = { Text("5+ songs") }
                                 )
                                 FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.BOOKMARKED,
-                                    onClick = { setlistFilter = SongSetlistFilter.BOOKMARKED },
-                                    label = { Text("Bookmarked") }
+                                    selected = setlistFilter == SongSetlistFilter.TEN_OR_MORE_SONGS,
+                                    onClick = { setlistFilter = SongSetlistFilter.TEN_OR_MORE_SONGS },
+                                    label = { Text("10+ songs") }
                                 )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            )
                                 Spacer(Modifier.weight(1f))
                                 Box {
                                     TextButton(onClick = { setlistSortMenuExpanded = true }) {
