@@ -54,17 +54,13 @@ A read-only advisor snapshot returned the following existing findings:
 
 The RLS/SECURITY DEFINER review is not a penetration test and does not replace multi-user behavioral tests. The new Community SQL migration has its own pgTAP structure/grants/policy-presence test, but the test currently checks catalog structure rather than exercising every user role against representative rows.
 
-## 4. Staging database approval gate
+## 4. Zero-cost database validation
 
-No Supabase development branch exists yet. The Supabase management quote for one branch is **US$0.01344 per hour** while it is running (about **US$0.32 per day** or **US$9.68 per 30 days** if left running continuously).
+The paid Supabase development-branch route was declined in favor of a zero-cost disposable PostgreSQL service inside GitHub Actions. The existing Android PR workflow now starts a temporary Supabase-compatible PostgreSQL container, bootstraps the minimum auth/organization schema, applies only the Community migration, and runs `supabase/tests/community_rls.test.sql`. The container is destroyed when the job ends.
 
-Creating the branch incurs that ongoing compute charge. Do not create it until the project owner explicitly approves the cost. After approval:
+The Community SQL job passed in Android workflow run [46655436654](https://github.com/vcatindig06/UnityHub/actions/runs/46655436654): baseline bootstrap, Community migration, all 44 pgTAP assertions, and container cleanup succeeded. No Supabase development branch was created and production was not touched.
 
-1. Create an isolated Supabase development branch from the current project.
-2. Apply the Community migration and any other PR migrations to that branch only.
-3. Run pgTAP and multi-user RLS behavior tests for admin, worship leader, team member, viewer, and non-member identities.
-4. Run Supabase security/performance advisors against the staging branch.
-5. Record results and stop/delete the development branch when validation is complete to avoid ongoing compute charges.
+**Scope limitation:** this validates PostgreSQL migration compatibility and the committed catalog/schema/policy-expression assertions. It does not run Supabase hosted security/performance advisors or simulate a complete set of authenticated users against production-equivalent RLS. Add behavioral multi-identity tests to the disposable environment before treating Community authorization as signed off.
 
 Production migration deployment is a separate release action and is not authorized by this QA milestone.
 
@@ -142,3 +138,25 @@ The job completed successfully. Non-blocking runner/toolchain warnings remain: d
 4. **In-app test updates:** install the signed PR bootstrap artifact, then verify update discovery and installation from Account → About on a physical device. PR test publication success alone does not prove the device-side update flow.
 
 **Decision remains: NOT READY FOR PRODUCTION RELEASE.** PR #74 remains open/draft. No production migration, stable update publication, or release was performed.
+
+
+## 13. Zero-cost Community SQL and Practice Mode follow-up — 2026-12-01
+
+| Evidence | Result |
+|---|---|
+| Integrated Android workflow | [46655436654](https://github.com/vcatindig06/UnityHub/actions/runs/46655436654) |
+| Disposable Community SQL job | **Passed** |
+| Community migration apply | Passed |
+| pgTAP suite | Passed — 44 assertions |
+| Temporary PostgreSQL cleanup | Passed |
+| Supabase branch / production database | None created; production unchanged |
+| Android unit-test + debug APK job | In progress at last check |
+| Android emulator navigation tests | Pending behind the build/test step |
+| Latest Practice Mode source | Visible metronome Start/Stop + beat counter; playback state is transient |
+| Practice Mode expanded tests | Added; execution depends on the active Android workflow |
+
+The first disposable SQL attempt failed because the harness replayed an unrelated historical FCM migration that requires `public.notifications`. The corrected workflow applies only the Community migration and passed. The duplicate standalone SQL workflow was removed; future runs use the SQL job integrated into the existing Android workflow to reduce duplicated Actions usage.
+
+Practice Mode review found that the metronome timing engine existed without a user-facing Start/Stop control. That gap is fixed in the PR. The UI now reports beat count and a clear unavailable-audio state, keeps Stop enabled if tempo state changes, and does not persist the running flag across process recreation. Unit tests were expanded for tempo boundaries, BPM clamping, and YouTube URL host/format validation. Physical-device audio timing, YouTube, and PrintManager verification remains open.
+
+**Release decision remains: NOT READY FOR PRODUCTION RELEASE.** PR #74 remains open/draft. No Community migration was deployed to production, no stable update was published, and no release was created.
