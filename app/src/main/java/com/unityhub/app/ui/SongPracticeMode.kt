@@ -110,7 +110,8 @@ fun SongPracticeModeDialog(
     var tappedBpm by rememberSaveable(song.id) { mutableIntStateOf(song.tempo ?: chartDocument?.tempo ?: 0) }
     var practiceTranspose by rememberSaveable(song.id) { mutableIntStateOf(transpose) }
     var practiceChartScale by rememberSaveable(song.id) { mutableFloatStateOf(chartScale) }
-    var metronomeRunning by rememberSaveable(song.id) { mutableStateOf(false) }
+    // Audio playback is transient and must never be restored after process recreation.
+    var metronomeRunning by remember(song.id) { mutableStateOf(false) }
     var metronomeBeat by remember { mutableIntStateOf(0) }
     val toneGenerator = remember(song.id) {
         runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 75) }.getOrNull()
@@ -121,6 +122,7 @@ fun SongPracticeModeDialog(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 metronomeRunning = false
+                metronomeBeat = 0
                 toneGenerator?.stopTone()
             }
         }
@@ -417,6 +419,40 @@ fun SongPracticeModeDialog(
                                 },
                                 enabled = canManage && tappedBpm in 20..300 && tappedBpm != song.tempo && !busy
                             ) { Text("Save BPM") }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Metronome", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    when {
+                                        toneGenerator == null -> "Audio is unavailable on this device"
+                                        metronomeRunning -> "Playing · Beat $metronomeBeat of 4"
+                                        tappedBpm !in 20..300 -> "Set a tempo from 20 to 300 BPM"
+                                        else -> "Ready · $tappedBpm BPM"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    if (metronomeRunning) {
+                                        metronomeRunning = false
+                                        metronomeBeat = 0
+                                        toneGenerator?.stopTone()
+                                    } else if (tappedBpm in 20..300 && toneGenerator != null) {
+                                        metronomeBeat = 0
+                                        metronomeRunning = true
+                                    }
+                                },
+                                enabled = toneGenerator != null && tappedBpm in 20..300
+                            ) {
+                                Text(if (metronomeRunning) "Stop" else "Start")
+                            }
                         }
                     }
                 }
