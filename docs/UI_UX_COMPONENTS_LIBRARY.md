@@ -308,7 +308,7 @@ These components extend the existing library for My Church, My Availability, Eve
 - **Conflict row:** overlapping service, rehearsal, event, assignment, or leave range with the action needed to resolve it.
 - **Leave request form sections:** leave type, date/time range, excuse, affected commitments, handoff/coverage, attachment, and review status.
 - **Leave decision timeline:** submitted, reviewed, approved/declined, withdrawn/cancelled, reviewer, and optional note. Keep the excuse private to authorized reviewers.
-- **Leave date summary:** convert the exclusive database end timestamp to the last covered local date before presenting an inclusive human-readable range.
+- **Leave date summary:** convert the exclusive database end timestamp to the last covered local date in the request's stored timezone before presenting an inclusive human-readable range; fall back to the device timezone only if the stored zone is invalid.
 
 ### Community / Events
 - **Event summary card:** title, date/time/timezone, location/meeting link, category, organizer, and event status.
