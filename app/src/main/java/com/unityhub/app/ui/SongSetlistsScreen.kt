@@ -70,6 +70,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
@@ -105,8 +106,11 @@ fun SongSetlistsScreen(
         SongSetlistRepository(SupabaseClientProvider.client)
     }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val artworkRepository = remember(organizationId) { SongArtworkRepository(SupabaseClientProvider.client) }
     var artworkUrls by remember(organizationId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    var setlists by remember(organizationId) { mutableStateOf<List<SongSetlistDto>>(emptyList()) }
     LaunchedEffect(setlists.map { it.id to it.artworkPath }) {
         val urls = mutableMapOf<String, String>()
         setlists.forEach { setlist ->
@@ -118,8 +122,6 @@ fun SongSetlistsScreen(
         }
         artworkUrls = urls
     }
-
-    var setlists by remember(organizationId) { mutableStateOf<List<SongSetlistDto>>(emptyList()) }
     var itemsBySetlist by remember(organizationId) {
         mutableStateOf<Map<String, List<SongSetlistItemDto>>>(emptyMap())
     }
@@ -142,51 +144,6 @@ fun SongSetlistsScreen(
     var pickerSearch by rememberSaveable { mutableStateOf("") }
     var selectedSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    val setlistArtworkPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        val targetSetlist = selectedSetlist
-        if (uri != null && targetSetlist != null && canManage) {
-            scope.launch {
-                saving = true
-                errorMessage = ""
-                try {
-                    val mimeType = context.contentResolver.getType(uri).orEmpty()
-                    val bytes = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use { input ->
-                            val output = ByteArrayOutputStream()
-                            val buffer = ByteArray(8 * 1024)
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= SongArtworkRepository.MAX_ARTWORK_BYTES) { "Image must be 5 MB or smaller." }
-                                output.write(buffer, 0, count)
-                            }
-                            output.toByteArray()
-                        } ?: error("The selected image could not be opened.")
-                    }
-                    val fileName = uri.lastPathSegment.orEmpty().substringAfterLast('/').substringAfterLast(':').ifBlank { "setlist-cover" }
-                    val path = artworkRepository.uploadSetlistArtwork(
-                        organizationId = organizationId,
-                        setlistId = targetSetlist.id,
-                        fileName = fileName,
-                        mimeType = mimeType,
-                        bytes = bytes
-                    )
-                    artworkRepository.updateSetlistArtwork(organizationId, targetSetlist.id, path)
-                    reloadData(selectedId = targetSetlist.id)
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (exception: Exception) {
-                    errorMessage = exception.message ?: "The setlist cover could not be saved."
-                } finally {
-                    saving = false
-                }
-            }
-        }
-    }
 
     suspend fun reloadData(
         selectedId: String? = selectedSetlist?.id,
@@ -254,6 +211,51 @@ fun SongSetlistsScreen(
             }
         }
     }
+
+    val setlistArtworkPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val targetSetlist = selectedSetlist
+        if (uri != null && targetSetlist != null && canManage) {
+            scope.launch {
+                saving = true
+                errorMessage = ""
+                try {
+                    val mimeType = context.contentResolver.getType(uri).orEmpty()
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(8 * 1024)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= SongArtworkRepository.MAX_ARTWORK_BYTES) { "Image must be 5 MB or smaller." }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("The selected image could not be opened.")
+                    }
+                    val fileName = uri.lastPathSegment.orEmpty().substringAfterLast('/').substringAfterLast(':').ifBlank { "setlist-cover" }
+                    val path = artworkRepository.uploadSetlistArtwork(
+                        organizationId = organizationId,
+                        setlistId = targetSetlist.id,
+                        fileName = fileName,
+                        mimeType = mimeType,
+                        bytes = bytes
+                    )
+                    artworkRepository.updateSetlistArtwork(organizationId, targetSetlist.id, path)
+                    reloadData(selectedId = targetSetlist.id)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    errorMessage = exception.message ?: "The setlist cover could not be saved."
+                } finally {
+                    saving = false
+                }
+            }
+        }
 
     LaunchedEffect(organizationId) {
         reloadData(selectedId = null, showLoader = true)
