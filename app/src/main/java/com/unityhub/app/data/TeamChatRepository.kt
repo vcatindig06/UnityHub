@@ -204,6 +204,20 @@ internal object TeamChatRules {
     }
 }
 
+internal object GroupChatPermissionRules {
+    fun canManageMembers(actorRole: String): Boolean =
+        actorRole == "owner" || actorRole == "moderator"
+
+    fun canRemoveMember(actorRole: String, targetRole: String): Boolean =
+        targetRole != "owner" && (
+            actorRole == "owner" ||
+                (actorRole == "moderator" && targetRole == "member")
+            )
+
+    fun canChangeMemberRole(actorRole: String, targetRole: String): Boolean =
+        actorRole == "owner" && targetRole != "owner"
+}
+
 @OptIn(SupabaseExperimental::class)
 class TeamChatRepository(private val client: SupabaseClient) {
     suspend fun loadConversations(organizationId: String): List<ChatConversationSummary> {
@@ -298,6 +312,22 @@ class TeamChatRepository(private val client: SupabaseClient) {
             }
         )
     }
+
+    suspend fun setGroupMemberRole(conversationId: String, userId: String, memberRole: String) {
+        require(conversationId.isNotBlank() && userId.isNotBlank())
+        require(memberRole in listOf("member", "moderator")) {
+            "Choose a valid group permission."
+        }
+        client.postgrest.rpc(
+            "set_group_chat_member_role",
+            buildJsonObject {
+                put("p_conversation_id", conversationId)
+                put("p_user_id", userId)
+                put("p_member_role", memberRole)
+            }
+        )
+    }
+
 
     suspend fun loadLatestMessages(
         organizationId: String,
