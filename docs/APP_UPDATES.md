@@ -37,27 +37,27 @@ The in-app updater requires a persistent signing key. Android rejects an update 
 
    | Secret name | Value |
    |---|---|
-   | `UNITYHUB_KEYSTORE_BASE64` | The Base64 output from step 2 |
-   | `UNITYHUB_KEYSTORE_PASSWORD` | Keystore password |
-   | `UNITYHUB_KEY_ALIAS` | `unityhub` (or the alias you created) |
-   | `UNITYHUB_KEY_PASSWORD` | Password for that key |
-   | `SUPABASE_SECRET_KEY` | A Supabase secret API key (`sb_secret_...`) for the UnityHub project. Do not use the publishable key. |
+   | `UNITYHUB_KEYSTORE_BASE64` | The Base64 output from step 2. `ANDROID_KEYSTORE_BASE64` is also accepted as an alias. |
+   | `UNITYHUB_KEYSTORE_PASSWORD` | Keystore password. `ANDROID_KEYSTORE_PASSWORD` is also accepted as an alias. |
+   | `UNITYHUB_KEY_ALIAS` | `unityhub` (or the alias you created). `ANDROID_KEY_ALIAS` is also accepted as an alias. |
+   | `UNITYHUB_KEY_PASSWORD` | Password for that key. `ANDROID_KEY_PASSWORD` is also accepted as an alias. |
+   | `SUPABASE_SECRET_KEY` | A Supabase secret API key (`sb_secret_...`) for the UnityHub project. `SUPABASE_SECRET_API_KEY` is also accepted; legacy `SUPABASE_SERVICE_ROLE_KEY` JWTs are accepted only when their role is `service_role`. Never use a publishable/anon key for publishing. |
 
-   Keep the existing `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` Actions secrets too. `SUPABASE_SECRET_KEY` is injected only into the publisher step and is never compiled into the APK. Supabase recommends secret API keys for backend use; the legacy `service_role` JWT is being deprecated by the end of 2026.
+   The public `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` may be configured as Actions secrets or variables; when those are absent, the build reads the public values from `supabase-config.properties`. The publisher uses the same URL sources. The privileged publishing key is injected only into the publisher step and is never compiled into the APK. Supabase recommends secret API keys for backend use; the legacy `service_role` JWT is being deprecated by the end of 2026.
 
-4. After all five update secrets are saved, open **GitHub → Actions → Android build → Run workflow**, select the `main` branch, and start the workflow. A manual run from `main` publishes the current version (currently 0.31.0), so the initial update does not require an artificial version bump. A normal push to `main` also publishes. The Android workflow runs unit tests and builds the APK first; only after a successful build does it create or update the public `unityhub-updates` bucket, upload the signed APK, then publish `manifest.json` last. Pull-request builds and manual runs from other branches never publish updates.
+4. After all five update secrets are saved, open **GitHub → Actions → Android build → Run workflow**, select the `main` branch, and start the workflow. A manual run from `main` publishes the checked-in app version (currently 0.69.0 / version code 69), so the initial publication does not require an artificial version bump. A normal push to `main` also publishes. The Android workflow runs unit tests and builds the APK first; only after a successful build does it create or update the public `unityhub-updates` bucket, upload the signed APK, then publish `manifest.json` last. Pull-request builds and manual runs from other branches never publish updates.
 
 For future releases, increase both `versionCode` and `versionName` and add the matching release-notes entry before merging to `main`.
 
 If the signing or Supabase secret API key is absent, CI still runs the normal test/build and uploads its debug artifact, but it deliberately skips in-app publication. The app will not invent a GitHub fallback.
 
-## Important first-install transition
+## First persistent-signing transition
 
-Version 0.30.0 predates the in-app updater, so the first installation of version 0.31.0 must come from a trusted UnityHub APK build artifact. After that, new versions are downloaded from UnityHub's Supabase update service, not GitHub.
+Any previously distributed APK that was signed with a temporary CI debug certificate may have a different signing identity from the persistent update key. UnityHub checks the downloaded APK's package identity, version, checksum, and signer before offering installation.
 
-The previously distributed 0.30.0 test APK was built on a hosted CI runner without a persistent signing key. A hosted runner's temporary debug certificate is not a stable release identity. If the installed APK and the first persistently signed update use different certificates, UnityHub downloads and verifies the new package, then opens Android's file picker so you can save it to Downloads. Sync your online team data first, uninstall the older app, and install the saved APK. Uninstalling clears local offline caches and any unsynchronized device-only data. After the persistently signed build is installed, later updates can be installed in place.
+If the signer differs, UnityHub will not attempt an in-place install. It offers to save the verified APK to Downloads for a one-time reinstall. Before uninstalling the older app, sync team data and any pending offline responses. Uninstalling clears local offline caches and unsynchronized device-only data. Install the saved APK; subsequent releases signed with the same persistent key can be installed in place.
 
-The initial 0.31.0 app will only be able to check for updates after CI has published a manifest. Configure the required signing and Supabase secrets before the merge build when possible. If they are configured later, publish a subsequent version-bumped release; the installed updater will download that release and guide you through the one-time signer transition if needed.
+UnityHub can only check for new releases after CI has successfully published the initial manifest and APK to the `unityhub-updates` bucket. If publishing is skipped, inspect the Android build's **In-app update publication** step summary and configure the missing signing or Supabase publisher secrets.
 
 Android may require the user to allow **Install unknown apps** for UnityHub. This is an OS-level approval, followed by Android's normal confirmation screen. The auto-download option does not bypass either step.
 
