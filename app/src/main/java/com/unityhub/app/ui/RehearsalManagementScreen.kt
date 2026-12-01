@@ -1236,7 +1236,7 @@ private fun RehearsalDetailContent(
             }
         }
 
-        if (!assignmentsLoading && assignments.isEmpty() && error.isBlank()) {
+        if (!loading && assignments.isEmpty() && error.isBlank()) {
             item {
                 UnityHubSurfaceCard {
                     UnityHubEmptyState(
@@ -1246,7 +1246,7 @@ private fun RehearsalDetailContent(
                     )
                 }
             }
-        } else if (!assignmentsLoading && assignments.isNotEmpty() && visibleAssignments.isEmpty()) {
+        } else if (!loading && assignments.isNotEmpty() && visibleAssignments.isEmpty()) {
             item {
                 UnityHubSurfaceCard {
                     UnityHubEmptyState(
