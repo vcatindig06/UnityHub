@@ -144,6 +144,7 @@ fun RehearsalManagementScreen(
     val responseQueue = remember(context) { PendingRehearsalAvailabilityResponseQueue(context) }
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
+    val canRespond = TeamAccessRules.canParticipate(role)
 
     var rehearsals by remember(organizationId) { mutableStateOf<List<RehearsalDto>>(emptyList()) }
     var members by remember(organizationId) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
@@ -450,6 +451,10 @@ fun RehearsalManagementScreen(
     }
 
     fun respond(assignment: RehearsalAssignmentDto, response: String) {
+        if (!canRespond) {
+            error = "Guest access is read-only. Ask a team administrator to update your role to respond."
+            return
+        }
         val rehearsal = selected ?: return
         if (!RehearsalRules.canRespond(rehearsal.status)) {
             error = "This rehearsal is no longer accepting availability responses."
@@ -572,6 +577,7 @@ fun RehearsalManagementScreen(
             servicePlans = servicePlans,
             currentUserId = userId,
             canManage = canManage,
+            canRespond = canRespond,
             loading = assignmentsLoading,
             saving = saving,
             respondingId = respondingId,
@@ -843,6 +849,7 @@ private fun RehearsalDetailContent(
     servicePlans: List<ServicePlanDto>,
     currentUserId: String,
     canManage: Boolean,
+    canRespond: Boolean,
     loading: Boolean,
     saving: Boolean,
     respondingId: String?,
@@ -1135,15 +1142,23 @@ private fun RehearsalDetailContent(
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { onRespond(myAssignment, "available") },
-                                enabled = respondingId != myAssignment.id && myAssignment.responseStatus != "available"
-                            ) { Text("Available") }
-                            OutlinedButton(
-                                onClick = { onRespond(myAssignment, "unavailable") },
-                                enabled = respondingId != myAssignment.id && myAssignment.responseStatus != "unavailable"
-                            ) { Text("Can't attend") }
+                        if (canRespond) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { onRespond(myAssignment, "available") },
+                                    enabled = respondingId != myAssignment.id && myAssignment.responseStatus != "available"
+                                ) { Text("Available") }
+                                OutlinedButton(
+                                    onClick = { onRespond(myAssignment, "unavailable") },
+                                    enabled = respondingId != myAssignment.id && myAssignment.responseStatus != "unavailable"
+                                ) { Text("Can't attend") }
+                            }
+                        } else {
+                            Text(
+                                "Guest access · You can view rehearsal details but cannot submit availability.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
