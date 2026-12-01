@@ -11,6 +11,7 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubBookmarkIconButton
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.AlertDialog
@@ -157,6 +159,10 @@ fun SongSetlistsScreen(
     var instructionsDialogOpen by rememberSaveable { mutableStateOf(false) }
     var duplicateDialogOpen by rememberSaveable { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<SongSetlistDto?>(null) }
+    var editingSetlist by remember { mutableStateOf<SongSetlistDto?>(null) }
+    var duplicateCandidate by remember { mutableStateOf<SongSetlistDto?>(null) }
+    var openDuplicatedSetlistAfterCreate by remember { mutableStateOf(false) }
+    var artworkTargetSetlistId by remember { mutableStateOf<String?>(null) }
     var setlistNameDraft by rememberSaveable { mutableStateOf("") }
     var setlistDescriptionDraft by rememberSaveable { mutableStateOf("") }
     var instructionsDraft by rememberSaveable { mutableStateOf("") }
@@ -259,7 +265,9 @@ fun SongSetlistsScreen(
     val setlistArtworkPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        val targetSetlist = selectedSetlist
+        val targetId = artworkTargetSetlistId
+        val targetSetlist = targetId?.let { id -> setlists.firstOrNull { it.id == id } }
+        artworkTargetSetlistId = null
         if (uri != null && targetSetlist != null && canManage) {
             scope.launch {
                 saving = true
