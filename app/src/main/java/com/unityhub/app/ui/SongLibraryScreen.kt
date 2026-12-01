@@ -130,6 +130,15 @@ fun SongLibraryScreen(
     val repository = remember { SongRepository(SupabaseClientProvider.client) }
     val artworkRepository = remember { SongArtworkRepository(SupabaseClientProvider.client) }
     var songArtworkUrls by remember(organizationId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val hapticFeedback = LocalHapticFeedback.current
+    val offlineCache = remember(context) { OfflineSongCache(context) }
+    var usingOfflineCopy by remember(organizationId, userId, offlineOnly) { mutableStateOf(offlineOnly) }
+    var lastSyncedAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
+    val canEdit = SongLibraryRules.canEditSongs(role, offlineOnly, usingOfflineCopy)
+
+    var songs by remember { mutableStateOf<List<SongDto>>(emptyList()) }
     LaunchedEffect(songs.map { it.id to it.artworkPath }) {
         val urls = mutableMapOf<String, String>()
         songs.forEach { song ->
@@ -141,15 +150,6 @@ fun SongLibraryScreen(
         }
         songArtworkUrls = urls
     }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val hapticFeedback = LocalHapticFeedback.current
-    val offlineCache = remember(context) { OfflineSongCache(context) }
-    var usingOfflineCopy by remember(organizationId, userId, offlineOnly) { mutableStateOf(offlineOnly) }
-    var lastSyncedAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
-    val canEdit = SongLibraryRules.canEditSongs(role, offlineOnly, usingOfflineCopy)
-
-    var songs by remember { mutableStateOf<List<SongDto>>(emptyList()) }
     var filteredSongs by remember { mutableStateOf<List<SongDto>>(emptyList()) }
     var filteringSongs by remember { mutableStateOf(true) }
     var favoriteSongIds by remember(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
