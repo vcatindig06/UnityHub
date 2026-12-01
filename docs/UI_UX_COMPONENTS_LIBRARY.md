@@ -301,12 +301,14 @@ These components extend the existing library for My Church, My Availability, Eve
 
 ### Community / Availability
 - **Availability chip:** Available, Busy, Unavailable, Tentative, Not set. Reuse `UnityHubAvailabilityChip`.
-- **Availability calendar block:** all-day/time-range visualization with timezone and privacy-aware rendering.
+- **Availability calendar block:** all-day/time-range visualization with timezone and privacy-aware rendering. Multi-day blocks appear on every local day they overlap; the database interval uses an exclusive end, so a block ending at midnight does not occupy the following date.
+- **Calendar interval query:** retrieve every block overlapping the visible range, including blocks that began before the month; do not filter only by the block's start timestamp.
 - **Calendar status markers / legend:** color-coded date markers with a textual legend and accessible state description. Reuse `UnityHubCalendarStatusMarkers` and `UnityHubCalendarStatusLegend`.
 - **Recurring availability editor:** repeat days, start/end, effective date range, exceptions, and clear recurrence summary.
 - **Conflict row:** overlapping service, rehearsal, event, assignment, or leave range with the action needed to resolve it.
 - **Leave request form sections:** leave type, date/time range, excuse, affected commitments, handoff/coverage, attachment, and review status.
 - **Leave decision timeline:** submitted, reviewed, approved/declined, withdrawn/cancelled, reviewer, and optional note. Keep the excuse private to authorized reviewers.
+- **Leave date summary:** convert the exclusive database end timestamp to the last covered local date before presenting an inclusive human-readable range.
 
 ### Community / Events
 - **Event summary card:** title, date/time/timezone, location/meeting link, category, organizer, and event status.
