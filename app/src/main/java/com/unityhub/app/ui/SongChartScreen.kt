@@ -96,6 +96,8 @@ fun SongChartScreen(
     modifier: Modifier = Modifier
 ) {
     var practiceModeOpen by rememberSaveable(song.id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val chartScope = rememberCoroutineScope()
     val artworkRepository = remember { SongArtworkRepository(SupabaseClientProvider.client) }
     var artworkUrl by remember(song.id, song.artworkPath) { mutableStateOf<String?>(null) }
     var artworkUploading by remember { mutableStateOf(false) }
@@ -168,9 +170,6 @@ fun SongChartScreen(
     // Saved-song screens can contain very different row counts.
     val listState = remember(song.id) { LazyListState() }
     val density = LocalDensity.current
-    val context = LocalContext.current
-    val chartScope = rememberCoroutineScope()
-
     LaunchedEffect(autoScrollEnabled, autoScrollSpeed, song.id) {
         if (autoScrollEnabled) {
             val pixelsPerSecond = with(density) { autoScrollSpeed.dp.toPx() }
