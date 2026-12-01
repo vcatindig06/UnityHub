@@ -755,12 +755,12 @@ private fun OrganizationDirectoryCard(
             Text(organization.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             when (request?.status) {
                 "pending" -> Text(
-                    "Request sent · Waiting for administrator approval",
+                    "Requested as ${TeamAccessRules.roleLabel(request.requestedRole)} · Waiting for administrator approval",
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodySmall
                 )
                 "rejected" -> Text(
-                    "Your previous request was declined. You may submit a new request.",
+                    "Your previous ${TeamAccessRules.roleLabel(request.requestedRole)} request was declined. You may submit a new request.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
