@@ -29,6 +29,25 @@ class SongPracticeRulesTest {
     }
 
     @Test
+    fun recognizesRepeatedSectionMarkersAfterBlankLines() {
+        val document = ChordProParser.parse(
+            """
+            {start_of_verse}
+            First verse
+            {end_of_verse}
+
+            {start_of_verse}
+            Second verse
+            {end_of_verse}
+            """.trimIndent()
+        )
+
+        val sections = SongPracticeRules.sections(document.lines)
+
+        assertEquals(listOf("Verse", "Verse 2"), sections.map { it.label })
+    }
+
+    @Test
     fun calculatesTempoFromMedianTapInterval() {
         assertEquals(120, TapTempoRules.calculateBpm(listOf(0L, 500L, 1_000L, 1_500L)))
         assertEquals(100, TapTempoRules.calculateBpm(listOf(0L, 600L, 1_200L, 1_800L, 2_400L)))
