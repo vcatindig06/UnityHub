@@ -47,7 +47,10 @@ private data class TransferOrganizationOwnershipParams(
 )
 
 internal object TeamAccessRules {
+    // Keep the legacy worship_leader and viewer database values so existing
+    // organizations continue to work while the user-facing role is called Guest.
     val availableRoles = listOf("worship_leader", "song_editor", "team_member", "viewer", "admin")
+    val joinRequestRoles = listOf("song_editor", "team_member", "viewer")
 
     fun normalizeRole(value: String): String {
         val normalized = value.trim().lowercase()
@@ -55,13 +58,38 @@ internal object TeamAccessRules {
         return normalized
     }
 
+    /**
+     * A signup preference may request a non-administrator role only. The
+     * organization administrator makes the final assignment after review.
+     */
+    fun normalizeRequestedRole(value: String): String =
+        value.trim().lowercase().takeIf { it in joinRequestRoles } ?: "team_member"
+
     fun roleLabel(role: String): String = when (role) {
         "admin" -> "Administrator"
         "worship_leader" -> "Worship Leader"
         "song_editor" -> "Song Editor"
-        "viewer" -> "Viewer"
+        "viewer", "guest" -> "Guest"
         else -> "Team Member"
     }
+
+    fun roleDescription(role: String): String = when (role) {
+        "admin" -> "Full workspace access, including team and permission management."
+        "song_editor" -> "Create and update songs, lyrics, chords and setlists."
+        "viewer", "guest" -> "Read-only access to shared songs, setlists and team information."
+        "worship_leader" -> "Existing leadership access retained for established teams."
+        else -> "Participate in team chat, services, rehearsals and assignments."
+    }
+
+    fun canParticipateInChat(role: String?): Boolean =
+        role?.trim()?.lowercase() in setOf(
+            "admin", "worship_leader", "song_editor", "team_member"
+        )
+
+    fun canManageSharedFiles(role: String?): Boolean =
+        role?.trim()?.lowercase() in setOf(
+            "admin", "worship_leader", "song_editor", "team_member"
+        )
 
     fun canManageMember(
         isAdmin: Boolean,
@@ -104,23 +132,29 @@ internal object TeamDirectoryRules {
         members: List<ServiceMemberOption>,
         assignedPositionsByMember: Map<String, List<String>>,
         searchQuery: String,
-        selectedPosition: String
+        selectedPosition: String,
+        selectedRole: String = ""
     ): List<ServiceMemberOption> {
         val query = searchQuery.trim()
 
         return members.filter { member ->
             val assignedPositions = assignedPositionsByMember[member.memberId].orEmpty()
-            val searchableRole = member.teamRole.replace('_', ' ')
+            val searchableRoles = listOf(
+                member.teamRole.replace('_', ' '),
+                TeamAccessRules.roleLabel(member.teamRole)
+            )
 
             val matchesSearch = query.isBlank() ||
                 member.displayName.contains(query, ignoreCase = true) ||
-                searchableRole.contains(query, ignoreCase = true) ||
+                searchableRoles.any { it.contains(query, ignoreCase = true) } ||
                 assignedPositions.any { it.contains(query, ignoreCase = true) }
 
             val matchesPosition = selectedPosition.isBlank() ||
                 assignedPositions.any { it.equals(selectedPosition, ignoreCase = true) }
+            val matchesRole = selectedRole.isBlank() ||
+                member.teamRole.equals(selectedRole, ignoreCase = true)
 
-            matchesSearch && matchesPosition
+            matchesSearch && matchesPosition && matchesRole
         }.sortedWith(
             compareBy<ServiceMemberOption> { it.displayName.lowercase() }
                 .thenBy { it.memberId }

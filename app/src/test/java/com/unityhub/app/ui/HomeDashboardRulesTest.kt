@@ -4,6 +4,7 @@ import com.unityhub.app.data.MyServiceAssignment
 import com.unityhub.app.data.ServiceAssignmentDto
 import com.unityhub.app.data.ServicePlanDto
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -100,6 +101,59 @@ class HomeDashboardRulesTest {
             listOf("dated", "undated"),
             HomeDashboardRules.upcomingAssignments(assignments, today).map { it.assignment.id }
         )
+    }
+
+    @Test
+    fun gettingStartedTasksReflectActualWorkspaceProgress() {
+        val tasks = HomeDashboardRules.gettingStartedTasks(
+            role = "admin",
+            songCount = 1,
+            setlistCount = 0,
+            servicePlanCount = 2,
+            rehearsalCount = 0,
+            memberCount = 1
+        )
+
+        assertEquals(
+            listOf("songs", "services"),
+            tasks.filter { it.completed }.map { it.id }
+        )
+        assertEquals(HomeGettingStartedAction.AddSong, tasks.first { it.id == "setlists" }.action)
+        assertEquals("Add songs", tasks.first { it.id == "setlists" }.actionLabel)
+    }
+
+    @Test
+    fun guestGettingStartedActionsRemainReadOnly() {
+        val tasks = HomeDashboardRules.gettingStartedTasks(
+            role = "viewer",
+            songCount = 4,
+            setlistCount = 2,
+            servicePlanCount = 1,
+            rehearsalCount = 1,
+            memberCount = 3
+        )
+
+        assertEquals(HomeGettingStartedAction.BrowseSongs, tasks.first { it.id == "songs" }.action)
+        assertEquals(HomeGettingStartedAction.BrowseSongs, tasks.first { it.id == "setlists" }.action)
+        assertEquals(HomeGettingStartedAction.OpenServices, tasks.first { it.id == "services" }.action)
+        assertEquals(HomeGettingStartedAction.OpenServices, tasks.first { it.id == "rehearsals" }.action)
+        assertTrue(tasks.all { it.completed })
+    }
+
+    @Test
+    fun songEditorCanCreateSetlistOnlyAfterTwoSongsExist() {
+        val tasks = HomeDashboardRules.gettingStartedTasks(
+            role = "song_editor",
+            songCount = 2,
+            setlistCount = 0,
+            servicePlanCount = 0,
+            rehearsalCount = 0,
+            memberCount = 1
+        )
+
+        val setlistTask = tasks.first { it.id == "setlists" }
+        assertEquals(HomeGettingStartedAction.CreateSetlist, setlistTask.action)
+        assertEquals("Create setlist", setlistTask.actionLabel)
     }
 
     private fun assigned(

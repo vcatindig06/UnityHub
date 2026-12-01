@@ -8,6 +8,7 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubSectionHeader
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -43,22 +44,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,6 +96,7 @@ import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.RehearsalRules
 import com.unityhub.app.data.RehearsalRosterFilter
 import com.unityhub.app.data.RehearsalRosterRules
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.SupabaseClientProvider
@@ -157,7 +154,9 @@ fun RehearsalManagementScreen(
     var editing by remember { mutableStateOf<RehearsalDto?>(null) }
     var editorMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
+    var reloadInProgress by remember { mutableStateOf(false) }
     var assignmentsLoading by remember { mutableStateOf(false) }
+    var assignmentRequestId by remember { mutableStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     var respondingId by remember { mutableStateOf<String?>(null) }
     var pendingResponseStatuses by remember(userId, organizationId) {
@@ -202,12 +201,16 @@ fun RehearsalManagementScreen(
     }
 
     BackHandler(enabled = selected != null) {
+        assignmentRequestId += 1
+        assignmentsLoading = false
         selected = null
         assignments = emptyList()
         error = ""
     }
 
     fun reload() {
+        if (reloadInProgress || saving) return
+        reloadInProgress = true
         scope.launch {
             loading = true
             error = ""
@@ -243,11 +246,14 @@ fun RehearsalManagementScreen(
                 }
             } finally {
                 loading = false
+                reloadInProgress = false
             }
         }
     }
 
     fun loadAssignments(rehearsal: RehearsalDto) {
+        assignmentRequestId += 1
+        val requestId = assignmentRequestId
         scope.launch {
             assignmentsLoading = true
             error = ""
@@ -258,6 +264,7 @@ fun RehearsalManagementScreen(
             try {
                 val loadedAssignments = repository.loadAssignments(rehearsal.id, organizationId)
                 val loadedMembers = repository.loadTeamMembers(organizationId)
+                if (selected?.id != rehearsal.id || requestId != assignmentRequestId) return@launch
                 members = loadedMembers
                 assignments = applyPendingAvailabilityResponses(
                     loadedAssignments,
@@ -277,25 +284,34 @@ fun RehearsalManagementScreen(
                 val cachedRoster = runCatching {
                     offlineCache.loadRoster(userId, organizationId, rehearsal.id)
                 }.getOrNull()
-                if (cachedRoster != null && cachedRoster.assignments.isNotEmpty()) {
-                    members = cachedRoster.members
-                    assignments = applyPendingAvailabilityResponses(
-                        cachedRoster.assignments,
-                        pendingResponseStatuses
-                    )
-                    offlineSnapshot = true
-                    error = ""
-                } else {
-                    error = "The rehearsal team list could not be loaded. Refresh when you are online."
+                if (selected?.id == rehearsal.id && requestId == assignmentRequestId) {
+                    if (cachedRoster != null && cachedRoster.assignments.isNotEmpty()) {
+                        members = cachedRoster.members
+                        assignments = applyPendingAvailabilityResponses(
+                            cachedRoster.assignments,
+                            pendingResponseStatuses
+                        )
+                        offlineSnapshot = true
+                        error = ""
+                    } else {
+                        error = "The rehearsal team list could not be loaded. Refresh when you are online."
+                    }
                 }
             } finally {
-                assignmentsLoading = false
+                if (requestId == assignmentRequestId) assignmentsLoading = false
             }
         }
     }
 
     fun openDetails(rehearsal: RehearsalDto) {
+        val selectionChanged = selected?.id != rehearsal.id
         selected = rehearsal
+        if (selectionChanged) {
+            // Never flash the previous rehearsal's attendance while the new
+            // rehearsal's roster is being loaded.
+            assignments = emptyList()
+            offlineSnapshot = false
+        }
         loadAssignments(rehearsal)
     }
 
@@ -633,7 +649,7 @@ fun RehearsalManagementScreen(
             }
         }
 
-        if (error.isNotBlank()) {
+        if (error.isNotBlank() && rehearsals.isNotEmpty()) {
             item {
                 UnityHubInlineFeedback(message = error, tone = UnityHubFeedbackTone.Error, actionLabel = "Retry", onAction = { reload() })
             }
@@ -641,6 +657,16 @@ fun RehearsalManagementScreen(
 
         if (loading) {
             item { UnityHubLoadingState(label = "Loading rehearsals", centered = true) }
+        } else if (rehearsals.isEmpty() && error.isNotBlank()) {
+            item {
+                UnityHubEmptyState(
+                    title = "Rehearsals could not be loaded",
+                    description = error,
+                    actionLabel = "Retry",
+                    centered = false,
+                    onAction = ::reload
+                )
+            }
         } else if (rehearsals.isEmpty()) {
             item {
                 UnityHubSurfaceCard {
@@ -662,7 +688,7 @@ fun RehearsalManagementScreen(
             )
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     RehearsalTimeFilter.values().forEach { filter ->
@@ -695,7 +721,31 @@ fun RehearsalManagementScreen(
                 }
             }
 
-            if (calendarViewMode == "calendar") {
+            if (filteredRehearsals.isEmpty()) {
+                item {
+                    UnityHubSurfaceCard {
+                        UnityHubEmptyState(
+                            title = if (rehearsalSearch.isNotBlank() || statusFilter != RehearsalStatusFilter.ALL) {
+                                "No rehearsals match these filters."
+                            } else when (timeFilter) {
+                                RehearsalTimeFilter.UPCOMING -> "No upcoming rehearsals."
+                                RehearsalTimeFilter.PAST -> "No past rehearsals yet."
+                                RehearsalTimeFilter.ALL -> "No rehearsals are available."
+                            },
+                            description = "Try another date range or clear the current filters.",
+                            actionLabel = if (rehearsalSearch.isNotBlank() || statusFilter != RehearsalStatusFilter.ALL || timeFilter != RehearsalTimeFilter.ALL) "Clear filters" else null,
+                            centered = false,
+                            onAction = {
+                                rehearsalSearch = ""
+                                statusFilter = RehearsalStatusFilter.ALL
+                                timeFilter = RehearsalTimeFilter.ALL
+                                selectedCalendarDate = LocalDate.now().toString()
+                                displayedCalendarMonth = YearMonth.now().toString()
+                            }
+                        )
+                    }
+                }
+            } else if (calendarViewMode == "calendar") {
                 item {
                     RehearsalCalendarContent(
                         rehearsals = filteredRehearsals,
@@ -707,25 +757,6 @@ fun RehearsalManagementScreen(
                         onDisplayedMonthChange = { displayedCalendarMonth = it },
                         onOpenRehearsal = ::openDetails
                     )
-                }
-            } else if (filteredRehearsals.isEmpty()) {
-                item {
-                    UnityHubSurfaceCard {
-                        UnityHubEmptyState(
-                            title = if (rehearsalSearch.isNotBlank() || statusFilter != RehearsalStatusFilter.ALL) "No rehearsals match these filters."
-                                else when (timeFilter) {
-                                    RehearsalTimeFilter.UPCOMING -> "No upcoming rehearsals."
-                                    RehearsalTimeFilter.PAST -> "No past rehearsals yet."
-                                    RehearsalTimeFilter.ALL -> "No rehearsals are available."
-                                },
-                            actionLabel = if (rehearsalSearch.isNotBlank() || statusFilter != RehearsalStatusFilter.ALL || timeFilter != RehearsalTimeFilter.ALL) "Clear filters" else null,
-                            onAction = {
-                                rehearsalSearch = ""
-                                statusFilter = RehearsalStatusFilter.ALL
-                                timeFilter = RehearsalTimeFilter.ALL
-                            }
-                        )
-                    }
                 }
             } else {
                 item {
@@ -766,7 +797,7 @@ internal fun RehearsalListCard(
     onClick: () -> Unit
 ) {
     UnityHubSurfaceCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -981,8 +1012,8 @@ private fun RehearsalDetailContent(
             }
         }
         item {
-            Card(shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            UnityHubSurfaceCard(contentPadding = PaddingValues(18.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(rehearsal.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         RehearsalStatusPill(rehearsal.status)
@@ -1076,16 +1107,19 @@ private fun RehearsalDetailContent(
 
         if (myAssignment != null && rehearsal.status == "scheduled") {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                UnityHubSurfaceCard(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Your availability", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Current response: ${RehearsalRules.responseLabel(myAssignment.responseStatus)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        UnityHubStatusChip(
+                            label = "Current response · ${RehearsalRules.responseLabel(myAssignment.responseStatus)}",
+                            tone = when (myAssignment.responseStatus) {
+                                "available" -> UnityHubFeedbackTone.Success
+                                "unavailable" -> UnityHubFeedbackTone.Error
+                                else -> UnityHubFeedbackTone.Warning
+                            }
                         )
                         if (myAssignment.id in pendingResponseIds) {
                             Text(
@@ -1117,10 +1151,16 @@ private fun RehearsalDetailContent(
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
-                    Text("Team attendance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("${assignments.size} invited members", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(Modifier.weight(1f)) {
+                    UnityHubSectionHeader(
+                        title = "Team attendance",
+                        supportingText = "${assignments.size} invited members"
+                    )
                 }
                 if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             }
@@ -1156,21 +1196,10 @@ private fun RehearsalDetailContent(
                 )
             }
             item {
-                OutlinedTextField(
+                UnityHubSearchField(
                     value = rosterSearch,
                     onValueChange = { rosterSearch = it.take(80) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Search invited members") },
-                    placeholder = { Text("Enter a member name") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (rosterSearch.isNotBlank()) {
-                            IconButton(onClick = { rosterSearch = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear member search")
-                            }
-                        }
-                    },
-                    singleLine = true
+                    label = "Search invited members"
                 )
             }
             item {
@@ -1179,10 +1208,10 @@ private fun RehearsalDetailContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     rosterFilters.forEach { filter ->
-                        FilterChip(
+                        UnityHubFilterChip(
+                            label = filter.label,
                             selected = rosterFilter == filter,
-                            onClick = { rosterFilter = filter },
-                            label = { Text(filter.label) }
+                            onClick = { rosterFilter = filter }
                         )
                     }
                 }
@@ -1197,34 +1226,39 @@ private fun RehearsalDetailContent(
         }
 
         if (error.isNotBlank()) {
-            item { Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            item {
+                UnityHubInlineFeedback(
+                    message = error,
+                    tone = UnityHubFeedbackTone.Error,
+                    actionLabel = "Retry",
+                    onAction = onRefresh
+                )
+            }
         }
 
-        if (!loading && assignments.isEmpty()) {
+        if (!loading && assignments.isEmpty() && error.isBlank()) {
             item {
-                Card(shape = RoundedCornerShape(14.dp)) {
-                    Text(
-                        "No members have been invited to this rehearsal yet.",
-                        modifier = Modifier.padding(16.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                UnityHubSurfaceCard {
+                    UnityHubEmptyState(
+                        title = "No members invited yet",
+                        description = "Invite team members while scheduling or editing this rehearsal.",
+                        centered = false
                     )
                 }
             }
-        } else if (!loading && visibleAssignments.isEmpty()) {
+        } else if (!loading && assignments.isNotEmpty() && visibleAssignments.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(14.dp)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("No invited members match this search or filter.")
-                        TextButton(onClick = {
+                UnityHubSurfaceCard {
+                    UnityHubEmptyState(
+                        title = "No invited members match",
+                        description = "Change the name search or response filter.",
+                        actionLabel = "Clear filters",
+                        centered = false,
+                        onAction = {
                             rosterSearch = ""
                             rosterFilter = RehearsalRosterFilter.ALL
-                        }) {
-                            Text("Clear search and filters")
                         }
-                    }
+                    )
                 }
             }
         }
@@ -1257,9 +1291,9 @@ private fun RehearsalRosterSummaryCard(
     responseLabel: String
 ) {
     val responseRate = if (total > 0) (responded * 100) / total else 0
-    Card(shape = RoundedCornerShape(16.dp)) {
+    UnityHubSurfaceCard(contentPadding = PaddingValues(12.dp)) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -1325,17 +1359,17 @@ private fun RehearsalAssignmentCard(
     busy: Boolean,
     onMarkAttendance: (String) -> Unit
 ) {
-    Card(shape = RoundedCornerShape(14.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(memberName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                Text(
-                    RehearsalRules.responseLabel(assignment.responseStatus),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = when (assignment.responseStatus) {
-                        "available", "attended" -> MaterialTheme.colorScheme.primary
-                        "unavailable", "absent" -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                UnityHubStatusChip(
+                    label = RehearsalRules.responseLabel(assignment.responseStatus),
+                    tone = when (assignment.responseStatus) {
+                        "available", "attended" -> UnityHubFeedbackTone.Success
+                        "unavailable", "absent" -> UnityHubFeedbackTone.Error
+                        "pending" -> UnityHubFeedbackTone.Warning
+                        else -> UnityHubFeedbackTone.Neutral
                     }
                 )
             }
@@ -1486,7 +1520,7 @@ private fun RehearsalEditorDialog(
                                 )
                                 Column(Modifier.weight(1f)) {
                                     Text(member.displayName, style = MaterialTheme.typography.bodyMedium)
-                                    Text(member.teamRole.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(TeamAccessRules.roleLabel(member.teamRole), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }

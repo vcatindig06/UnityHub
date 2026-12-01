@@ -5,8 +5,11 @@ import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
 import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubSectionChip
+import com.unityhub.app.ui.components.UnityHubSectionTone
 
 import android.widget.Toast
+import coil.compose.AsyncImage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -14,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.gestures.scrollBy
@@ -29,11 +34,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +58,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -62,6 +71,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import com.unityhub.app.data.SongDto
+import com.unityhub.app.data.SongArtworkRepository
+import com.unityhub.app.data.SongPdfExporter
+import com.unityhub.app.data.SupabaseClientProvider
+import com.unityhub.app.data.SongPracticeRules
 import com.unityhub.app.domain.chordpro.ChordProLine
 import com.unityhub.app.domain.chordpro.ChordProParser
 import com.unityhub.app.domain.chordpro.ChordProDocument
@@ -70,6 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
 import com.unityhub.app.domain.chordpro.ChordTransposer
 import java.nio.charset.StandardCharsets
 
@@ -78,8 +92,78 @@ import java.nio.charset.StandardCharsets
 fun SongChartScreen(
     song: SongDto,
     onBack: () -> Unit,
+    organizationId: String = song.organizationId,
+    userId: String = "",
+    canManagePracticeMedia: Boolean = false,
+    onSongUpdated: (SongDto) -> Unit = {},
+    onTempoSaved: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var practiceModeOpen by rememberSaveable(song.id) { mutableStateOf(false) }
+    var chartActionsExpanded by rememberSaveable(song.id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val chartScope = rememberCoroutineScope()
+    val artworkRepository = remember { SongArtworkRepository(SupabaseClientProvider.client) }
+    var artworkUrl by remember(song.id, song.artworkPath) { mutableStateOf<String?>(null) }
+    var artworkUploading by remember { mutableStateOf(false) }
+    var artworkMessage by remember { mutableStateOf("") }
+
+    LaunchedEffect(song.artworkPath) {
+        artworkUrl = null
+        if (!song.artworkPath.isNullOrBlank()) {
+            runCatching { artworkRepository.createSignedUrl(song.artworkPath!!) }
+                .onSuccess { artworkUrl = it }
+                .onFailure { artworkMessage = "Song artwork could not be loaded." }
+        }
+    }
+
+    val artworkPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && canManagePracticeMedia) {
+            chartScope.launch {
+                artworkUploading = true
+                artworkMessage = ""
+                try {
+                    val mimeType = context.contentResolver.getType(uri).orEmpty()
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(8 * 1024)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= SongArtworkRepository.MAX_ARTWORK_BYTES) { "Image must be 5 MB or smaller." }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("The selected image could not be opened.")
+                    }
+                    val fileName = uri.lastPathSegment.orEmpty().substringAfterLast('/').substringAfterLast(':').ifBlank { "song-cover" }
+                    val path = artworkRepository.uploadSongArtwork(
+                        organizationId = organizationId,
+                        songId = song.id,
+                        fileName = fileName,
+                        mimeType = mimeType,
+                        bytes = bytes
+                    )
+                    artworkRepository.updateSongArtwork(organizationId, song.id, userId, path)
+                    val updated = song.copy(artworkPath = path)
+                    onSongUpdated(updated)
+                    artworkUrl = artworkRepository.createSignedUrl(path)
+                    artworkMessage = "Song cover updated."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    artworkMessage = exception.message ?: "Song cover could not be saved."
+                } finally {
+                    artworkUploading = false
+                }
+            }
+        }
+    }
     var transpose by rememberSaveable(song.id) { mutableIntStateOf(0) }
     var chartScale by rememberSaveable(song.id) { mutableFloatStateOf(1f) }
     var performanceSettingsExpanded by rememberSaveable(song.id) { mutableStateOf(false) }
@@ -91,9 +175,6 @@ fun SongChartScreen(
     // Saved-song screens can contain very different row counts.
     val listState = remember(song.id) { LazyListState() }
     val density = LocalDensity.current
-    val context = LocalContext.current
-    val chartScope = rememberCoroutineScope()
-
     LaunchedEffect(autoScrollEnabled, autoScrollSpeed, song.id) {
         if (autoScrollEnabled) {
             val pixelsPerSecond = with(density) { autoScrollSpeed.dp.toPx() }
@@ -155,6 +236,43 @@ fun SongChartScreen(
     val displayTempo = song.tempo ?: document?.tempo
     val displayTimeSignature = song.timeSignature.takeIf(String::isNotBlank)
         ?: document?.timeSignature.orEmpty()
+    val practiceSections = remember(song.id, document) {
+        SongPracticeRules.sections(document?.lines.orEmpty())
+    }
+
+    val pdfExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val parsedDocument = document
+        if (uri != null && parsedDocument != null) {
+            chartScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            SongPdfExporter.write(
+                                title = song.title,
+                                artist = song.artist,
+                                key = displayKey,
+                                tempo = displayTempo,
+                                timeSignature = displayTimeSignature,
+                                document = parsedDocument,
+                                transpose = transpose,
+                                output = output
+                            )
+                        } ?: error("The selected PDF file could not be created.")
+                    }
+                }.onSuccess {
+                    Toast.makeText(context, "Song chart PDF exported.", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(
+                        context,
+                        it.message ?: "The song chart PDF could not be exported.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
@@ -179,6 +297,16 @@ fun SongChartScreen(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (artworkUrl != null) {
+            item(key = "${song.id}:chart-artwork") {
+                AsyncImage(
+                    model = artworkUrl,
+                    contentDescription = "${song.title} cover artwork",
+                    modifier = Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(18.dp)),
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
         item(key = "${song.id}:chart-header") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClick = onBack) {
@@ -190,15 +318,56 @@ fun SongChartScreen(
                         Text(song.artist, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (song.chordpro.isNotBlank()) {
-                    IconButton(onClick = {
-                        val fileName = song.title
-                            .replace(Regex("[^A-Za-z0-9._-]+"), "_")
-                            .trim('_')
-                            .ifBlank { "UnityHub_Song" }
-                        exportLauncher.launch("$fileName.cho")
-                    }) {
-                        Icon(Icons.Default.FileDownload, contentDescription = "Export ChordPro file")
+                Box {
+                    IconButton(onClick = { chartActionsExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Song chart actions")
+                    }
+                    DropdownMenu(
+                        expanded = chartActionsExpanded,
+                        onDismissRequest = { chartActionsExpanded = false }
+                    ) {
+                        if (canManagePracticeMedia) {
+                            DropdownMenuItem(
+                                text = { Text(if (song.artworkPath.isNullOrBlank()) "Add cover image" else "Change cover image") },
+                                onClick = {
+                                    chartActionsExpanded = false
+                                    artworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                                },
+                                enabled = !artworkUploading
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Practice Mode") },
+                            onClick = {
+                                chartActionsExpanded = false
+                                practiceModeOpen = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Export PDF") },
+                            onClick = {
+                                chartActionsExpanded = false
+                                val fileName = song.title
+                                    .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                                    .trim('_')
+                                    .ifBlank { "UnityHub_Song" }
+                                pdfExportLauncher.launch("$fileName.pdf")
+                            },
+                            enabled = !isParsingDocument && document?.lines?.isNotEmpty() == true
+                        )
+                        if (song.chordpro.isNotBlank()) {
+                            DropdownMenuItem(
+                                text = { Text("Export ChordPro") },
+                                onClick = {
+                                    chartActionsExpanded = false
+                                    val fileName = song.title
+                                        .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                                        .trim('_')
+                                        .ifBlank { "UnityHub_Song" }
+                                    exportLauncher.launch("$fileName.cho")
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -236,6 +405,28 @@ fun SongChartScreen(
                         ChartMetadata("Time", displayTimeSignature.ifBlank { "—" })
                         document?.capo?.let { fret ->
                             ChartMetadata("Capo", if (fret == 0) "None" else "$fret")
+                        }
+                    }
+                    if (practiceSections.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            practiceSections.forEach { section ->
+                                val sectionTone = when (section.label.substringBefore(' ').lowercase()) {
+                                    "verse", "intro", "outro" -> UnityHubSectionTone.Primary
+                                    "chorus", "pre-chorus" -> UnityHubSectionTone.Secondary
+                                    else -> UnityHubSectionTone.Tertiary
+                                }
+                                UnityHubSectionChip(
+                                    label = section.label,
+                                    tone = sectionTone,
+                                    onClick = {
+                                        autoScrollEnabled = false
+                                        chartScope.launch { listState.animateScrollToItem(2 + section.firstLineIndex) }
+                                    }
+                                )
+                            }
                         }
                     }
                     if (performanceSettingsExpanded) {
@@ -357,9 +548,37 @@ fun SongChartScreen(
                 )
             }
         }
+        if (artworkMessage.isNotBlank()) {
+            item(key = "${song.id}:artwork-feedback") {
+                UnityHubInlineFeedback(
+                    message = artworkMessage,
+                    tone = if (artworkMessage.contains("could not", ignoreCase = true) ||
+                        artworkMessage.contains("smaller", ignoreCase = true) || artworkMessage.contains("Choose", ignoreCase = true)
+                    ) UnityHubFeedbackTone.Error else UnityHubFeedbackTone.Success
+                )
+            }
+        }
         item(key = "${song.id}:chart-bottom-space") { Spacer(Modifier.height(24.dp)) }
         }
 
+    }
+    if (practiceModeOpen) {
+        SongPracticeModeDialog(
+            song = song,
+            organizationId = organizationId,
+            userId = userId,
+            canManage = canManagePracticeMedia,
+            sections = practiceSections,
+            onDismiss = { practiceModeOpen = false },
+            onSongUpdated = onSongUpdated,
+            onTempoSaved = onTempoSaved,
+            onJumpToSection = { lineIndex ->
+                chartScope.launch {
+                    autoScrollEnabled = false
+                    listState.animateScrollToItem(2 + lineIndex)
+                }
+            }
+        )
     }
 }
 

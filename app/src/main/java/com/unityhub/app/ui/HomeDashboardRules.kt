@@ -4,7 +4,106 @@ import com.unityhub.app.data.MyServiceAssignment
 import com.unityhub.app.data.ServicePlanDto
 import java.time.LocalDate
 
+internal enum class HomeGettingStartedAction {
+    AddSong,
+    BrowseSongs,
+    CreateSetlist,
+    OpenServices,
+    OpenTeam
+}
+
+internal data class HomeGettingStartedTask(
+    val id: String,
+    val title: String,
+    val description: String,
+    val actionLabel: String,
+    val action: HomeGettingStartedAction,
+    val completed: Boolean
+)
+
 object HomeDashboardRules {
+    internal fun gettingStartedTasks(
+        role: String?,
+        songCount: Int,
+        setlistCount: Int,
+        servicePlanCount: Int,
+        rehearsalCount: Int,
+        memberCount: Int
+    ): List<HomeGettingStartedTask> {
+        val normalizedRole = role?.trim()?.lowercase().orEmpty()
+        val canEditSongs = normalizedRole in setOf("admin", "worship_leader", "song_editor")
+        val canManageServices = normalizedRole in setOf("admin", "worship_leader")
+        val hasTwoSongs = songCount >= 2
+
+        return listOf(
+            HomeGettingStartedTask(
+                id = "songs",
+                title = if (canEditSongs) "Add your first song" else "Explore the song library",
+                description = if (canEditSongs) {
+                    "Add a song with its lyrics and chords."
+                } else {
+                    "Browse the songs and charts shared by your team."
+                },
+                actionLabel = if (canEditSongs) "Add song" else "Browse songs",
+                action = if (canEditSongs) HomeGettingStartedAction.AddSong
+                    else HomeGettingStartedAction.BrowseSongs,
+                completed = songCount > 0
+            ),
+            HomeGettingStartedTask(
+                id = "setlists",
+                title = if (canEditSongs) "Create your first setlist" else "Explore team setlists",
+                description = when {
+                    !canEditSongs -> "See the song sequences prepared for your team."
+                    !hasTwoSongs -> "A setlist needs at least two songs. Add more songs to continue."
+                    else -> "Group songs for an upcoming worship service."
+                },
+                actionLabel = when {
+                    !canEditSongs -> "Browse songs"
+                    !hasTwoSongs -> "Add songs"
+                    else -> "Create setlist"
+                },
+                action = when {
+                    !canEditSongs -> HomeGettingStartedAction.BrowseSongs
+                    !hasTwoSongs -> HomeGettingStartedAction.AddSong
+                    else -> HomeGettingStartedAction.CreateSetlist
+                },
+                completed = setlistCount > 0
+            ),
+            HomeGettingStartedTask(
+                id = "services",
+                title = if (canManageServices) "Plan your first service" else "Explore service plans",
+                description = if (canManageServices) {
+                    "Prepare the order and details for your next gathering."
+                } else {
+                    "Review the upcoming service plans for your team."
+                },
+                actionLabel = "Open services",
+                action = HomeGettingStartedAction.OpenServices,
+                completed = servicePlanCount > 0
+            ),
+            HomeGettingStartedTask(
+                id = "rehearsals",
+                title = if (canManageServices) "Schedule your first rehearsal" else "Check the rehearsal schedule",
+                description = if (canManageServices) {
+                    "Set a rehearsal time so the team can prepare together."
+                } else {
+                    "Check when your team is meeting to rehearse."
+                },
+                actionLabel = "Open services",
+                action = HomeGettingStartedAction.OpenServices,
+                completed = rehearsalCount > 0
+            ),
+            HomeGettingStartedTask(
+                id = "team",
+                title = "Connect with your team",
+                description = "View your team members and their ministry roles.",
+                actionLabel = "View team",
+                action = HomeGettingStartedAction.OpenTeam,
+                completed = memberCount > 1
+            )
+        )
+    }
+
     fun upcomingPlans(
         plans: List<ServicePlanDto>,
         today: LocalDate

@@ -15,6 +15,7 @@ import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.DragHandle
@@ -53,6 +56,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import coil.compose.AsyncImage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +70,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
@@ -70,6 +78,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.SongDto
+import com.unityhub.app.data.SongArtworkRepository
 import com.unityhub.app.data.SongSetlistDto
 import com.unityhub.app.data.SongSetlistItemDto
 import com.unityhub.app.data.SongSetlistRepository
@@ -77,6 +86,9 @@ import com.unityhub.app.data.SongSetlistRules
 import com.unityhub.app.data.SupabaseClientProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 @Composable
 fun SongSetlistsScreen(
@@ -94,8 +106,22 @@ fun SongSetlistsScreen(
         SongSetlistRepository(SupabaseClientProvider.client)
     }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val artworkRepository = remember(organizationId) { SongArtworkRepository(SupabaseClientProvider.client) }
+    var artworkUrls by remember(organizationId) { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     var setlists by remember(organizationId) { mutableStateOf<List<SongSetlistDto>>(emptyList()) }
+    LaunchedEffect(setlists.map { it.id to it.artworkPath }) {
+        val urls = mutableMapOf<String, String>()
+        setlists.forEach { setlist ->
+            val path = setlist.artworkPath
+            if (!path.isNullOrBlank()) {
+                runCatching { artworkRepository.createSignedUrl(path) }
+                    .onSuccess { urls[setlist.id] = it }
+            }
+        }
+        artworkUrls = urls
+    }
     var itemsBySetlist by remember(organizationId) {
         mutableStateOf<Map<String, List<SongSetlistItemDto>>>(emptyMap())
     }
@@ -117,6 +143,7 @@ fun SongSetlistsScreen(
     var duplicateNameDraft by rememberSaveable { mutableStateOf("") }
     var pickerSearch by rememberSaveable { mutableStateOf("") }
     var selectedSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+
 
     suspend fun reloadData(
         selectedId: String? = selectedSetlist?.id,
@@ -181,6 +208,52 @@ fun SongSetlistsScreen(
                 errorMessage = exception.message ?: "The setlist could not be updated."
             } finally {
                 saving = false
+            }
+        }
+    }
+
+    val setlistArtworkPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val targetSetlist = selectedSetlist
+        if (uri != null && targetSetlist != null && canManage) {
+            scope.launch {
+                saving = true
+                errorMessage = ""
+                try {
+                    val mimeType = context.contentResolver.getType(uri).orEmpty()
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(8 * 1024)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= SongArtworkRepository.MAX_ARTWORK_BYTES) { "Image must be 5 MB or smaller." }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("The selected image could not be opened.")
+                    }
+                    val fileName = uri.lastPathSegment.orEmpty().substringAfterLast('/').substringAfterLast(':').ifBlank { "setlist-cover" }
+                    val path = artworkRepository.uploadSetlistArtwork(
+                        organizationId = organizationId,
+                        setlistId = targetSetlist.id,
+                        fileName = fileName,
+                        mimeType = mimeType,
+                        bytes = bytes
+                    )
+                    artworkRepository.updateSetlistArtwork(organizationId, targetSetlist.id, path)
+                    reloadData(selectedId = targetSetlist.id)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    errorMessage = exception.message ?: "The setlist cover could not be saved."
+                } finally {
+                    saving = false
+                }
             }
         }
     }
@@ -288,6 +361,14 @@ fun SongSetlistsScreen(
                                 Modifier.fillMaxWidth().padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
+                                artworkUrls[setlist.id]?.let { coverUrl ->
+                                    AsyncImage(
+                                        model = coverUrl,
+                                        contentDescription = "${setlist.name} cover image",
+                                        modifier = Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
                                 Text(
                                     setlist.name,
                                     style = MaterialTheme.typography.titleMedium,
@@ -314,6 +395,29 @@ fun SongSetlistsScreen(
             }
         } else {
             val currentSetlist = selectedSetlist!!
+            artworkUrls[currentSetlist.id]?.let { coverUrl ->
+                AsyncImage(
+                    model = coverUrl,
+                    contentDescription = "${currentSetlist.name} cover image",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(150.dp).clip(RoundedCornerShape(16.dp)),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            if (canManage) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { setlistArtworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                        enabled = !saving,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (currentSetlist.artworkPath.isNullOrBlank()) "Add cover image" else "Change cover image") }
+                    if (!currentSetlist.artworkPath.isNullOrBlank()) {
+                        TextButton(
+                            onClick = { performAction({ artworkRepository.updateSetlistArtwork(organizationId, currentSetlist.id, null) }, selectIdAfter = currentSetlist.id) },
+                            enabled = !saving
+                        ) { Text("Remove") }
+                    }
+                }
+            }
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)

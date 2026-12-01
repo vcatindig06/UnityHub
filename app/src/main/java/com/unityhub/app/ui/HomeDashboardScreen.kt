@@ -4,6 +4,10 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubExpandableCard
+import com.unityhub.app.ui.components.UnityHubChecklistItem
+import com.unityhub.app.ui.components.UnityHubProgressIndicator
+import com.unityhub.app.ui.components.UnityHubInlineFeedback
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -59,6 +63,8 @@ import com.unityhub.app.data.ServiceAssignmentRepository
 import com.unityhub.app.data.ServiceAssignmentRules
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.ServicePlanRepository
+import com.unityhub.app.data.SongRepository
+import com.unityhub.app.data.SongSetlistRepository
 import com.unityhub.app.data.RehearsalDto
 import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.RehearsalRules
@@ -85,16 +91,27 @@ fun HomeDashboardScreen(
     onOpenServicePlan: (String) -> Unit,
     onOpenRehearsal: (String) -> Unit,
     onRefreshWorkspace: () -> Unit = {},
+    onOpenTeam: () -> Unit = {},
+    onAddSong: () -> Unit = {},
+    onCreateSetlist: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
     val assignmentRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
+    val songRepository = remember { SongRepository(SupabaseClientProvider.client) }
+    val setlistRepository = remember { SongSetlistRepository(SupabaseClientProvider.client) }
     val context = LocalContext.current
     val offlineServiceCache = remember(context) { OfflineServiceCache(context) }
     val responseQueue = remember(context) { PendingServiceAssignmentResponseQueue(context) }
     val scope = rememberCoroutineScope()
     var plans by remember { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
+    var songCount by remember { mutableStateOf<Int?>(null) }
+    var setlistCount by remember { mutableStateOf<Int?>(null) }
+    var gettingStartedLoading by remember { mutableStateOf(false) }
+    var gettingStartedLoaded by remember { mutableStateOf(false) }
+    var gettingStartedExpanded by remember { mutableStateOf(true) }
+    var gettingStartedErrorMessage by remember { mutableStateOf("") }
     var rehearsals by remember { mutableStateOf<List<RehearsalDto>>(emptyList()) }
     var rehearsalsLoading by remember { mutableStateOf(true) }
     var rehearsalErrorMessage by remember { mutableStateOf("") }
@@ -108,8 +125,29 @@ fun HomeDashboardScreen(
     var errorMessage by remember { mutableStateOf("") }
     var assignmentErrorMessage by remember { mutableStateOf("") }
 
+    fun refreshGettingStarted() {
+        if (gettingStartedLoading) return
+        scope.launch {
+            gettingStartedLoading = true
+            gettingStartedErrorMessage = ""
+            try {
+                val songs = songRepository.loadSongs(organizationId)
+                val setlists = setlistRepository.loadSetlists(organizationId)
+                songCount = songs.size
+                setlistCount = setlists.size
+                gettingStartedLoaded = true
+            } catch (_: Exception) {
+                gettingStartedErrorMessage =
+                    "The Getting Started progress could not be loaded. Check your connection and retry."
+            } finally {
+                gettingStartedLoading = false
+            }
+        }
+    }
+
     fun refresh(showIndicator: Boolean = false) {
         if (refreshInProgress) return
+        refreshGettingStarted()
         scope.launch {
             refreshInProgress = true
             refreshing = showIndicator
@@ -374,6 +412,81 @@ fun HomeDashboardScreen(
                     )
                     if (isAdmin) {
                         DashboardMetric("Requests", pendingCount.toString(), Modifier.weight(1f), emphasize = pendingCount > 0)
+                    }
+                }
+            }
+        }
+
+        item {
+            val gettingStartedReady = gettingStartedLoaded &&
+                !gettingStartedLoading &&
+                !loading &&
+                !rehearsalsLoading &&
+                gettingStartedErrorMessage.isBlank() &&
+                errorMessage.isBlank() &&
+                rehearsalErrorMessage.isBlank()
+            val gettingStartedTasks = if (gettingStartedReady) {
+                HomeDashboardRules.gettingStartedTasks(
+                    role = role,
+                    songCount = songCount ?: 0,
+                    setlistCount = setlistCount ?: 0,
+                    servicePlanCount = plans.count { it.status != "cancelled" },
+                    rehearsalCount = rehearsals.count { it.status != "cancelled" },
+                    memberCount = memberCount
+                )
+            } else {
+                emptyList()
+            }
+            val completedTasks = gettingStartedTasks.count { it.completed }
+
+            UnityHubExpandableCard(
+                title = "Getting started",
+                supportingText = if (gettingStartedReady) {
+                    "$completedTasks of ${gettingStartedTasks.size} goals completed"
+                } else {
+                    "Your first steps in UnityHub"
+                },
+                expanded = gettingStartedExpanded,
+                onExpandedChange = { gettingStartedExpanded = it }
+            ) {
+                when {
+                    gettingStartedLoading || loading || rehearsalsLoading -> {
+                        UnityHubLoadingState(label = "Checking your workspace progress")
+                    }
+                    !gettingStartedReady -> {
+                        val message = gettingStartedErrorMessage
+                            .ifBlank { errorMessage.ifBlank { rehearsalErrorMessage } }
+                            .ifBlank { "Workspace progress is temporarily unavailable." }
+                        UnityHubInlineFeedback(
+                            message = message,
+                            tone = UnityHubFeedbackTone.Error,
+                            actionLabel = "Retry",
+                            onAction = { refresh() }
+                        )
+                    }
+                    else -> {
+                        UnityHubProgressIndicator(
+                            completedCount = completedTasks,
+                            totalCount = gettingStartedTasks.size
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        gettingStartedTasks.forEach { task ->
+                            UnityHubChecklistItem(
+                                title = task.title,
+                                description = task.description,
+                                completed = task.completed,
+                                actionLabel = task.actionLabel,
+                                onAction = {
+                                    when (task.action) {
+                                        HomeGettingStartedAction.AddSong -> onAddSong()
+                                        HomeGettingStartedAction.BrowseSongs -> onOpenSongs()
+                                        HomeGettingStartedAction.CreateSetlist -> onCreateSetlist()
+                                        HomeGettingStartedAction.OpenServices -> onOpenServices()
+                                        HomeGettingStartedAction.OpenTeam -> onOpenTeam()
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -766,7 +879,7 @@ private fun dashboardRoleLabel(role: String?): String = when (role) {
     "admin" -> "Administrator"
     "worship_leader" -> "Worship Leader"
     "song_editor" -> "Song Editor"
-    "viewer" -> "Viewer"
+    "viewer" -> "Guest"
     "team_member" -> "Team Member"
     else -> "Team Member"
 }

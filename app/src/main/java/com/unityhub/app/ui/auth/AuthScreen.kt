@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +66,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.unityhub.app.data.SupabaseClientProvider
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.ui.components.UnityHubLogoMark
 import com.unityhub.app.ui.components.UnityHubWordmark
 import io.github.jan.supabase.auth.auth
@@ -101,6 +104,8 @@ private val GoogleOAuthProvider = object : OAuthProvider() {
 @Composable
 fun AuthScreen(onAuthenticated: () -> Unit) {
     var displayNameInput by rememberSaveable { mutableStateOf("") }
+    var requestedRole by rememberSaveable { mutableStateOf("team_member") }
+    var rolePickerExpanded by rememberSaveable { mutableStateOf(false) }
     var emailInput by rememberSaveable { mutableStateOf("") }
     var passwordInput by rememberSaveable { mutableStateOf("") }
     var confirmInput by rememberSaveable { mutableStateOf("") }
@@ -125,6 +130,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         passwordVisible = false
         confirmPasswordVisible = false
         confirmValidationTriggered = false
+        requestedRole = "team_member"
+        rolePickerExpanded = false
     }
 
     fun showNotice(message: String, isError: Boolean = false) {
@@ -354,6 +361,72 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             }
                         }
 
+                        if (creating) {
+                            Spacer(Modifier.height(18.dp))
+                            Text(
+                                "Your intended team role",
+                                color = Slate700,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.height(7.dp))
+                            Box {
+                                OutlinedButton(
+                                    onClick = { rolePickerExpanded = true },
+                                    enabled = !loading,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            TeamAccessRules.roleLabel(requestedRole),
+                                            color = Slate900,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text("⌄", color = ForestGreen, fontSize = 17.sp)
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = rolePickerExpanded,
+                                    onDismissRequest = { rolePickerExpanded = false },
+                                    modifier = Modifier.widthIn(min = 220.dp)
+                                ) {
+                                    TeamAccessRules.joinRequestRoles.forEach { role ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(
+                                                        TeamAccessRules.roleLabel(role),
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                    Text(
+                                                        TeamAccessRules.roleDescription(role),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = Slate500
+                                                    )
+                                                }
+                                            },
+                                            onClick = {
+                                                requestedRole = role
+                                                rolePickerExpanded = false
+                                            },
+                                            enabled = !loading
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                "This is your requested role, not an automatic permission grant. A church administrator confirms your access. The person who creates a new workspace becomes its Administrator.",
+                                color = Slate500,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+
                         if (!creating) {
                             Spacer(Modifier.height(13.dp))
                             Row(
@@ -457,12 +530,17 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                                 password = passwordInput
                                                 data = buildJsonObject {
                                                     put("display_name", displayNameInput.trim())
+                                                    // This is a non-authoritative preference used to prefill
+                                                    // the church join request after email confirmation.
+                                                    put("requested_role", requestedRole)
                                                 }
                                             }
                                             creating = false
                                             displayNameInput = ""
                                             passwordInput = ""
                                             confirmInput = ""
+                                            requestedRole = "team_member"
+                                            rolePickerExpanded = false
                                             passwordVisible = false
                                             showNotice(
                                                 "Your registration was received. Check your email for a confirmation link before signing in."

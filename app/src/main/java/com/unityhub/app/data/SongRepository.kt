@@ -2,10 +2,17 @@ package com.unityhub.app.data
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
 
 private const val MAX_CHORDPRO_CHARACTERS = 1_048_576
+private const val MAX_REFERENCE_AUDIO_BYTES = 20 * 1024 * 1024
+private const val SONG_MEDIA_BUCKET = "song-reference-audio"
+private val SUPPORTED_REFERENCE_AUDIO_MIME_TYPES = setOf("audio/mpeg", "audio/mp3")
 
 @Serializable
 data class SongDto(
@@ -21,7 +28,10 @@ data class SongDto(
     @SerialName("created_by") val createdBy: String,
     @SerialName("updated_by") val updatedBy: String,
     @SerialName("created_at") val createdAt: String,
-    @SerialName("updated_at") val updatedAt: String
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("reference_audio_path") val referenceAudioPath: String? = null,
+    @SerialName("reference_youtube_url") val referenceYoutubeUrl: String? = null,
+    @SerialName("artwork_path") val artworkPath: String? = null
 )
 
 @Serializable
@@ -137,6 +147,82 @@ class SongRepository(private val client: SupabaseClient) {
         }
     }
 
+    suspend fun uploadReferenceAudio(
+        organizationId: String,
+        songId: String,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray
+    ): String {
+        require(organizationId.isNotBlank() && songId.isNotBlank())
+        require(bytes.isNotEmpty() && bytes.size <= MAX_REFERENCE_AUDIO_BYTES) {
+            "Choose an MP3 file smaller than 20 MB."
+        }
+        val normalizedMime = mimeType.lowercase().trim()
+        require(normalizedMime in SUPPORTED_REFERENCE_AUDIO_MIME_TYPES) {
+            "Only MP3 reference recordings are supported by this team's media storage."
+        }
+        val extension = "mp3"
+        val safeBaseName = fileName.substringBeforeLast('.', fileName)
+            .replace(Regex("[^A-Za-z0-9_-]"), "_")
+            .take(60)
+            .ifBlank { "reference" }
+        val path = organizationId + "/" + songId + "/reference/" + UUID.randomUUID() + "_" + safeBaseName + "." + extension
+        client.storage[SONG_MEDIA_BUCKET].upload(path, bytes) {
+            upsert = false
+            contentType = ContentType.parse(normalizedMime)
+        }
+        return path
+    }
+
+    suspend fun createReferenceAudioUrl(path: String): String {
+        require(!path.startsWith("/") && path.split('/').size >= 4) {
+            "The saved reference audio path is invalid."
+        }
+        return client.storage[SONG_MEDIA_BUCKET].createSignedUrl(path = path, expiresIn = 60.minutes)
+    }
+
+    suspend fun updatePracticeReference(
+        organizationId: String,
+        songId: String,
+        userId: String,
+        referenceAudioPath: String?,
+        referenceYoutubeUrl: String?
+    ) {
+        require(organizationId.isNotBlank() && songId.isNotBlank() && userId.isNotBlank())
+        val normalizedYoutubeUrl = referenceYoutubeUrl?.trim()?.takeIf(String::isNotBlank)
+        require(normalizedYoutubeUrl == null || SongPracticeRules.youtubeVideoId(normalizedYoutubeUrl) != null) {
+            "Enter a valid YouTube video link."
+        }
+        val updated = client.from("songs").update({
+            set("reference_audio_path", referenceAudioPath?.takeIf(String::isNotBlank))
+            set("reference_youtube_url", normalizedYoutubeUrl)
+            set("updated_by", userId)
+        }) {
+            select()
+            filter {
+                eq("id", songId)
+                eq("organization_id", organizationId)
+            }
+        }.decodeList<SongDto>()
+        check(updated.isNotEmpty()) { "The song practice reference could not be saved." }
+    }
+
+    suspend fun updateSongTempo(organizationId: String, songId: String, userId: String, tempo: Int) {
+        require(organizationId.isNotBlank() && songId.isNotBlank() && userId.isNotBlank())
+        require(tempo in 20..300) { "Tempo must be between 20 and 300 BPM." }
+        val updated = client.from("songs").update({
+            set("tempo", tempo)
+            set("updated_by", userId)
+        }) {
+            select()
+            filter {
+                eq("id", songId)
+                eq("organization_id", organizationId)
+            }
+        }.decodeList<SongDto>()
+        check(updated.isNotEmpty()) { "The song tempo could not be saved." }
+    }
     suspend fun deleteSong(songId: String, organizationId: String) {
         client.from("songs").delete {
             filter {

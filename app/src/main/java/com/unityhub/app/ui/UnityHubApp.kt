@@ -37,6 +37,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -81,10 +83,13 @@ import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.NotificationRules
 import com.unityhub.app.data.NotificationsRepository
 import com.unityhub.app.data.SupabaseClientProvider
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.sync.OfflineSyncScheduler
 import com.unityhub.app.push.UnityHubPushNavigation
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 private data class AppDestination(
     val label: String,
@@ -94,13 +99,13 @@ private data class AppDestination(
 private const val HOME_TAB_INDEX = 0
 private const val SONGS_TAB_INDEX = 1
 private const val SERVICES_TAB_INDEX = 2
-private const val PROFILE_TAB_INDEX = 3
+private const val COMMUNITY_TAB_INDEX = 3
 
 private val destinations = listOf(
     AppDestination("Home", Icons.Default.Home),
     AppDestination("Songs", Icons.Default.LibraryMusic),
     AppDestination("Services", Icons.Default.CalendarMonth),
-    AppDestination("Profile", Icons.Default.Person)
+    AppDestination("Community", Icons.Default.Groups)
 )
 
 @Composable
@@ -115,6 +120,11 @@ fun UnityHubApp(
 ) {
     val client = remember { SupabaseClientProvider.client }
     val userId = remember { client.auth.currentSessionOrNull()?.user?.id.orEmpty() }
+    val initialRequestedRole = remember(userId) {
+        val metadataRole = client.auth.currentUserOrNull()
+            ?.userMetadata?.get("requested_role") as? JsonPrimitive
+        TeamAccessRules.normalizeRequestedRole(metadataRole?.contentOrNull.orEmpty())
+    }
     val repository = remember { OrganizationRepository(client) }
     val context = LocalContext.current
     val offlineWorkspaceCache = remember(context) { OfflineWorkspaceCache(context) }
@@ -211,8 +221,9 @@ fun UnityHubApp(
             onCreateOrganization = { name ->
                 runAction { repository.createOrganization(name) }
             },
-            onRequestToJoin = { organizationId ->
-                runAction { repository.requestToJoin(organizationId) }
+            initialRequestedRole = initialRequestedRole,
+            onRequestToJoin = { organizationId, role ->
+                runAction { repository.requestToJoin(organizationId, role) }
             },
             onRefresh = { reload() },
             onSignOut = onSignOut
@@ -222,8 +233,8 @@ fun UnityHubApp(
             userId = userId,
             loading = actionInProgress,
             errorMessage = errorMessage,
-            onReviewRequest = { requestId, approve ->
-                runAction { repository.reviewJoinRequest(requestId, approve) }
+            onReviewRequest = { requestId, approve, assignedRole ->
+                runAction { repository.reviewJoinRequest(requestId, approve, assignedRole) }
             },
             onRefresh = { reload() },
             onSignOut = onSignOut,
@@ -280,8 +291,9 @@ private fun OrganizationOnboardingScreen(
     workspace: OrganizationWorkspace,
     loading: Boolean,
     errorMessage: String,
+    initialRequestedRole: String,
     onCreateOrganization: (String) -> Unit,
-    onRequestToJoin: (String) -> Unit,
+    onRequestToJoin: (String, String) -> Unit,
     onRefresh: () -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -289,6 +301,10 @@ private fun OrganizationOnboardingScreen(
     var selectedPath by rememberSaveable { mutableStateOf("") }
     var organizationName by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable { mutableStateOf("") }
+    var requestedRole by rememberSaveable {
+        mutableStateOf(TeamAccessRules.normalizeRequestedRole(initialRequestedRole))
+    }
+    var rolePickerExpanded by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = step > 1) {
         step = 1
@@ -581,6 +597,63 @@ private fun OrganizationOnboardingScreen(
                         )
                     }
                     item {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(
+                                "Requested app role",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Box {
+                                OutlinedButton(
+                                    onClick = { rolePickerExpanded = true },
+                                    enabled = !loading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(TeamAccessRules.roleLabel(requestedRole))
+                                        Text("⌄")
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = rolePickerExpanded,
+                                    onDismissRequest = { rolePickerExpanded = false }
+                                ) {
+                                    TeamAccessRules.joinRequestRoles.forEach { role ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(
+                                                        TeamAccessRules.roleLabel(role),
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                    Text(
+                                                        TeamAccessRules.roleDescription(role),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            },
+                                            onClick = {
+                                                requestedRole = role
+                                                rolePickerExpanded = false
+                                            },
+                                            enabled = !loading
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                "This is a role request, not an automatic permission grant. An administrator makes the final assignment. New workspace creators become Administrators automatically.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    item {
                         OutlinedTextField(
                             value = search,
                             onValueChange = { search = it },
@@ -627,7 +700,7 @@ private fun OrganizationOnboardingScreen(
                                 organization = organization,
                                 request = requestByOrganization[organization.organizationId],
                                 loading = loading,
-                                onRequest = { onRequestToJoin(organization.organizationId) }
+                                onRequest = { onRequestToJoin(organization.organizationId, requestedRole) }
                             )
                         }
                     }
@@ -682,12 +755,12 @@ private fun OrganizationDirectoryCard(
             Text(organization.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             when (request?.status) {
                 "pending" -> Text(
-                    "Request sent · Waiting for administrator approval",
+                    "Requested as ${TeamAccessRules.roleLabel(request.requestedRole)} · Waiting for administrator approval",
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodySmall
                 )
                 "rejected" -> Text(
-                    "Your previous request was declined. You may submit a new request.",
+                    "Your previous ${TeamAccessRules.roleLabel(request.requestedRole)} request was declined. You may submit a new request.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -719,7 +792,7 @@ private fun WorkspaceDashboard(
     userId: String,
     loading: Boolean,
     errorMessage: String,
-    onReviewRequest: (String, Boolean) -> Unit,
+    onReviewRequest: (String, Boolean, String) -> Unit,
     onRefresh: () -> Unit,
     onSignOut: () -> Unit,
     pushNavigation: UnityHubPushNavigation?,
@@ -769,6 +842,7 @@ private fun WorkspaceDashboard(
     fun navigateToTab(destination: Int) {
         tabHistory = AppBackNavigationRules.recordTabChange(tabHistory, selectedTab, destination)
         selectedTab = destination
+        showCommunityHub = destination == COMMUNITY_TAB_INDEX
     }
 
     fun returnFromTeamChat() {
@@ -779,7 +853,7 @@ private fun WorkspaceDashboard(
             "team" -> showTeamManagement = true
             "notifications" -> showNotifications = true
             "community" -> showCommunityHub = true
-            "profile" -> navigateToTab(PROFILE_TAB_INDEX)
+            "profile" -> showPersonalProfile = true
         }
         chatReturnDestination = "home"
     }
@@ -802,7 +876,7 @@ private fun WorkspaceDashboard(
                 showSharedFiles = false
                 restoreCommunityIfNeeded()
             }
-            showCommunityHub -> showCommunityHub = false
+            showCommunityHub -> { showCommunityHub = false; selectedTab = HOME_TAB_INDEX }
             showSettings -> showSettings = false
             showPersonalProfile -> {
                 showPersonalProfile = false
@@ -891,7 +965,7 @@ private fun WorkspaceDashboard(
                                         showSharedFiles = false
                                         restoreCommunityIfNeeded()
                                     }
-                                    showCommunityHub -> showCommunityHub = false
+                                    showCommunityHub -> { showCommunityHub = false; selectedTab = HOME_TAB_INDEX }
                                     showSettings -> showSettings = false
                                     showPersonalProfile -> {
                                         showPersonalProfile = false
@@ -924,7 +998,6 @@ private fun WorkspaceDashboard(
                             showTeamChat -> "Team Chat"
                             showSharedFiles -> "Shared files"
                             showCommunityHub -> "Community"
-                            selectedTab == PROFILE_TAB_INDEX -> "Profile"
                             selectedTab == SONGS_TAB_INDEX -> "Songs"
                             selectedTab == SERVICES_TAB_INDEX -> "Services"
                             else -> "Home"
@@ -937,7 +1010,7 @@ private fun WorkspaceDashboard(
                     if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showCommunityHub && !showPersonalProfile && !showSettings) {
                         IconButton(
                             onClick = {
-                                chatReturnDestination = if (selectedTab == PROFILE_TAB_INDEX) "profile" else "home"
+                                chatReturnDestination = "home"
                                 showTeamChat = true
                             },
                             modifier = Modifier.size(40.dp)
@@ -945,10 +1018,10 @@ private fun WorkspaceDashboard(
                             Icon(Icons.Default.ChatBubbleOutline, contentDescription = "Team Chat", modifier = Modifier.size(20.dp))
                         }
                         IconButton(
-                            onClick = { showCommunityHub = true },
+                            onClick = { showPersonalProfile = true },
                             modifier = Modifier.size(40.dp)
                         ) {
-                            Icon(Icons.Default.Groups, contentDescription = "Community", modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Person, contentDescription = "My Profile", modifier = Modifier.size(20.dp))
                         }
                         IconButton(
                             onClick = { showNotifications = true },
@@ -977,7 +1050,7 @@ private fun WorkspaceDashboard(
             }
         },
         bottomBar = {
-            if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showCommunityHub && !showPersonalProfile && !showSettings) {
+            if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && (!showCommunityHub || selectedTab == COMMUNITY_TAB_INDEX) && !showPersonalProfile && !showSettings) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 3.dp
@@ -1063,8 +1136,8 @@ private fun WorkspaceDashboard(
                         )
                     )
                     NavigationBarItem(
-                        selected = selectedTab == PROFILE_TAB_INDEX,
-                        onClick = { navigateToTab(PROFILE_TAB_INDEX) },
+                        selected = selectedTab == COMMUNITY_TAB_INDEX,
+                        onClick = { navigateToTab(COMMUNITY_TAB_INDEX) },
                         icon = { Icon(destinations[3].icon, contentDescription = null) },
                         label = { Text(destinations[3].label) },
                         alwaysShowLabel = true,
@@ -1172,6 +1245,7 @@ private fun WorkspaceDashboard(
                 organizationId = organization.id,
                 organizationName = organization.name,
                 userId = userId,
+                role = workspace.role,
                 openConversationId = requestedChatConversationId,
                 openMessageId = requestedChatMessageId,
                 onOpenMemberProfile = { member ->
@@ -1184,6 +1258,7 @@ private fun WorkspaceDashboard(
             showSharedFiles -> SharedFilesScreen(
                 organizationId = organization.id,
                 userId = userId,
+                role = workspace.role,
                 modifier = Modifier.padding(innerPadding)
             )
             showCommunityHub -> CommunityHubScreen(
@@ -1249,6 +1324,18 @@ private fun WorkspaceDashboard(
                         navigateToTab(SERVICES_TAB_INDEX)
                     },
                     onRefreshWorkspace = onRefresh,
+                    onOpenTeam = {
+                        showCommunityHub = false
+                        showTeamManagement = true
+                    },
+                    onAddSong = {
+                        songEditorRequestId += 1
+                        navigateToTab(SONGS_TAB_INDEX)
+                    },
+                    onCreateSetlist = {
+                        createSetlistRequestId += 1
+                        navigateToTab(SONGS_TAB_INDEX)
+                    },
                     modifier = Modifier.padding(innerPadding)
                 )
                 SONGS_TAB_INDEX -> SongLibraryScreen(
@@ -1279,14 +1366,6 @@ private fun WorkspaceDashboard(
                     },
                     modifier = Modifier.padding(innerPadding)
                 )
-                PROFILE_TAB_INDEX -> ProfileOverviewScreen(
-                    organizationId = organization.id,
-                    organizationName = organization.name,
-                    userId = userId,
-                    role = roleLabel(workspace.role),
-                    onOpenSettings = { showSettings = true },
-                    modifier = Modifier.padding(innerPadding)
-                )
                 else -> HomeDashboardScreen(
                     organizationId = organization.id,
                     userId = userId,
@@ -1308,6 +1387,18 @@ private fun WorkspaceDashboard(
                         navigateToTab(SERVICES_TAB_INDEX)
                     },
                     onRefreshWorkspace = onRefresh,
+                    onOpenTeam = {
+                        showCommunityHub = false
+                        showTeamManagement = true
+                    },
+                    onAddSong = {
+                        songEditorRequestId += 1
+                        navigateToTab(SONGS_TAB_INDEX)
+                    },
+                    onCreateSetlist = {
+                        createSetlistRequestId += 1
+                        navigateToTab(SONGS_TAB_INDEX)
+                    },
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -1370,7 +1461,7 @@ private fun HomeScreen(
 private fun TeamScreen(
     workspace: OrganizationWorkspace,
     loading: Boolean,
-    onReviewRequest: (String, Boolean) -> Unit,
+    onReviewRequest: (String, Boolean, String) -> Unit,
     errorMessage: String,
     modifier: Modifier = Modifier
 ) {
@@ -1416,7 +1507,7 @@ private fun TeamScreen(
                 Spacer(Modifier.height(8.dp))
                 Text("Join requests (${workspace.pendingRequests.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Approve a request to add the person as a Team Member, or decline it.",
+                    "Review each person's requested role and choose the access they should receive.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1430,8 +1521,8 @@ private fun TeamScreen(
                     JoinRequestCard(
                         request = request,
                         loading = loading,
-                        onApprove = { onReviewRequest(request.id, true) },
-                        onDecline = { onReviewRequest(request.id, false) }
+                        onApprove = { role -> onReviewRequest(request.id, true, role) },
+                        onDecline = { onReviewRequest(request.id, false, request.requestedRole) }
                     )
                 }
             }
@@ -1454,18 +1545,63 @@ private fun TeamScreen(
 private fun JoinRequestCard(
     request: OrganizationJoinRequestDto,
     loading: Boolean,
-    onApprove: () -> Unit,
+    onApprove: (String) -> Unit,
     onDecline: () -> Unit
 ) {
+    var selectedRole by rememberSaveable(request.id) {
+        mutableStateOf(TeamAccessRules.normalizeRequestedRole(request.requestedRole))
+    }
+    var roleMenuExpanded by rememberSaveable(request.id) { mutableStateOf(false) }
     Card(shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(request.requesterDisplayName.ifBlank { "UnityHub member" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text("Account · ${request.userId.takeLast(8)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Requested: ${TeamAccessRules.roleLabel(request.requestedRole)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (request.message.isNotBlank()) {
                 Text(request.message, style = MaterialTheme.typography.bodyMedium)
             }
+            Box {
+                OutlinedButton(
+                    onClick = { roleMenuExpanded = true },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Approve as ${TeamAccessRules.roleLabel(selectedRole)}")
+                        Text("⌄")
+                    }
+                }
+                DropdownMenu(
+                    expanded = roleMenuExpanded,
+                    onDismissRequest = { roleMenuExpanded = false }
+                ) {
+                    TeamAccessRules.joinRequestRoles.forEach { role ->
+                        DropdownMenuItem(
+                            text = { Text(TeamAccessRules.roleLabel(role)) },
+                            onClick = {
+                                selectedRole = role
+                                roleMenuExpanded = false
+                            },
+                            enabled = !loading
+                        )
+                    }
+                }
+            }
+            Text(
+                TeamAccessRules.roleDescription(selectedRole),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onApprove, enabled = !loading, modifier = Modifier.weight(1f)) {
+                Button(onClick = { onApprove(selectedRole) }, enabled = !loading, modifier = Modifier.weight(1f)) {
                     Text("Approve")
                 }
                 TextButton(onClick = onDecline, enabled = !loading, modifier = Modifier.weight(1f)) {
@@ -1508,7 +1644,7 @@ private fun roleLabel(role: String?): String = when (role) {
     "admin" -> "Administrator"
     "worship_leader" -> "Worship Leader"
     "song_editor" -> "Song Editor"
-    "viewer" -> "Viewer"
+    "viewer" -> "Guest"
     "team_member" -> "Team Member"
     else -> "Team Member"
 }

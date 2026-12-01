@@ -47,6 +47,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -65,6 +68,12 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Reply
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
@@ -112,6 +121,7 @@ import com.unityhub.app.data.TeamChatReactionDto
 import com.unityhub.app.data.TeamChatRealtimeEvent
 import com.unityhub.app.data.TeamChatRepository
 import com.unityhub.app.data.TeamChatRules
+import com.unityhub.app.data.TeamAccessRules
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -132,6 +142,7 @@ fun TeamChatScreen(
     organizationId: String,
     organizationName: String,
     userId: String,
+    role: String? = "team_member",
     openConversationId: String? = null,
     openMessageId: String? = null,
     onOpenMemberProfile: (ServiceMemberOption) -> Unit = {},
@@ -146,6 +157,7 @@ fun TeamChatScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val context = LocalContext.current
+    val canParticipateInChat = TeamAccessRules.canParticipateInChat(role)
 
     var conversations by remember(organizationId) { mutableStateOf<List<ChatConversationSummary>>(emptyList()) }
     var unreadByConversation by remember(organizationId) { mutableStateOf<Map<String, Int>>(emptyMap()) }
@@ -178,6 +190,9 @@ fun TeamChatScreen(
     var messages by remember(organizationId) { mutableStateOf<List<TeamChatMessageDto>>(emptyList()) }
     var readStates by remember(organizationId) { mutableStateOf<List<TeamChatReadStateDto>>(emptyList()) }
     var reactions by remember(organizationId) { mutableStateOf<List<TeamChatReactionDto>>(emptyList()) }
+    var allPinnedMessages by remember(organizationId) { mutableStateOf<List<TeamChatMessageDto>>(emptyList()) }
+    var loadingPinnedMessages by remember { mutableStateOf(false) }
+    var pinnedMessagesError by remember { mutableStateOf("") }
     var replyToMessageId by remember(organizationId) { mutableStateOf<String?>(null) }
     var editingMessageId by remember(organizationId) { mutableStateOf<String?>(null) }
     var membersByUserId by remember(organizationId) { mutableStateOf<Map<String, ServiceMemberOption>>(emptyMap()) }
@@ -628,6 +643,42 @@ fun TeamChatScreen(
         }
     }
 
+    fun openPinnedMessage(target: TeamChatMessageDto) {
+        val conversationId = activeConversationId ?: return
+        showConversationDetails = false
+        pendingAnchorMessageId = target.id
+        pendingAnchorOffset = 0
+        if (messages.any { it.id == target.id }) return
+
+        scope.launch {
+            loadingOlder = true
+            errorMessage = ""
+            try {
+                // Keep fetching older pages until the selected pin is present.
+                // The pinned-message list itself is not limited by this paging.
+                while (messages.none { it.id == target.id } && hasMoreOlder) {
+                    val oldest = messages.firstOrNull() ?: break
+                    val page = repository.loadOlderMessages(organizationId, conversationId, oldest)
+                    if (page.messages.isEmpty()) {
+                        hasMoreOlder = false
+                        break
+                    }
+                    messages = TeamChatRules.mergeMessages(page.messages, messages)
+                    hasMoreOlder = page.hasMore
+                }
+                if (messages.none { it.id == target.id }) {
+                    pendingAnchorMessageId = null
+                    errorMessage = "That pinned message is no longer available in this conversation."
+                }
+            } catch (error: Exception) {
+                pendingAnchorMessageId = null
+                errorMessage = error.message ?: "The pinned message could not be opened."
+            } finally {
+                loadingOlder = false
+            }
+        }
+    }
+
     fun sendDraft() {
         val content = draft.trim()
         if (
@@ -809,6 +860,8 @@ fun TeamChatScreen(
         loadedConversationId = null
         readStates = emptyList()
         reactions = emptyList()
+        allPinnedMessages = emptyList()
+        pinnedMessagesError = ""
         draft = ""
         replyToMessageId = null
         editingMessageId = null
@@ -832,6 +885,15 @@ fun TeamChatScreen(
                     }
                     is TeamChatRealtimeEvent.MessageUpdated -> {
                         messages = TeamChatRules.mergeMessages(messages, listOf(event.message))
+                        allPinnedMessages = if (event.message.pinnedAt == null) {
+                            allPinnedMessages.filterNot { it.id == event.message.id }
+                        } else {
+                            (allPinnedMessages.filterNot { it.id == event.message.id } + event.message)
+                                .sortedWith(
+                                    compareByDescending<TeamChatMessageDto> { it.pinnedAt }
+                                        .thenByDescending { it.createdAt }
+                                )
+                        }
                     }
                 }
             }
@@ -872,6 +934,20 @@ fun TeamChatScreen(
         } catch (_: Exception) {
             runCatching { repository.loadReadStates(organizationId, conversationId) }
                 .onSuccess { readStates = it }
+        }
+    }
+
+    LaunchedEffect(showConversationDetails, organizationId, activeConversationId) {
+        if (!showConversationDetails) return@LaunchedEffect
+        val conversationId = activeConversationId ?: return@LaunchedEffect
+        loadingPinnedMessages = true
+        pinnedMessagesError = ""
+        try {
+            allPinnedMessages = repository.loadPinnedMessages(organizationId, conversationId)
+        } catch (error: Exception) {
+            pinnedMessagesError = error.message ?: "Pinned messages could not be loaded."
+        } finally {
+            loadingPinnedMessages = false
         }
     }
 
@@ -1000,8 +1076,11 @@ fun TeamChatScreen(
                     Icon(Icons.Default.Info, contentDescription = "Conversation details")
                 }
             }
-            if (showConversationList) {
-                IconButton(onClick = { showNewConversationDialog = true }, enabled = membersByUserId.isNotEmpty()) {
+            if (showConversationList && canParticipateInChat) {
+                IconButton(
+                    onClick = { showNewConversationDialog = true },
+                    enabled = membersByUserId.isNotEmpty()
+                ) {
                     Icon(Icons.Default.Add, contentDescription = "New message or group")
                 }
             }
@@ -1015,20 +1094,26 @@ fun TeamChatScreen(
             )
         }
 
-        messages.lastOrNull { it.pinnedAt != null }?.let { pinnedMessage ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("Pinned", style = MaterialTheme.typography.labelMedium)
-                    Column(Modifier.weight(1f)) {
-                        Text(pinnedMessage.content, maxLines = 2, style = MaterialTheme.typography.bodySmall)
+        val pinnedMessages = messages.filter { it.pinnedAt != null }
+        if (pinnedMessages.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Pinned messages · ${pinnedMessages.size}", style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary)
+                pinnedMessages.forEach { pinnedMessage ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("📌")
+                            Text(pinnedMessage.content.ifBlank { "Attachment" }, modifier = Modifier.weight(1f),
+                                maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -1142,6 +1227,7 @@ fun TeamChatScreen(
                         ),
                         reactions = reactions.filter { it.messageId == message.id },
                         currentUserId = userId,
+                        canInteract = canParticipateInChat,
                         replyPreview = message.replyToMessageId?.let { replyId ->
                             messages.firstOrNull { it.id == replyId }?.let { parent ->
                                 "${membersByUserId[parent.senderId]?.displayName ?: "Team member"}: ${parent.content}"
@@ -1176,6 +1262,7 @@ fun TeamChatScreen(
                                     repository.setPinned(organizationId, message.id, userId, shouldPin)
                                     val page = repository.loadLatestMessages(organizationId, conversationId)
                                     messages = TeamChatRules.mergeMessages(messages, page.messages)
+                                    allPinnedMessages = repository.loadPinnedMessages(organizationId, conversationId)
                                 }.onFailure { error ->
                                     errorMessage = error.message ?: "The pin change could not be saved."
                                 }
@@ -1219,7 +1306,7 @@ fun TeamChatScreen(
             }
         }
 
-        if (!showConversationList) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!showConversationList && canParticipateInChat) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (editingMessageId != null || replyToMessageId != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1383,6 +1470,13 @@ fun TeamChatScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        } else if (!showConversationList) {
+            Text(
+                "Guest access · You can read messages and open shared attachments, but sending, reacting and editing are disabled.",
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
     
@@ -1393,7 +1487,7 @@ fun TeamChatScreen(
         if (detailConversation != null) {
             val conversation = detailConversation.conversation
             val isGroup = conversation.conversationType == "group"
-            val isGroupOwner = detailConversation.members.any {
+            val isGroupOwner = canParticipateInChat && detailConversation.members.any {
                 it.userId == userId && it.memberRole == "owner"
             }
             val detailTitle = when (conversation.conversationType) {
@@ -1419,6 +1513,85 @@ fun TeamChatScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Pinned messages", style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                allPinnedMessages.size.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        when {
+                            loadingPinnedMessages -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                                }
+                            }
+                            pinnedMessagesError.isNotBlank() -> {
+                                Text(
+                                    pinnedMessagesError,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            allPinnedMessages.isEmpty() -> {
+                                Text(
+                                    "No pinned messages yet.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            else -> {
+                                allPinnedMessages.forEach { pinned ->
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            openPinnedMessage(pinned)
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.PushPin,
+                                                contentDescription = "Pinned message",
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    pinned.content.ifBlank {
+                                                        pinned.attachmentName ?: "Shared an attachment"
+                                                    },
+                                                    maxLines = 3,
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                                val pinnerName = pinned.pinnedBy
+                                                    ?.let { membersByUserId[it]?.displayName }
+                                                    ?: if (pinned.pinnedBy == userId) "You" else "A team member"
+                                                Text(
+                                                    "Pinned by $pinnerName · ${formatChatTime(pinned.pinnedAt ?: pinned.createdAt)}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if (isGroup && isGroupOwner) {
                             OutlinedTextField(
                                 value = groupTitleDraft.ifBlank { detailTitle },
@@ -1560,7 +1733,7 @@ fun TeamChatScreen(
         )
     }
 
-    if (showNewConversationDialog) {
+    if (showNewConversationDialog && canParticipateInChat) {
         NewChatConversationDialog(
             members = membersByUserId.values.sortedBy { it.displayName.lowercase() },
             currentUserId = userId,
@@ -1722,6 +1895,85 @@ private fun NewChatConversationDialog(
     )
 }
 
+private data class TeamChatEmojiOption(
+    val emoji: String,
+    val keywords: String
+)
+
+private data class TeamChatEmojiGroup(
+    val label: String,
+    val emojis: List<TeamChatEmojiOption>
+)
+
+private fun emojiOptions(vararg entries: Pair<String, String>) =
+    entries.map { (emoji, keywords) -> TeamChatEmojiOption(emoji, keywords) }
+
+private val TEAM_CHAT_EMOJI_GROUPS = listOf(
+    TeamChatEmojiGroup(
+        "Smileys",
+        emojiOptions(
+            "😀" to "grinning smile happy", "😃" to "smile happy open mouth",
+            "😄" to "smile happy eyes", "😁" to "grin smile", "😆" to "laugh squint",
+            "😂" to "laugh tears joy", "🤣" to "rolling laugh funny", "😊" to "blush smile",
+            "😇" to "angel halo", "🙂" to "slight smile", "😉" to "wink",
+            "😍" to "heart eyes love", "🥰" to "smiling hearts love", "😘" to "kiss",
+            "😋" to "yum delicious", "🤗" to "hug", "🤔" to "think wondering",
+            "😎" to "cool sunglasses", "🥲" to "smile tear", "😭" to "cry sob",
+            "😢" to "sad cry", "😅" to "sweat smile", "🙄" to "eye roll",
+            "😴" to "sleep tired", "😤" to "frustrated", "😡" to "angry",
+            "🤯" to "mind blown shocked", "🥹" to "touched grateful"
+        )
+    ),
+    TeamChatEmojiGroup(
+        "People",
+        emojiOptions(
+            "👍" to "thumbs up like approve", "👎" to "thumbs down dislike",
+            "👏" to "clap applause", "🙌" to "raised hands praise",
+            "🙏" to "prayer pray thanks", "👌" to "ok perfect",
+            "🤝" to "handshake agree", "💪" to "strong muscle",
+            "👋" to "wave hello goodbye", "🫶" to "heart hands love",
+            "✌️" to "peace victory", "🤟" to "love you sign",
+            "🤲" to "palms up prayer", "🖐️" to "raised hand",
+            "👊" to "fist bump", "💃" to "dance", "🕺" to "dancing",
+            "👐" to "open hands", "🤗" to "hug"
+        )
+    ),
+    TeamChatEmojiGroup(
+        "Hearts",
+        emojiOptions(
+            "❤️" to "red heart love", "🧡" to "orange heart", "💛" to "yellow heart",
+            "💚" to "green heart", "💙" to "blue heart", "💜" to "purple heart",
+            "🖤" to "black heart", "🤍" to "white heart", "🤎" to "brown heart",
+            "💔" to "broken heart", "💕" to "two hearts", "💞" to "revolving hearts",
+            "💓" to "beating heart", "💗" to "growing heart", "💖" to "sparkling heart",
+            "💘" to "heart arrow", "💝" to "heart ribbon", "❤️‍🔥" to "heart fire",
+            "❤️‍🩹" to "mending heart"
+        )
+    ),
+    TeamChatEmojiGroup(
+        "Celebration",
+        emojiOptions(
+            "🎉" to "party celebration", "🎊" to "confetti", "🥳" to "party face",
+            "🎂" to "birthday cake", "🏆" to "trophy winner", "🌟" to "glowing star",
+            "⭐" to "star", "✨" to "sparkles shine", "🔥" to "fire hot",
+            "💯" to "hundred perfect", "🎶" to "music notes", "🎸" to "guitar",
+            "🎤" to "microphone singing", "🎹" to "piano keyboard", "🎧" to "headphones",
+            "🌈" to "rainbow", "☀️" to "sun", "🌻" to "sunflower",
+            "🌿" to "leaf green", "🕊️" to "dove peace"
+        )
+    ),
+    TeamChatEmojiGroup(
+        "Faith",
+        emojiOptions(
+            "✝️" to "cross christian faith", "🙏" to "prayer pray worship",
+            "🕊️" to "dove holy spirit peace", "📖" to "bible scripture word",
+            "🙌" to "praise worship hands", "🎵" to "music worship song",
+            "🎶" to "music worship", "🤍" to "white heart", "✨" to "glory shine",
+            "🌅" to "sunrise morning hope", "🌱" to "growth new life", "🕯️" to "candle light"
+        )
+    )
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TeamChatMessageBubble(
@@ -1732,6 +1984,7 @@ private fun TeamChatMessageBubble(
     readByCount: Int,
     reactions: List<TeamChatReactionDto>,
     currentUserId: String,
+    canInteract: Boolean,
     replyPreview: String?,
     onOpenProfile: () -> Unit,
     onReply: () -> Unit,
@@ -1751,7 +2004,8 @@ private fun TeamChatMessageBubble(
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
     var showEmojiPicker by remember(message.id) { mutableStateOf(false) }
     var showDeleteConfirmation by remember(message.id) { mutableStateOf(false) }
-    var customEmoji by remember(message.id) { mutableStateOf("") }
+    var emojiSearch by remember(message.id) { mutableStateOf("") }
+    var selectedEmojiCategory by remember(message.id) { mutableStateOf("Smileys") }
     val isDeleted = message.deletedAt != null
     val isPinned = message.pinnedAt != null
     val groupedReactions = reactions.groupBy { it.emoji }.toSortedMap()
@@ -1787,7 +2041,7 @@ private fun TeamChatMessageBubble(
                                 change.consume()
                             },
                             onDragEnd = {
-                                if (kotlin.math.abs(horizontalDrag) > 72f && !isDeleted) onReply()
+                                if (canInteract && kotlin.math.abs(horizontalDrag) > 72f && !isDeleted) onReply()
                                 horizontalDrag = 0f
                             },
                             onDragCancel = { horizontalDrag = 0f }
@@ -1799,7 +2053,7 @@ private fun TeamChatMessageBubble(
                         .fillMaxWidth()
                         .combinedClickable(
                             onClick = {},
-                            onLongClick = { menuExpanded = true }
+                            onLongClick = { if (canInteract) menuExpanded = true }
                         ),
                     shape = RoundedCornerShape(
                         topStart = 16.dp,
@@ -1949,21 +2203,85 @@ private fun TeamChatMessageBubble(
                     }
                 }
 
+                if (canInteract && !isDeleted) {
+                    Card(
+                        modifier = Modifier.padding(top = 5.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            listOf("❤️", "😆", "😯", "😥", "😡", "👍").forEach { emoji ->
+                                TextButton(
+                                    onClick = { onReact(emoji) },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    modifier = Modifier.heightIn(min = 32.dp)
+                                ) { Text(emoji) }
+                            }
+                            TextButton(
+                                onClick = { showEmojiPicker = true },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                                modifier = Modifier.heightIn(min = 32.dp)
+                            ) { Text("+") }
+                        }
+                    }
+                }
                 if (groupedReactions.isNotEmpty()) {
                     Row(
                         modifier = Modifier.padding(top = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         groupedReactions.forEach { (emoji, rows) ->
-                            TextButton(
-                                onClick = { onReact(emoji) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                                modifier = Modifier.heightIn(min = 28.dp)
-                            ) {
-                                Text("$emoji ${rows.size}", style = MaterialTheme.typography.labelSmall)
-                                if (rows.any { it.userId == currentUserId }) {
-                                    Text(" ✓", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            if (canInteract) {
+                                TextButton(
+                                    onClick = { onReact(emoji) },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                                    modifier = Modifier.heightIn(min = 28.dp)
+                                ) {
+                                    Text("$emoji ${rows.size}", style = MaterialTheme.typography.labelSmall)
+                                    if (rows.any { it.userId == currentUserId }) {
+                                        Text(" ✓", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
+                            } else {
+                                Text(
+                                    "$emoji ${rows.size}",
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (canInteract && !isDeleted) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        horizontalArrangement = if (isOwnMessage) Arrangement.End else Arrangement.Start
+                    ) {
+                        Card(
+                            modifier = Modifier.clickable { menuExpanded = true },
+                            shape = CircleShape,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.MoreHoriz,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text("More", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -1971,54 +2289,44 @@ private fun TeamChatMessageBubble(
             }
 
             DropdownMenu(
-                expanded = menuExpanded,
+                expanded = menuExpanded && canInteract,
                 onDismissRequest = { menuExpanded = false }
             ) {
-                if (!isDeleted) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            listOf("❤️", "😆", "😯", "😥", "😡", "👍").forEach { emoji ->
-                                TextButton(
-                                    onClick = {
-                                        onReact(emoji)
-                                        menuExpanded = false
-                                    },
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                ) { Text(emoji) }
-                            }
-                            TextButton(
-                                onClick = {
-                                    showEmojiPicker = true
-                                    menuExpanded = false
-                                },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) { Text("+") }
-                        }
-                    }
+                if (!isDeleted && canInteract) {
                     DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.Reply, contentDescription = null) },
                         text = { Text("Reply") },
                         onClick = { menuExpanded = false; onReply() }
                     )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) },
+                        text = { Text(if (isPinned) "Pinned message" else "Pin message") },
+                        onClick = {
+                            menuExpanded = false
+                            if (!isPinned) onPin(true)
+                        },
+                        enabled = !isPinned
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.EmojiEmotions, contentDescription = null) },
+                        text = { Text("Add reaction") },
+                        onClick = { menuExpanded = false; showEmojiPicker = true }
+                    )
                     if (isOwnMessage) {
                         DropdownMenuItem(
+                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                             text = { Text("Edit") },
                             onClick = { menuExpanded = false; onEdit() }
                         )
                         DropdownMenuItem(
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
                             text = { Text("Delete") },
                             onClick = { menuExpanded = false; showDeleteConfirmation = true }
                         )
                     }
-                    if (!isPinned) {
+                    if (isPinned && message.pinnedBy == currentUserId) {
                         DropdownMenuItem(
-                            text = { Text("Pin message") },
-                            onClick = { menuExpanded = false; onPin(true) }
-                        )
-                    } else if (message.pinnedBy == currentUserId) {
-                        DropdownMenuItem(
+                            leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) },
                             text = { Text("Unpin message") },
                             onClick = { menuExpanded = false; onPin(false) }
                         )
@@ -2041,40 +2349,101 @@ private fun TeamChatMessageBubble(
         }
     }
 
-    if (showEmojiPicker) {
+    if (showEmojiPicker && canInteract) {
+        val selectedGroup = TEAM_CHAT_EMOJI_GROUPS.firstOrNull {
+            it.label == selectedEmojiCategory
+        } ?: TEAM_CHAT_EMOJI_GROUPS.first()
+        val matchingEmojis = if (emojiSearch.isBlank()) {
+            selectedGroup.emojis
+        } else {
+            TEAM_CHAT_EMOJI_GROUPS.flatMap { it.emojis }
+                .filter { option ->
+                    option.keywords.contains(emojiSearch.trim(), ignoreCase = true) ||
+                        option.emoji.contains(emojiSearch.trim())
+                }
+                .distinctBy { it.emoji }
+        }
         AlertDialog(
             onDismissRequest = { showEmojiPicker = false },
-            title = { Text("Add a reaction") },
+            title = { Text("Choose a reaction") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Choose any emoji using your device's emoji keyboard.")
+                Column(
+                    modifier = Modifier.widthIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(
-                        value = customEmoji,
-                        onValueChange = { value ->
-                            if (value.length <= 16) customEmoji = value
-                        },
+                        value = emojiSearch,
+                        onValueChange = { emojiSearch = it.take(32) },
+                        modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Emoji") }
+                        label = { Text("Search emoji") }
                     )
+                    if (emojiSearch.isBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            TEAM_CHAT_EMOJI_GROUPS.forEach { group ->
+                                FilterChip(
+                                    selected = selectedEmojiCategory == group.label,
+                                    onClick = { selectedEmojiCategory = group.label },
+                                    label = { Text(group.label) }
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            "${matchingEmojis.size} matches",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (matchingEmojis.isEmpty()) {
+                        Text(
+                            "No matching emoji. Try another search, or type an emoji with your keyboard.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(6),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            items(matchingEmojis, key = { it.emoji }) { option ->
+                                TextButton(
+                                    onClick = {
+                                        showEmojiPicker = false
+                                        onReact(option.emoji)
+                                    },
+                                    modifier = Modifier.heightIn(min = 44.dp),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                ) {
+                                    Text(option.emoji, style = MaterialTheme.typography.titleLarge)
+                                }
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            val typedEmoji = emojiSearch.trim()
+                            showEmojiPicker = false
+                            if (typedEmoji.isNotEmpty()) onReact(typedEmoji)
+                        },
+                        enabled = emojiSearch.trim().any { it.code > 0x7F }
+                    ) {
+                        Text("Use typed emoji")
+                    }
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        val value = customEmoji.trim()
-                        if (value.isNotEmpty()) onReact(value)
-                        showEmojiPicker = false
-                    },
-                    enabled = customEmoji.trim().isNotEmpty()
-                ) { Text("Add") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEmojiPicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showEmojiPicker = false }) { Text("Done") }
             }
         )
     }
 
-    if (showDeleteConfirmation) {
+    if (showDeleteConfirmation && canInteract) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmation = false },
             title = { Text("Delete message?") },

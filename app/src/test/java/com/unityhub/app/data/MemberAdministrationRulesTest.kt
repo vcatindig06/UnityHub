@@ -33,7 +33,38 @@ class MemberAdministrationRulesTest {
         assertEquals("Administrator", TeamAccessRules.roleLabel("admin"))
         assertEquals("Worship Leader", TeamAccessRules.roleLabel("worship_leader"))
         assertEquals("Song Editor", TeamAccessRules.roleLabel("song_editor"))
-        assertEquals("Viewer", TeamAccessRules.roleLabel("viewer"))
+        assertEquals("Guest", TeamAccessRules.roleLabel("viewer"))
+        assertEquals("Guest", TeamAccessRules.roleLabel("guest"))
+    }
+
+    @Test
+    fun joinRequestsCanOnlyAskForSongEditorTeamMemberOrGuest() {
+        assertEquals(
+            listOf("song_editor", "team_member", "viewer"),
+            TeamAccessRules.joinRequestRoles
+        )
+        assertEquals("song_editor", TeamAccessRules.normalizeRequestedRole(" SONG_EDITOR "))
+        assertEquals("viewer", TeamAccessRules.normalizeRequestedRole("viewer"))
+        assertEquals("team_member", TeamAccessRules.normalizeRequestedRole("admin"))
+        assertEquals("team_member", TeamAccessRules.normalizeRequestedRole("unknown"))
+    }
+
+    @Test
+    fun signupRoleDescriptionsExplainTheFourCoreRoles() {
+        assertTrue(TeamAccessRules.roleDescription("admin").contains("Full workspace access"))
+        assertTrue(TeamAccessRules.roleDescription("song_editor").contains("songs"))
+        assertTrue(TeamAccessRules.roleDescription("team_member").contains("rehearsals"))
+        assertTrue(TeamAccessRules.roleDescription("viewer").contains("Read-only"))
+    }
+
+    @Test
+    fun guestHasReadOnlyChatAndSharedFileAccess() {
+        assertFalse(TeamAccessRules.canParticipateInChat("viewer"))
+        assertFalse(TeamAccessRules.canManageSharedFiles("guest"))
+        assertTrue(TeamAccessRules.canParticipateInChat("team_member"))
+        assertTrue(TeamAccessRules.canParticipateInChat("song_editor"))
+        assertTrue(TeamAccessRules.canManageSharedFiles("admin"))
+        assertTrue(TeamAccessRules.canManageSharedFiles("worship_leader"))
     }
 
     @Test

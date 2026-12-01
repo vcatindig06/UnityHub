@@ -43,8 +43,13 @@ The shared components live in `app/src/main/java/com/unityhub/app/ui/components/
 | `UnityHubLabeledTextField` | Labeled form field with validation, supporting text, placeholders, keyboard options and visual transformations |
 | `UnityHubSectionDivider` | Quiet theme-aware divider between related settings groups |
 | `UnityHubConfirmDialog` | Shared confirmation dialog with destructive styling, loading state and gated dismiss/confirm actions |
-| `UnityHubAvatar` | Circular member/profile identity with photo, initials or person-icon fallback |\n| `UnityHubListItem` | Consistent one/two-line list row with optional leading and trailing slots |\n| `UnityHubActionRow` | Touch-friendly icon-and-label secondary or destructive action |\n| `UnityHubSelectableCard` | Theme-aware selectable surface with explicit selected border; used for conversation selection |
-| `UnityHubStatusChip` | Compact semantic state label; used for unread notification and conversation counts |\n| `UnityHubExpandableCard` | Controlled expandable card with accessible expand/collapse action and optional leading slot |
+| `UnityHubAvatar` | Circular member/profile identity with photo, initials or person-icon fallback |
+| `UnityHubListItem` | Consistent one/two-line list row with optional leading and trailing slots |
+| `UnityHubActionRow` | Touch-friendly icon-and-label secondary or destructive action |
+| `UnityHubSelectableCard` | Theme-aware selectable surface with explicit selected border; used for conversation selection |
+| `UnityHubExpandableCard` | Controlled expandable card with accessible expand/collapse action and optional leading slot |
+| `UnityHubProgressIndicator` | Labeled, bounded progress display for onboarding and team coverage |
+| `UnityHubChecklistItem` | Accessible completed/incomplete row with a contextual next action |
 | `UnityHubSpacing` | Shared spacing tokens |
 | `UnityHubFeedbackTone` | Semantic feedback tone enum |
 
@@ -141,10 +146,10 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 ## 13. Calendar, service planning and tasks
 
 - Month/week/day/agenda calendars, event detail/editor, RSVP and attendance.
-- Service plans use shared section headers, search fields, status/view filter chips, service cards, status chips, inline error feedback, loading and empty states.
+- Service plans use shared section headers, search fields, status/view filter chips, service cards, status chips, inline error feedback, loading and empty states. Refresh requests are serialized, load failures with no cached records use a retry state instead of a false 'no services' message, and calendar-mode filters remain horizontally scrollable.
 - Service calendar day cards use shared surfaces and semantic status chips; selected-day empty states use the shared surface pattern.
 - Service detail uses shared offline/read-only surfaces, notes cards, run-sheet summary surfaces, setlist item cards, loading and permission-aware empty states. Team assignment sections use shared section headers, surface cards, semantic response chips, loading/empty/error feedback and shared ministry-role filter chips while retaining offline snapshots and assignment actions. Rehearsal list/calendar filters, cards, retry feedback and empty/loading states use the same shared component library.
-- Service plans, run sheets, templates, rehearsal schedules and assignment views retain their existing scheduling, editing, attendance and assignment behavior.
+- Service plans, run sheets, templates, rehearsal schedules and assignment views retain their existing scheduling, editing, attendance and assignment behavior. Rehearsal refreshes are guarded against overlap, selected-roster requests ignore stale responses, and both calendar and list modes share filtered empty states. Rehearsal details, availability, roster summaries and attendance rows use the shared surface, status, search, filter and feedback components; invite forms display user-facing role labels.
 - Task/checklist, status, priority, due date, assignment, completion progress and history.
 - Timeline and drag/reorder patterns only where they improve the planning workflow.
 
@@ -161,6 +166,8 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 - Password visibility, confirmation and inline field validation.
 - Organization create/join, invitation acceptance and approval states.
 - Getting Started checklist, first-use guidance and contextual permission education.
+- Home Getting Started uses a reusable expandable surface, shared linear progress indicator, accessible checklist rows, completion state and retry feedback. Progress is derived from songs, setlists, service plans, rehearsals and workspace membership; task copy/actions adapt to the member's role.
+- Community Hub reuses the same labeled progress component for ministry coverage, and uses shared metric/surface cards, filter chips, status chips and loading/empty/error feedback.
 - Profile, security, privacy, session, connected account, data export and deletion settings.
 
 ## 16. Settings and preferences
@@ -208,9 +215,10 @@ Existing branding remains in `UnityHubBranding.kt`: logo mark, wordmark and bran
 | Home | Section headers, metric cards, shared service/assignment surface cards, semantic response and service-status chips, loading/empty/error feedback, pull-to-refresh |
 | Songs / Setlists | Shared search field, reusable filter chips, surface cards, semantic offline status surface, inline error feedback with retry, shared loading/empty states, permission-aware Add Song empty-state action |
 | Services / Rehearsals | Shared service surfaces/status, search, view/status filters, empty/loading/error feedback, standard create/edit fields and shared copy confirmations |
-| Team | Shared member/position surfaces, role and ownership status chips, search, position/sort filters, ownership-transfer surface, join-request section and empty state, loading/error feedback, validated position fields and role/removal confirmations |
+| Team | Shared member surfaces with explicit profile/manage actions, role and ownership status chips, name/role/position search and combined role/position filters, sort chips, role-aware access descriptions, ownership-transfer surface, join requests, loading/error feedback, validated position fields and role/removal confirmations |
 | Team Chat | Shared selectable conversation cards, list rows, unread count chips, message states, loading/empty/error feedback, composer and touch-friendly actions |
-| Community / Shared files | Search, category filters, file cards, upload progress, preview and confirmation |
+| Community Hub | Shared metric and surface cards, ministry coverage progress, semantic coverage chips, horizontally scrollable 48 dp period filters, participation summaries, service cards, loading/empty/error feedback and pull-to-refresh |
+| Shared files | Search, category filters, file cards, upload progress, preview and confirmation |
 | Notifications | Shared bordered surface cards, semantic unread chips, filter chips, inline errors, loading and empty states |
 | Profile | Shared profile surfaces, section headers/dividers, role and ministry-position chips, social-link list rows, contribution metric cards, activity filters, loading/error/empty states and profile edit actions |
 | Settings / Account | Fields, toggles, selectors, section headers and destructive confirmation |

@@ -42,7 +42,8 @@ data class OrganizationJoinRequestDto(
     @SerialName("requester_display_name") val requesterDisplayName: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("reviewed_by") val reviewedBy: String? = null,
-    @SerialName("reviewed_at") val reviewedAt: String? = null
+    @SerialName("reviewed_at") val reviewedAt: String? = null,
+    @SerialName("requested_role") val requestedRole: String = "team_member"
 )
 
 @Serializable
@@ -53,7 +54,8 @@ private data class CreateOrganizationParams(
 @Serializable
 private data class RequestToJoinParams(
     @SerialName("p_organization_id") val organizationId: String,
-    @SerialName("p_message") val message: String
+    @SerialName("p_message") val message: String,
+    @SerialName("p_requested_role") val requestedRole: String
 )
 
 @Serializable
@@ -149,23 +151,31 @@ class OrganizationRepository(
         )
     }
 
-    suspend fun requestToJoin(organizationId: String) {
+    suspend fun requestToJoin(organizationId: String, requestedRole: String) {
+        require(organizationId.isNotBlank()) { "Choose a valid church or team." }
         client.postgrest.rpc(
             "request_to_join",
             RequestToJoinParams(
                 organizationId = organizationId,
-                message = ""
+                message = "",
+                requestedRole = TeamAccessRules.normalizeRequestedRole(requestedRole)
             )
         )
     }
 
-    suspend fun reviewJoinRequest(requestId: String, approve: Boolean) {
+    suspend fun reviewJoinRequest(
+        requestId: String,
+        approve: Boolean,
+        assignedRole: String = "team_member"
+    ) {
+        require(requestId.isNotBlank()) { "Choose a valid join request." }
+        val safeRole = TeamAccessRules.normalizeRequestedRole(assignedRole)
         client.postgrest.rpc(
             "review_join_request",
             ReviewJoinRequestParams(
                 requestId = requestId,
                 approve = approve,
-                role = "team_member"
+                role = safeRole
             )
         )
     }

@@ -127,6 +127,7 @@ fun ServicePlanningScreen(
     var plans by remember { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var selectedPlan by remember { mutableStateOf<ServicePlanDto?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var reloadInProgress by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
@@ -171,6 +172,8 @@ fun ServicePlanningScreen(
     }
 
     fun reload() {
+        if (reloadInProgress) return
+        reloadInProgress = true
         scope.launch {
             loading = true
             error = ""
@@ -214,6 +217,7 @@ fun ServicePlanningScreen(
                 error = "The saved service plans could not be opened on this device."
             } finally {
                 loading = false
+                reloadInProgress = false
             }
         }
     }
@@ -488,7 +492,7 @@ fun ServicePlanningScreen(
                         }
                     }
                 }
-                if (error.isNotBlank() && !editorOpen) {
+                if (error.isNotBlank() && !editorOpen && plans.isNotEmpty()) {
                     UnityHubInlineFeedback(
                         message = error,
                         tone = UnityHubFeedbackTone.Error
@@ -534,13 +538,23 @@ fun ServicePlanningScreen(
                     centered = true
                 )
             }
-        } else if (plans.isEmpty()) {
+        } else if (plans.isEmpty() && error.isBlank()) {
             item {
                 UnityHubEmptyState(
                     title = "No services planned",
                     description = if (canManage) "Create a service to get started."
                     else "A team leader can create a service plan.",
                     centered = false
+                )
+            }
+        } else if (plans.isEmpty()) {
+            item {
+                UnityHubEmptyState(
+                    title = "Services could not be loaded",
+                    description = error,
+                    actionLabel = if (!offlineOnly) "Retry" else null,
+                    centered = false,
+                    onAction = if (!offlineOnly) ::reload else null
                 )
             }
         } else {
@@ -567,7 +581,10 @@ fun ServicePlanningScreen(
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     UnityHubFilterChip(selected = calendarView == "month", onClick = { calendarView = "month" }, label = "Month")
                     UnityHubFilterChip(selected = calendarView == "week", onClick = { calendarView = "week" }, label = "Week")
                     UnityHubFilterChip(selected = calendarView == "list", onClick = { calendarView = "list" }, label = "List")
@@ -607,7 +624,7 @@ fun ServicePlanningScreen(
 
         item {
             if (!offlineOnly) {
-                TextButton(onClick = { reload() }, enabled = !loading) {
+                TextButton(onClick = { reload() }, enabled = !loading && !saving) {
                     Text(if (usingOfflineCopy) "Retry online sync" else "Refresh services")
                 }
             } else {

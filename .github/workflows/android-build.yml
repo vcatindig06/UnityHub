@@ -52,34 +52,48 @@ jobs:
 
       - name: Confirm Supabase build configuration
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || vars.SUPABASE_PUBLISHABLE_KEY }}
         shell: bash
         run: |
-          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
-            if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-              echo "::warning::Supabase secrets are unavailable to this pull request. The APK will compile with empty Supabase settings."
-            else
-              echo "::error::Missing GitHub Actions secrets SUPABASE_URL and/or SUPABASE_PUBLISHABLE_KEY."
-              exit 1
-            fi
+          set -euo pipefail
+
+          config_value() {
+            local name="$1"
+            awk -F= -v key="$name" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' supabase-config.properties 2>/dev/null || true
+          }
+
+          EFFECTIVE_SUPABASE_URL="${SUPABASE_URL:-$(config_value SUPABASE_URL)}"
+          EFFECTIVE_SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-$(config_value SUPABASE_PUBLISHABLE_KEY)}"
+
+          if [[ -z "$EFFECTIVE_SUPABASE_URL" || -z "$EFFECTIVE_SUPABASE_PUBLISHABLE_KEY" ]]; then
+            echo "::error::Supabase Android client configuration is incomplete. Add the public URL and publishable key to supabase-config.properties or the SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY Actions variables."
+            exit 1
           fi
+
+          if [[ "$EFFECTIVE_SUPABASE_PUBLISHABLE_KEY" != sb_publishable_* &&
+                "$EFFECTIVE_SUPABASE_PUBLISHABLE_KEY" != eyJ* ]]; then
+            echo "::error::The Android app requires a Supabase publishable key (sb_publishable_...) or legacy anon key. Never use a secret/service_role key in a mobile app."
+            exit 1
+          fi
+
+          echo "Supabase Android client configuration is present."
 
       - name: Prepare stable UnityHub update signing key
         id: prepare-update-signing
         shell: bash
         env:
-          UNITYHUB_KEYSTORE_BASE64: ${{ secrets.UNITYHUB_KEYSTORE_BASE64 }}
-          UNITYHUB_KEYSTORE_PASSWORD: ${{ secrets.UNITYHUB_KEYSTORE_PASSWORD }}
-          UNITYHUB_KEY_ALIAS: ${{ secrets.UNITYHUB_KEY_ALIAS }}
-          UNITYHUB_KEY_PASSWORD: ${{ secrets.UNITYHUB_KEY_PASSWORD }}
+          UNITYHUB_KEYSTORE_BASE64: ${{ secrets.UNITYHUB_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
+          UNITYHUB_KEYSTORE_PASSWORD: ${{ secrets.UNITYHUB_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          UNITYHUB_KEY_ALIAS: ${{ secrets.UNITYHUB_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          UNITYHUB_KEY_PASSWORD: ${{ secrets.UNITYHUB_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [[ -z "$UNITYHUB_KEYSTORE_BASE64" ||
                 -z "$UNITYHUB_KEYSTORE_PASSWORD" ||
                 -z "$UNITYHUB_KEY_ALIAS" ||
                 -z "$UNITYHUB_KEY_PASSWORD" ]]; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Stable update-signing secrets are not configured. This build will use a temporary debug key and will not be published to the in-app update service."
+            echo "::warning::Stable update-signing secrets are not configured. Accepted names are UNITYHUB_KEYSTORE_* or the equivalent ANDROID_KEYSTORE_* secrets. This build will use a temporary debug key and will not be published to the in-app update service."
             exit 0
           fi
 
@@ -123,16 +137,16 @@ jobs:
 
       - name: Run unit tests and build debug APK
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || vars.SUPABASE_PUBLISHABLE_KEY }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FIREBASE_APPLICATION_ID: ${{ secrets.FIREBASE_APPLICATION_ID }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
           UNITYHUB_KEYSTORE_PATH: ${{ steps.prepare-update-signing.outputs.keystore_path }}
-          UNITYHUB_KEYSTORE_PASSWORD: ${{ secrets.UNITYHUB_KEYSTORE_PASSWORD }}
-          UNITYHUB_KEY_ALIAS: ${{ secrets.UNITYHUB_KEY_ALIAS }}
-          UNITYHUB_KEY_PASSWORD: ${{ secrets.UNITYHUB_KEY_PASSWORD }}
+          UNITYHUB_KEYSTORE_PASSWORD: ${{ secrets.UNITYHUB_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          UNITYHUB_KEY_ALIAS: ${{ secrets.UNITYHUB_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          UNITYHUB_KEY_PASSWORD: ${{ secrets.UNITYHUB_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew --no-daemon clean testDebugUnitTest assembleDebug
 
       - name: Upload debug APK
@@ -157,8 +171,8 @@ jobs:
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         shell: bash
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY || secrets.SUPABASE_SECRET_API_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
           STABLE_SIGNING_ENABLED: ${{ steps.prepare-update-signing.outputs.enabled }}
         run: |
           set -euo pipefail
@@ -169,10 +183,13 @@ jobs:
               echo ""
               echo "**Status:** Not published."
               echo ""
-              echo "The APK was built for testing with a temporary debug signing key. Configure all four UNITYHUB_KEYSTORE_* Actions secrets before expecting in-app updates to work."
+              echo "The APK was built for testing with a temporary debug signing key. Configure all four UNITYHUB_KEYSTORE_* secrets or their ANDROID_KEYSTORE_* aliases before expecting in-app updates to work."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::In-app publication skipped. Configure the four UNITYHUB_KEYSTORE_* secrets first; the current debug APK uses a temporary signing key."
+            echo "::warning::In-app publication skipped. Configure the four UNITYHUB_KEYSTORE_* secrets (or their ANDROID_KEYSTORE_* aliases) first; the current debug APK uses a temporary signing key."
             exit 0
+          fi
+          if [[ -z "$SUPABASE_URL" && -f "supabase-config.properties" ]]; then
+            SUPABASE_URL="$(awk -F= '$1 == "SUPABASE_URL" { sub(/^[^=]*=/, ""); print; exit }' supabase-config.properties)"
           fi
           if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_SECRET_KEY" ]]; then
             {
@@ -180,13 +197,39 @@ jobs:
               echo ""
               echo "**Status:** Not published."
               echo ""
-              echo "The persistent signing key is configured, but SUPABASE_SECRET_KEY is missing. Add the Supabase secret API key (sb_secret_...) as a GitHub Actions secret."
+              echo "The persistent signing key is configured, but the Supabase publisher key is missing. Add SUPABASE_SECRET_KEY, SUPABASE_SECRET_API_KEY, or SUPABASE_SERVICE_ROLE_KEY as a GitHub Actions secret."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::In-app publication skipped. Configure SUPABASE_SECRET_KEY as a GitHub Actions secret."
+            echo "::warning::In-app publication skipped. Configure SUPABASE_SECRET_KEY, SUPABASE_SECRET_API_KEY, or SUPABASE_SERVICE_ROLE_KEY as a GitHub Actions secret."
             exit 0
           fi
-          if [[ "$SUPABASE_SECRET_KEY" != sb_secret_* ]]; then
-            echo "::error::SUPABASE_SECRET_KEY must be a Supabase secret API key beginning with sb_secret_. Do not use a publishable key."
+          SUPABASE_AUTH_HEADERS=(-H "apikey: $SUPABASE_SECRET_KEY")
+          if [[ "$SUPABASE_SECRET_KEY" == sb_secret_* ]]; then
+            :
+          elif [[ "$SUPABASE_SECRET_KEY" == eyJ* ]]; then
+            # Backward compatibility for a legacy service_role JWT. Validate
+            # its role before using it and send it as a bearer token as well.
+            JWT_PAYLOAD_PART="$(printf '%s' "$SUPABASE_SECRET_KEY" | cut -d '.' -f 2 | tr '_-' '/+')"
+            case $((${#JWT_PAYLOAD_PART} % 4)) in
+              2) JWT_PAYLOAD_PART+="==" ;;
+              3) JWT_PAYLOAD_PART+="=" ;;
+              0) ;;
+              *) JWT_PAYLOAD_PART="" ;;
+            esac
+            JWT_PAYLOAD="$(printf '%s' "$JWT_PAYLOAD_PART" | base64 --decode 2>/dev/null || true)"
+            JWT_ROLE="$(jq -r '.role // empty' <<< "$JWT_PAYLOAD" 2>/dev/null || true)"
+            if [[ "$JWT_ROLE" != "service_role" ]]; then
+              echo "::error::SUPABASE_SERVICE_ROLE_KEY must contain a service_role JWT. Do not use an anon or publishable key."
+              exit 1
+            fi
+            SUPABASE_AUTH_HEADERS+=(-H "Authorization: Bearer $SUPABASE_SECRET_KEY")
+            echo "::warning::The update publisher is using a legacy service_role JWT. Replace it with a Supabase secret API key (sb_secret_...) when practical."
+          else
+            echo "::error::Configure SUPABASE_SECRET_KEY (sb_secret_...), SUPABASE_SECRET_API_KEY, or a legacy SUPABASE_SERVICE_ROLE_KEY. Never use a publishable key for publishing."
+            exit 1
+          fi
+
+          if [[ "$SUPABASE_URL" != https://* ]]; then
+            echo "::error::SUPABASE_URL must be the HTTPS URL of the UnityHub Supabase project."
             exit 1
           fi
 
@@ -226,7 +269,7 @@ jobs:
           }')"
           BUCKET_STATUS="$(curl -sS -o "$RUNNER_TEMP/create-bucket.json" -w '%{http_code}' \
             -X POST "$STORAGE_BASE/bucket" \
-            -H "apikey: $SUPABASE_SECRET_KEY" \
+            "${SUPABASE_AUTH_HEADERS[@]}" \
             -H "Content-Type: application/json" \
             --data "$BUCKET_BODY")"
           # Only HTTP 409 means the bucket already exists. Do not turn
@@ -235,7 +278,7 @@ jobs:
              jq -e '.code == "BucketAlreadyExists"' "$RUNNER_TEMP/create-bucket.json" > /dev/null 2>&1; then
             UPDATE_STATUS="$(curl -sS -o "$RUNNER_TEMP/update-bucket.json" -w '%{http_code}' \
               -X PUT "$STORAGE_BASE/bucket/$BUCKET" \
-              -H "apikey: $SUPABASE_SECRET_KEY" \
+              "${SUPABASE_AUTH_HEADERS[@]}" \
               -H "Content-Type: application/json" \
               --data "$BUCKET_UPDATE_BODY")"
             if [[ "$UPDATE_STATUS" != "200" && "$UPDATE_STATUS" != "201" ]]; then
@@ -251,7 +294,7 @@ jobs:
 
           APK_STATUS="$(curl -sS -o "$RUNNER_TEMP/upload-apk.json" -w '%{http_code}' \
             -X POST "$STORAGE_BASE/object/$BUCKET/$DOWNLOAD_PATH" \
-            -H "apikey: $SUPABASE_SECRET_KEY" \
+            "${SUPABASE_AUTH_HEADERS[@]}" \
             -H "Content-Type: application/vnd.android.package-archive" \
             -H "Cache-Control: public, max-age=31536000, immutable" \
             -H "x-upsert: true" \
@@ -292,7 +335,7 @@ jobs:
           # that has not finished uploading.
           MANIFEST_STATUS="$(curl -sS -o "$RUNNER_TEMP/upload-manifest.json" -w '%{http_code}' \
             -X POST "$STORAGE_BASE/object/$BUCKET/manifest.json" \
-            -H "apikey: $SUPABASE_SECRET_KEY" \
+            "${SUPABASE_AUTH_HEADERS[@]}" \
             -H "Content-Type: application/json" \
             -H "Cache-Control: public, max-age=300" \
             -H "x-upsert: true" \

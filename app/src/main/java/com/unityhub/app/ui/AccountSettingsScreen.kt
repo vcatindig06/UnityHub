@@ -1002,7 +1002,7 @@ private fun SettingsSection(
     content: @Composable () -> Unit
 ) {
     var expanded by rememberSaveable(title) {
-        mutableStateOf(title == "ACCOUNT MANAGEMENT")
+        mutableStateOf(false)
     }
     UnityHubExpandableCard(
         title = title,
