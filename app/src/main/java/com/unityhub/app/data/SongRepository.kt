@@ -195,10 +195,11 @@ class SongRepository(private val client: SupabaseClient) {
     suspend fun updatePracticeReference(
         organizationId: String,
         songId: String,
+        userId: String,
         referenceAudioPath: String?,
         referenceYoutubeUrl: String?
     ) {
-        require(organizationId.isNotBlank() && songId.isNotBlank())
+        require(organizationId.isNotBlank() && songId.isNotBlank() && userId.isNotBlank())
         val normalizedYoutubeUrl = referenceYoutubeUrl?.trim()?.takeIf(String::isNotBlank)
         require(normalizedYoutubeUrl == null || SongPracticeRules.youtubeVideoId(normalizedYoutubeUrl) != null) {
             "Enter a valid YouTube video link."
@@ -206,6 +207,7 @@ class SongRepository(private val client: SupabaseClient) {
         val updated = client.from("songs").update({
             set("reference_audio_path", referenceAudioPath?.takeIf(String::isNotBlank))
             set("reference_youtube_url", normalizedYoutubeUrl)
+            set("updated_by", userId)
         }) {
             select()
             filter {
@@ -216,11 +218,12 @@ class SongRepository(private val client: SupabaseClient) {
         check(updated.isNotEmpty()) { "The song practice reference could not be saved." }
     }
 
-    suspend fun updateSongTempo(organizationId: String, songId: String, tempo: Int) {
-        require(organizationId.isNotBlank() && songId.isNotBlank())
+    suspend fun updateSongTempo(organizationId: String, songId: String, userId: String, tempo: Int) {
+        require(organizationId.isNotBlank() && songId.isNotBlank() && userId.isNotBlank())
         require(tempo in 20..300) { "Tempo must be between 20 and 300 BPM." }
         val updated = client.from("songs").update({
             set("tempo", tempo)
+            set("updated_by", userId)
         }) {
             select()
             filter {
