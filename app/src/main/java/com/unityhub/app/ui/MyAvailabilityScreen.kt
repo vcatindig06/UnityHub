@@ -373,7 +373,7 @@ fun MyAvailabilityScreen(
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(block.title.ifBlank { block.status.replaceFirstChar(Char::uppercase) }, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                     Text(
-                                        (if (block.userId == userId) "You" else memberNames[block.userId] ?: "Team member") + " · " + formatAvailabilityTime(block.startsAt, zone),
+                                        (if (block.userId == userId) "You" else memberNames[block.userId] ?: "Team member") + " · " + formatAvailabilityTime(block, selectedDate, zone),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -563,7 +563,35 @@ private fun String.toAvailabilityState(): UnityHubAvailabilityState = when (lowe
     else -> UnityHubAvailabilityState.NotSet
 }
 
-private fun formatAvailabilityTime(value: String, zone: ZoneId): String =
-    runCatching {
-        Instant.parse(value).atZone(zone).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
-    }.getOrDefault(value)
+private fun formatAvailabilityTime(
+    block: MemberAvailabilityBlockDto,
+    day: LocalDate,
+    zone: ZoneId
+): String = runCatching {
+    if (block.isAllDay) {
+        "All day"
+    } else {
+        val segment = CommunityCalendarRules.availabilityBlockDaySegment(block, day, zone)
+            ?: return@runCatching "Time unavailable"
+        val start = Instant.parse(block.startsAt).atZone(zone)
+        val end = Instant.parse(block.endsAt).atZone(zone)
+        val formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+        val startLabel = start.format(formatter)
+        val endLabel = if (end.toLocalTime() == LocalTime.MIDNIGHT) {
+            "midnight"
+        } else {
+            end.format(formatter)
+        }
+
+        when (segment) {
+            com.unityhub.app.data.AvailabilityBlockDaySegment.SINGLE_DAY ->
+                "$startLabel – $endLabel"
+            com.unityhub.app.data.AvailabilityBlockDaySegment.START ->
+                "Starts $startLabel · continues"
+            com.unityhub.app.data.AvailabilityBlockDaySegment.CONTINUATION ->
+                "Continues all day"
+            com.unityhub.app.data.AvailabilityBlockDaySegment.END ->
+                "Continues · ends $endLabel"
+        }
+    }
+}.getOrDefault("Time unavailable")
