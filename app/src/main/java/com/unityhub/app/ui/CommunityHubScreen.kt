@@ -98,11 +98,11 @@ fun CommunityHubScreen(
     var hasLoadedSnapshot by remember { mutableStateOf(false) }
     var loadingError by remember { mutableStateOf("") }
 
-    fun refresh(showIndicator: Boolean = false) {
+    fun refresh() {
         if (refreshInProgress) return
         refreshInProgress = true
         scope.launch {
-            refreshing = showIndicator
+            refreshing = true
             loading = true
             loadingError = ""
             try {
@@ -146,7 +146,7 @@ fun CommunityHubScreen(
     val assignedPositionIds = remember(memberPositions, activeMemberIds, existingPositionIds) {
         CommunityHubRules.coveredPositionIds(activeMemberIds, existingPositionIds, memberPositions)
     }
-    val teamSize = if (members.isEmpty()) memberCount else members.size
+    val teamSize = if (hasLoadedSnapshot) members.size else memberCount
     val unassignedMembers = (teamSize - assignedMemberIds.size).coerceAtLeast(0)
     val servicesById = remember(serviceAssignments) { serviceAssignments.groupBy { it.servicePlan.id } }
     val upcomingServiceIds = remember(upcomingServices) { upcomingServices.map { it.id }.toSet() }
@@ -157,7 +157,7 @@ fun CommunityHubScreen(
 
     PullToRefreshBox(
         isRefreshing = refreshing,
-        onRefresh = { refresh(showIndicator = true) },
+        onRefresh = { refresh() },
         modifier = modifier.fillMaxSize()
     ) {
         LazyColumn(
