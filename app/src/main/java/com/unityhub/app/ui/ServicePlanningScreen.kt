@@ -1622,11 +1622,14 @@ private fun ServiceRehearsalPreparationSection(
                             }
                             if (rosterSummaryAvailable) {
                                 val assignments = assignmentsByRehearsal[rehearsal.id].orEmpty()
-                                val available = assignments.count { it.responseStatus == "available" }
-                                val unavailable = assignments.count { it.responseStatus == "unavailable" }
-                                val awaiting = assignments.size - available - unavailable
+                                val summary = ServiceRehearsalPreparationRules.summarizeRoster(assignments)
+                                val rosterLabel = if (rehearsal.status == "completed") {
+                                    "${summary.invited} invited · ${summary.attended} attended · ${summary.absent} absent · ${summary.awaiting} not recorded"
+                                } else {
+                                    "${summary.invited} invited · ${summary.available} available · ${summary.unavailable} unavailable · ${summary.awaiting} awaiting"
+                                }
                                 Text(
-                                    "${assignments.size} invited · $available available · $unavailable unavailable · $awaiting awaiting",
+                                    rosterLabel,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
