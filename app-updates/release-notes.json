@@ -1,9 +1,20 @@
 {
   "schemaVersion": 1,
-  "latestVersionCode": 69,
-  "latestVersionName": "0.69.0",
+  "latestVersionCode": 70,
+  "latestVersionName": "0.70.0",
   "minimumSupportedVersionCode": 1,
   "releases": [
+    {
+      "versionCode": 70,
+      "versionName": "0.70.0",
+      "releasedAt": "2026-12-01",
+      "summary": "Complete role-based shared Files permissions and strengthen team collaboration controls.",
+      "changes": [
+        "Allow Administrators to rename and delete any shared team file while collaborative members can manage only their own uploads.",
+        "Keep Guests read-only and enforce file actions through the existing Supabase row-level security and Storage policies.",
+        "Strengthen role-aware offline response handling and Team Chat owner and moderator permissions."
+      ]
+    },
     {
       "versionCode": 69,
       "versionName": "0.69.0",
