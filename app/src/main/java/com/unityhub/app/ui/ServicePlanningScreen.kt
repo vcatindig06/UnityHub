@@ -142,6 +142,9 @@ fun ServicePlanningScreen(
     var rehearsalsOpen by rememberSaveable { mutableStateOf(false) }
     var createLinkedRehearsalServicePlanId by remember { mutableStateOf<String?>(null) }
     var createLinkedRehearsalRequestId by remember { mutableStateOf(0) }
+    var openLinkedRehearsalId by remember { mutableStateOf<String?>(null) }
+    var openLinkedRehearsalRequestId by remember { mutableStateOf<String?>(null) }
+    var openLinkedRehearsalRequestCounter by remember { mutableStateOf(0) }
     var editingPlan by remember { mutableStateOf<ServicePlanDto?>(null) }
     var hasLoadedPlans by remember { mutableStateOf(false) }
     var consumedNavigationRequestId by remember { mutableStateOf<String?>(null) }
@@ -252,9 +255,16 @@ fun ServicePlanningScreen(
             userId = userId,
             role = role,
             onBack = { rehearsalsOpen = false },
-            openRehearsalId = openRehearsalId,
-            openRehearsalRequestId = openRehearsalRequestId,
-            onOpenRehearsalHandled = onOpenRehearsalHandled,
+            openRehearsalId = openLinkedRehearsalId ?: openRehearsalId,
+            openRehearsalRequestId = openLinkedRehearsalRequestId ?: openRehearsalRequestId,
+            onOpenRehearsalHandled = {
+                if (openLinkedRehearsalRequestId != null) {
+                    openLinkedRehearsalId = null
+                    openLinkedRehearsalRequestId = null
+                } else {
+                    onOpenRehearsalHandled()
+                }
+            },
             createForServicePlanId = createLinkedRehearsalServicePlanId,
             createRequestId = createLinkedRehearsalRequestId,
             onCreateRequestHandled = { createLinkedRehearsalServicePlanId = null },
@@ -333,6 +343,12 @@ fun ServicePlanningScreen(
             onScheduleRehearsal = { servicePlanId ->
                 createLinkedRehearsalServicePlanId = servicePlanId
                 createLinkedRehearsalRequestId += 1
+                rehearsalsOpen = true
+            },
+            onOpenRehearsal = { rehearsalId ->
+                openLinkedRehearsalId = rehearsalId
+                openLinkedRehearsalRequestCounter += 1
+                openLinkedRehearsalRequestId = "service-plan-rehearsal-$openLinkedRehearsalRequestCounter"
                 rehearsalsOpen = true
             },
             onEditPlan = {
@@ -772,6 +788,7 @@ private fun ServicePlanDetailScreen(
     onBack: () -> Unit,
     onEditPlan: () -> Unit,
     onScheduleRehearsal: (String) -> Unit,
+    onOpenRehearsal: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
@@ -1278,10 +1295,7 @@ private fun ServicePlanDetailScreen(
                     currentStatus != "completed" && currentStatus != "cancelled",
                 offlineCopy = usingOfflineCopy || offlineOnly,
                 onSchedule = { onScheduleRehearsal(plan.id) },
-                onOpen = { rehearsal ->
-                    // The parent route resolves the linked service when opening a rehearsal.
-                    onScheduleRehearsal("open:${rehearsal.id}")
-                }
+                onOpen = { rehearsal -> onOpenRehearsal(rehearsal.id) }
             )
         }
 
