@@ -24,7 +24,7 @@ object SongPracticeRules {
                     firstLineIndex = index
                 )
             }
-            previousSection = section
+            if (section != null) previousSection = section
         }
         return result
     }
