@@ -3,6 +3,8 @@ package com.unityhub.app.ui
 import com.unityhub.app.ui.components.UnityHubEmptyState
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
@@ -175,6 +178,15 @@ fun RehearsalCalendarContent(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RehearsalStatusLegendItem("Scheduled", rehearsalStatusColor("scheduled"))
+            RehearsalStatusLegendItem("Completed", rehearsalStatusColor("completed"))
+            RehearsalStatusLegendItem("Cancelled", rehearsalStatusColor("cancelled"))
+        }
     }
 }
 
@@ -206,11 +218,16 @@ private fun RehearsalMonthCalendarDayCell(
         1 -> "1 rehearsal"
         else -> "${day.rehearsals.size} rehearsals"
     }
+    val dayStatuses = day.rehearsals.map { it.status }.distinct()
+    val statusDescription = dayStatuses.joinToString(", ") { rehearsalStatusLabel(it) }
 
     Surface(
         onClick = onClick,
         modifier = modifier.semantics {
-            this.contentDescription = "$dateDescription, $rehearsalCountDescription"
+            this.contentDescription = listOf(
+                "$dateDescription, $rehearsalCountDescription",
+                statusDescription.takeIf(String::isNotBlank)?.let { "Statuses: $it" }
+            ).filterNotNull().joinToString(", ")
             this.selected = selected
         },
         shape = RoundedCornerShape(10.dp),
@@ -232,9 +249,51 @@ private fun RehearsalMonthCalendarDayCell(
                         MaterialTheme.colorScheme.primary
                     }
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    dayStatuses.take(3).forEach { status ->
+                        Surface(
+                            modifier = Modifier.size(5.dp),
+                            shape = CircleShape,
+                            color = rehearsalStatusColor(status)
+                        ) {}
+                    }
+                }
             } else {
                 Box(Modifier.size(12.dp))
             }
         }
     }
+}
+
+@Composable
+private fun RehearsalStatusLegendItem(
+    label: String,
+    color: androidx.compose.ui.graphics.Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Surface(Modifier.size(7.dp), shape = CircleShape, color = color) {}
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun rehearsalStatusLabel(status: String): String = when (status) {
+    "scheduled" -> "Scheduled"
+    "completed" -> "Completed"
+    "cancelled" -> "Cancelled"
+    else -> "Other"
+}
+
+@Composable
+private fun rehearsalStatusColor(status: String): androidx.compose.ui.graphics.Color = when (status) {
+    "scheduled" -> MaterialTheme.colorScheme.primary
+    "completed" -> MaterialTheme.colorScheme.secondary
+    "cancelled" -> MaterialTheme.colorScheme.error
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
