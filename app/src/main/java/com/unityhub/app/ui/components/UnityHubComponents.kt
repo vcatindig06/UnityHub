@@ -33,6 +33,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -512,6 +513,35 @@ fun UnityHubFilterChip(
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
         label = { Text(label) }
+    )
+}
+
+/** Theme-aware color family for section navigation chips. */
+enum class UnityHubSectionTone {
+    Primary,
+    Secondary,
+    Tertiary
+}
+
+/** Colored, accessible chip for jumping between song chart sections. */
+@Composable
+fun UnityHubSectionChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: UnityHubSectionTone = UnityHubSectionTone.Primary
+) {
+    val container = when (tone) {
+        UnityHubSectionTone.Primary -> MaterialTheme.colorScheme.primaryContainer
+        UnityHubSectionTone.Secondary -> MaterialTheme.colorScheme.secondaryContainer
+        UnityHubSectionTone.Tertiary -> MaterialTheme.colorScheme.tertiaryContainer
+    }
+    FilterChip(
+        selected = false,
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 40.dp),
+        label = { Text(label) },
+        colors = FilterChipDefaults.filterChipColors(containerColor = container)
     )
 }
 
