@@ -169,6 +169,6 @@ Code review found and corrected two consistency/reliability issues:
 - Setlist drag reorder was optimistic. If the repository write failed, the reordered list remained visible even though the server had not accepted it. The failure path now restores the original server-confirmed order before showing the error.
 - Completed service plans used the Success semantic in list cards but Warning in calendar cards/markers. Completed now consistently uses Success in both locations; Cancelled remains Error and Draft remains Neutral.
 
-A dedicated [Setlist & Services QA checklist](SONG_PRACTICE_QA.md) covers physical-device checks for drag/drop, reorder failure recovery, setlist management, service calendar navigation, status semantics, offline safety, rehearsal roles, Back navigation, and accessibility. (The checklist is stored at `docs/SETLIST_SERVICES_QA.md`.)
+A dedicated [Setlist & Services QA checklist](SETLIST_SERVICES_QA.md) covers physical-device checks for drag/drop, reorder failure recovery, setlist management, service calendar navigation, status semantics, offline safety, rehearsal roles, Back navigation, and accessibility. (The checklist is stored at `docs/SETLIST_SERVICES_QA.md`.)
 
 These are code-level fixes only. Latest Android CI must pass after the changes, and physical-device verification remains outstanding. No production migration, merge, stable update publication, or release was performed.
