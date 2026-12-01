@@ -1031,7 +1031,7 @@ fun TeamChatScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text("📌")
                             Text(pinnedMessage.content.ifBlank { "Attachment" }, modifier = Modifier.weight(1f),
                                 maxLines = 2, style = MaterialTheme.typography.bodySmall)
                         }
@@ -1977,7 +1977,7 @@ private fun TeamChatMessageBubble(
                                 onClick = { showEmojiPicker = true },
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 0.dp),
                                 modifier = Modifier.heightIn(min = 32.dp)
-                            ) { Text("+", fontWeight = FontWeight.Bold) }
+                            ) { Text("+") }
                         }
                     }
                 }
