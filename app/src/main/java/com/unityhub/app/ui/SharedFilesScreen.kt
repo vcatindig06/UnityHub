@@ -228,6 +228,7 @@ fun SharedFilesScreen(
 
     fun saveFileChanges() {
         val file = editingFile ?: return
+        if (!TeamAccessRules.canManageSharedFile(role, file.uploaderId, userId)) return
         scope.launch {
             savingFile = true
             errorMessage = ""
@@ -254,6 +255,7 @@ fun SharedFilesScreen(
 
     fun deletePendingFile() {
         val file = pendingDelete ?: return
+        if (!TeamAccessRules.canManageSharedFile(role, file.uploaderId, userId)) return
         scope.launch {
             deletingFileId = file.id
             errorMessage = ""
@@ -508,7 +510,8 @@ fun SharedFilesScreen(
                                 }
                             },
                             trailingContent = {
-                                if (canManageFiles && SharedFilePreviewRules.canManage(file, userId)) {
+                                if (TeamAccessRules.canManageSharedFile(role, file.uploaderId, userId) &&
+                                    SharedFilePreviewRules.canManage(file, userId)) {
                                     Box {
                                         IconButton(onClick = { fileMenuId = file.id }) {
                                             Icon(
