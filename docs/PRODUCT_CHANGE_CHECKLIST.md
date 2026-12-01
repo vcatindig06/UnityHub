@@ -241,7 +241,7 @@
 | M9 — Legal & Policies | Apache-2.0, Terms, Notice, in-app legal viewer | Implemented in PR #74; Terms remain a legal-review draft | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M10 — Release QA | RLS review, migration verification, accessibility, physical-device QA, debug artifact, legal review | **Release held by product owner.** Staging RLS and physical-device QA remain blocked; no production migration | [QA notes](RELEASE_QA_NOTES.md) |
 | M11 — Community calendar correctness | Multi-day availability, month-edge overlap, exclusive-end date semantics, timezone-safe validation | Implemented with automated regression tests; Android CI passed | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
-| M12 — Community offline read reliability | Account-scoped church, public-event and personal-availability snapshots; cache expiry; stale-data labels; safe online-only writes and RSVP reconciliation | Implemented; combined Android CI run #768 passed; physical-device offline/reconnect QA pending | [Offline behavior](OFFLINE_RESPONSES.md) |
+| M12 — Community offline read reliability | Account-scoped church, public-event and personal-availability snapshots; cache expiry; stale-data labels; safe online-only writes and RSVP reconciliation | Implemented; combined Android CI run #777 passed; physical-device offline/reconnect QA pending | [Offline behavior](OFFLINE_RESPONSES.md) |
 
 ### Milestone notes
 
@@ -261,7 +261,7 @@
 - [x] Unit tests and debug APK assembly passed.
 - [x] Workspace navigation Compose UI tests passed on the Android emulator.
 - [x] Debug APK artifact `unityhub-debug-apk` uploaded to the workflow run.
-- [ ] Run behavioral pgTAP tests for community RLS on an isolated Supabase development branch.
+- [ ] Run behavioral pgTAP tests for community RLS on an isolated Supabase development branch (awaiting owner approval for branch compute cost).
 - [ ] Run the new community migration in staging; do not apply it to production as part of this milestone.
 - [ ] Verify splash, YouTube 152-4 behavior, audible metronome timing, PrintManager preview, availability, event RSVP, and setlist drag/tap on a physical Android device.
 - [ ] Complete final legal review and the resolved/transitive open-source notice inventory.
@@ -269,10 +269,10 @@
 See [docs/RELEASE_QA_NOTES.md](RELEASE_QA_NOTES.md) for the production database snapshot, advisor findings, and staging approval requirement.
 
 
-- 2026-12-01 — M12 Events slice: added a seven-day user-and-organization-scoped read snapshot for published organization-wide events only. Drafts, leader-only events, cancelled/archived events, and RSVP records are excluded. Events remain visible from cache while refreshing and are labeled with the last successful refresh time. RSVP writes remain online-only; after an interrupted write, the app re-reads the user's RSVP to reconcile whether the server committed it before reporting failure. Added cache-boundary unit tests; the latest workflow for this slice is pending. Release remains held.
+- 2026-12-01 — M12 Events slice: added a seven-day user-and-organization-scoped read snapshot for published organization-wide events only. Drafts, leader-only events, cancelled/archived events, and RSVP records are excluded. Events remain visible from cache while refreshing and are labeled with the last successful refresh time. RSVP writes remain online-only; after an interrupted write, the app re-reads the user's RSVP to reconcile whether the server committed it before reporting failure. Added cache-boundary unit tests; the combined Android CI run #777 passed. Release remains held.
 
 
-- 2026-12-01 — M12 Availability slice: added a seven-day snapshot scoped to the signed-in user, organization, and displayed month. The cache stores only blocks owned by the signed-in user; team-member availability, member names, leave requests, reasons, handoff notes, and reviewer notes are excluded. Offline UI labels the copy and explains which information requires a connection. Availability changes and leave actions remain online-only. Automated cache privacy tests added; combined Android CI pending.
+- 2026-12-01 — M12 Availability slice: added a seven-day snapshot scoped to the signed-in user, organization, and displayed month. The cache stores only blocks owned by the signed-in user; team-member availability, member names, leave requests, reasons, handoff notes, and reviewer notes are excluded. Offline UI labels the copy and explains which information requires a connection. Availability changes and leave actions remain online-only. Automated cache privacy tests added; combined Android CI run #777 passed.
 
 
 | M13 — Community authorization regression guardrails | pgTAP assertions for RLS enablement, grants, membership scoping, audience/lifecycle checks, owner-only writes, reviewer identity, and cross-organization row movement | 17 policy-expression assertions added (44 total); requires isolated staging execution; no production migration | [Community RLS tests](../supabase/tests/community_rls.test.sql) |
@@ -283,15 +283,31 @@ See [docs/RELEASE_QA_NOTES.md](RELEASE_QA_NOTES.md) for the production database 
 - 2026-12-01 — M12 combined Android CI validated on run [46640505314](https://github.com/vcatindig06/UnityHub/actions/runs/46640505314) at PR head `5778448bfe8be579cf1d9fb71e5742456e5aa3c4`; unit tests, debug APK assembly, workspace navigation Compose emulator tests, and artifact upload passed. Debug artifact: [unityhub-debug-apk](https://api.github.com/repos/vcatindig06/UnityHub/actions/artifacts/15484498713/zip). Release remains held.
 
 
-| M14 — Test-build provenance | Embed source branch, commit, workflow run, and build channel in debug APKs; show provenance in Account → About; document safe PR artifact installation | Implemented in PR #74; Android CI validation pending | [Build workflow](../.github/workflows/android-build.yml) |
+| M14 — Test-build provenance | Embed source branch, commit, workflow run, and build channel in debug APKs; show provenance in Account → About; document safe PR artifact installation | Implemented in PR #74; Android CI run #777 passed | [Build workflow](../.github/workflows/android-build.yml) |
 
 ### M14 — Test-build provenance
 
 - 2026-12-01 — Added non-secret build provenance fields to debug APKs. GitHub Actions passes the PR source SHA/ref and run number into Gradle; Account → About exposes them only in debug builds. The screen explicitly explains that PR artifacts are not published to the normal in-app update channel. Added a documented artifact-install and signing-mismatch safety procedure. No app version bump, update publication, production migration, or PR merge was performed.
 
 
-| M15 — Isolated in-app test update channel | Separate Supabase Storage bucket for PR builds, monotonic test version codes, build-channel-aware manifest lookup, cache-busted manifest checks, and verified in-app updates between PR commits | Implemented in PR #74; workflow publication and device update test pending | [Update workflow](../.github/workflows/android-build.yml) |
+| M15 — Isolated in-app test update channel | Separate Supabase Storage bucket for PR builds, monotonic test version codes, build-channel-aware manifest lookup, cache-busted manifest checks, and verified in-app updates between PR commits | Implemented in PR #74; isolated test-channel publication verified by Android CI run #777; on-device update test pending | [Update workflow](../.github/workflows/android-build.yml) |
 
 ### M15 — Isolated in-app test update channel
 
-- 2026-12-01 — Added a test-only update channel using `unityhub-updates-test`; stable installations continue to read only `unityhub-updates`. PR builds use version codes derived from the CI run number (100000 + run number) and version names suffixed with the run number, ensuring each test build is newer than the prior test build without changing the production version. The test publisher uploads the signed APK first and the cache-limited manifest last, then fetches the manifest back and verifies its version. The Android client selects the bucket from a non-secret BuildConfig channel and cache-busts manifest reads. The persistent signing key is present in the latest PR build; availability/validity of the Supabase publisher secret and test-bucket upload remain to be confirmed by the new CI run. No production manifest or SQL migration is changed.
+- 2026-12-01 — Added a test-only update channel using `unityhub-updates-test`; stable installations continue to read only `unityhub-updates`. PR builds use version codes derived from the CI run number (100000 + run number) and version names suffixed with the run number, ensuring each test build is newer than the prior test build without changing the production version. The test publisher uploads the signed APK first and the cache-limited manifest last, then fetches the manifest back and verifies its version. The Android client selects the bucket from a non-secret BuildConfig channel and cache-busts manifest reads. The persistent signing key is present in the latest PR build; the Supabase publisher secret and isolated test-bucket upload were verified by Android CI run #777. On-device update discovery/installation remains pending. No production manifest or SQL migration is changed.
+
+
+### 2026-12-01 — PR #74 combined validation refresh (head 907d64e)
+
+- [x] Latest PR head: `907d64ebe14d67f6a2a1d20e2c7c41331eaecd58` (115 commits ahead of `main`, 0 behind at validation time).
+- [x] GitHub Actions Android workflow run [46648387519](https://github.com/vcatindig06/UnityHub/actions/runs/46648387519) completed successfully.
+- [x] `testDebugUnitTest`, `assembleDebug`, workspace navigation Compose UI emulator tests, and debug artifact upload passed.
+- [x] Isolated PR test update published successfully as `0.71.0-test.777` to the `unityhub-updates-test` bucket; stable `unityhub-updates` publication was skipped as intended.
+- [x] Debug APK artifact `unityhub-debug-apk` uploaded (28,341,850 bytes; ZIP SHA-256 `7c2e491ad3b08ce2eedcc92bc308f18ec89965b9d142466e4f86982419e690d5`).
+- [ ] Run Community migration and pgTAP against an isolated staging branch. Supabase quoted branch compute at US$0.01344/hour; branch creation requires explicit owner cost approval. Production migration remains prohibited in this validation milestone.
+- [ ] Run multi-identity behavioral RLS tests and staging advisors.
+- [ ] Complete physical Android device checks (splash, metronome, YouTube, print preview, Community flows, offline/reconnect, accessibility, and setlist gestures).
+- [ ] Complete resolved/transitive dependency license inventory and jurisdiction-specific Terms review.
+- [ ] Exercise the in-app test updater on a physical device after installing the signed PR bootstrap APK.
+
+CI is green, but PR #74 remains a draft and release QA remains open until the above gates are complete. No production database migration or stable update publication was performed.
