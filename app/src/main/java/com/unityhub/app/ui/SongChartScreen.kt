@@ -82,6 +82,7 @@ fun SongChartScreen(
     song: SongDto,
     onBack: () -> Unit,
     organizationId: String = song.organizationId,
+    userId: String = "",
     canManagePracticeMedia: Boolean = false,
     onSongUpdated: (SongDto) -> Unit = {},
     onTempoSaved: (Int) -> Unit = {},
@@ -402,6 +403,7 @@ fun SongChartScreen(
         SongPracticeModeDialog(
             song = song,
             organizationId = organizationId,
+            userId = userId,
             canManage = canManagePracticeMedia,
             sections = practiceSections,
             onDismiss = { practiceModeOpen = false },
