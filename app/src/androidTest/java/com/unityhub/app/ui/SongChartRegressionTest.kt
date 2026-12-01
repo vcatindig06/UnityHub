@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -64,14 +64,13 @@ class SongChartRegressionTest {
             .assertTextContains("Amazing grace")
             .assertTextContains("G")
 
-        composeRule.onNodeWithTag("chordpro-editor")
-            .performTextClearance()
-            .performTextInput("[D]Second lyric")
+        composeRule.onNodeWithTag("chordpro-editor").performTextClearance()
+        composeRule.onNodeWithTag("chordpro-editor").performTextInput("[D]Second lyric")
 
         composeRule.onNodeWithTag("live-chart-preview")
             .assertTextContains("Second lyric")
             .assertTextContains("D")
-        composeRule.onNodeWithText("Amazing grace").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Amazing grace").assertCountEquals(0)
     }
 
     @Test
@@ -147,7 +146,7 @@ class SongChartRegressionTest {
         }
         composeRule.onNodeWithText("Second saved chart").assertIsDisplayed()
         composeRule.onNodeWithText("Second song lyric").assertIsDisplayed()
-        composeRule.onNodeWithText("First song lyric").assertDoesNotExist()
+        composeRule.onAllNodesWithText("First song lyric").assertCountEquals(0)
     }
 
     @Test
