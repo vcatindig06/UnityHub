@@ -314,6 +314,7 @@ fun ServicePlanningScreen(
             organizationId = organizationId,
             currentUserId = userId,
             canManage = canManage,
+            canRespond = canRespondToAssignments,
             offlineOnly = offlineOnly || usingOfflineCopy,
             onBack = {
                 selectedPlan = null
