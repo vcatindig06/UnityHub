@@ -404,3 +404,11 @@ The roadmap splash is based on the AndroidX SplashScreen API, with restrained br
 - **No shared/private-request cache:** never persist other members' availability, member names, leave requests, leave reasons, handoff notes, or reviewer notes.
 - **Offline disclosure:** label the snapshot with its last successful refresh time and explicitly state that team availability and leave requests need a connection.
 - **Write boundary:** adding/removing availability and submitting/reviewing leave remain online-only; local display data is not authorization.
+
+
+### Community authorization regression states (M13)
+
+- **RLS catalog regression tests:** pgTAP checks that the actual policy expressions continue to include identity, membership, role, visibility, audience, lifecycle, and organization constraints. A policy-name-only test is insufficient.
+- **Requester/reviewer separation:** leave-request policy guards verify pending-only owner creation/withdrawal and authenticated reviewer identity for decisions.
+- **Self-owned writes:** availability and RSVP policy guards verify authenticated user ownership and prevent user reassignment.
+- **Security validation status:** policy-expression tests are guardrails, not live multi-user authorization tests. Staging execution and role-based behavior tests remain mandatory before release.
