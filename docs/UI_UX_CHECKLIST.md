@@ -26,6 +26,9 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Add a shared confirmation dialog with loading/destructive states and reuse it for team member/position removal, setlist deletion and service/template confirmations.
 - [x] Extend the shared labeled field for placeholders, keyboard options and visual transformations; apply it to Team position, Service Planning and Service Template forms.
 - [x] Standardize Service Planning and Team Management filters, cards, and loading/empty/error states.
+- [x] Add role filters that combine with member search and ministry-position filters; reset stale selections when members or positions change.
+- [x] Use explicit profile and permission-aware management actions on member cards instead of nested clickable surfaces.
+- [x] Preserve the last consistent Team snapshot during failed reloads and distinguish saved changes from refresh failures.
 - [x] Expose shared section headers as accessible headings and keep filter chips at a 48 dp minimum touch height.
 - [x] Keep the existing brand palette, Material 3 theme, typography, shapes, light/dark modes and font scaling.
 - [x] Make Profile the fourth core bottom destination; keep Community available from the top app bar as a secondary destination.
