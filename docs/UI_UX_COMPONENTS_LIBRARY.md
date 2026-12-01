@@ -386,3 +386,12 @@ The roadmap splash is based on the AndroidX SplashScreen API, with restrained br
 - **Cache identity and expiry:** scope each snapshot to both signed-in user and organization; reject snapshots older than seven days or with invalid/future timestamps.
 - **Sensitive-data boundary:** do not include leave reasons, member availability details or RSVP notes in this first shared Community snapshot.
 - **Write safety:** keep profile edits, event management and RSVP submission online-only. A local snapshot is display data, not permission to mutate server records.
+
+
+### Community / Events offline and RSVP states
+
+- **Published event offline snapshot:** cache only published events whose audience is organization-wide; do not cache drafts, leader-only/restricted events, cancelled/archived events, or RSVP rows.
+- **Account/org cache boundary:** bind event snapshots to both the signed-in user ID and organization ID; reject invalid, future, expired (seven-day TTL), or mismatched snapshots.
+- **Stale event state:** show an offline-copy label and last successful refresh timestamp; render cached events immediately while a refresh is running.
+- **RSVP confirmation recovery:** reflect a changed selection only after server confirmation. If the request result is interrupted, re-read the current user's RSVP and reconcile the server value before showing success or failure.
+- **No offline RSVP queue:** do not store RSVP notes or replay event responses later; event administration and RSVP writes remain online-only.
