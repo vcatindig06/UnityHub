@@ -41,6 +41,40 @@ class ServiceRehearsalPreparationRulesTest {
     }
 
     @Test
+    fun rosterSummarySeparatesAvailabilityAttendanceAndAwaitingResponses() {
+        val summary = ServiceRehearsalPreparationRules.summarizeRoster(
+            listOf(
+                assignment("available"),
+                assignment("available"),
+                assignment("unavailable"),
+                assignment("attended"),
+                assignment("absent"),
+                assignment("pending"),
+                assignment("unknown")
+            )
+        )
+
+        assertEquals(7, summary.invited)
+        assertEquals(2, summary.available)
+        assertEquals(1, summary.unavailable)
+        assertEquals(1, summary.attended)
+        assertEquals(1, summary.absent)
+        assertEquals(2, summary.awaiting)
+    }
+
+    private fun assignment(status: String) = RehearsalAssignmentDto(
+        id = "assignment-$status",
+        organizationId = "org-1",
+        rehearsalId = "rehearsal-1",
+        memberId = "member-$status",
+        responseStatus = status,
+        responseNote = "",
+        assignedBy = "leader",
+        respondedAt = null,
+        createdAt = "2026-11-30T00:00:00Z"
+    )
+
+    @Test
     fun rejectsMissingOrganizationOrServiceIdentifiers() {
         assertTrue(runCatching {
             ServiceRehearsalPreparationRules.linkedToService(emptyList(), "", "service-1")
