@@ -100,3 +100,10 @@ Android CI and the debug artifact are green. The Community schema is intentional
 The PR adds 17 pgTAP assertions to `supabase/tests/community_rls.test.sql` (44 total assertions). In addition to table existence, RLS enablement, grants, and policy presence, the new checks inspect policy expressions for critical guardrails: authenticated organization membership, creator/organizer identity, audience and publication state, availability ownership/visibility, leave requester/reviewer separation, RSVP self-ownership, and organization scoping.
 
 **Validation limitation:** these assertions inspect the installed policy definitions in PostgreSQL's policy catalog. They do not simulate multiple real authenticated users or prove that every row operation behaves correctly under RLS. The pgTAP suite has not yet been executed against the Community migration in an isolated staging database. Do not treat M13 as security sign-off. Staging branch creation still requires explicit approval because of its hourly compute cost. Production remains untouched.
+
+
+## 9. PR test-build provenance (M14)
+
+Debug builds now embed the GitHub Actions source branch/ref, source commit (12 characters), build event/channel, and workflow run number in BuildConfig. The Account → About screen displays these values only when `BuildConfig.DEBUG` is true. This makes tester reports traceable to the exact PR artifact without adding secrets or changing the production package identity.
+
+Pull-request workflows upload `unityhub-debug-apk` but intentionally skip the signed Supabase update publisher. PR artifacts therefore do not appear in the installed app's normal update check. Download and install the workflow artifact directly; inspect the TEST BUILD section to confirm its provenance. Signing mismatch remains a possible first-install/reinstall boundary, so sync user data before uninstalling an existing installation.

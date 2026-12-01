@@ -63,6 +63,18 @@ UnityHub can only check for new releases after CI has successfully published the
 
 Android may require the user to allow **Install unknown apps** for UnityHub. This is an OS-level approval, followed by Android's normal confirmation screen. The auto-download option does not bypass either step.
 
+## Testing a pull-request build
+
+Pull-request builds are intentionally **not** published to the public in-app update bucket. This prevents an unfinished review branch from replacing the update offered to every installed app.
+
+1. Open the PR's **Checks** tab or its linked Android build workflow run.
+2. Wait for unit tests, debug APK assembly, emulator UI tests, and artifact upload to finish successfully.
+3. Download the `unityhub-debug-apk` workflow artifact and extract the ZIP.
+4. Install the APK on a test device. If Android reports a signing-certificate mismatch, do not uninstall the current app until team data and pending offline responses are synced; the APK may have been signed with the temporary debug key.
+5. In UnityHub, open **Account → About** and check the **TEST BUILD** section. It shows the source branch, source commit, and CI run number so feedback can be tied to the exact build.
+
+A PR artifact can exercise the Android code, but Community features that depend on the new database tables remain limited until the migration is tested and applied to an approved non-production environment. A green Android build does not deploy SQL migrations or publish the in-app update manifest.
+
 ## Publishing a release
 
 1. Increase both `versionCode` and `versionName` in `app/build.gradle.kts`.

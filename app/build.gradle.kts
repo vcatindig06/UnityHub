@@ -78,6 +78,26 @@ val firebaseConfigurationIsComplete = listOf(
     firebaseSenderId
 ).all(String::isNotBlank)
 
+// Keep non-secret build provenance in the APK so testers can identify exactly
+// which PR commit and CI run they installed. Local builds remain clearly labeled.
+val buildEvent = providers.environmentVariable("UNITYHUB_BUILD_EVENT").orNull.orEmpty()
+val buildChannel = when (buildEvent) {
+    "pull_request" -> "Pull request test"
+    "workflow_dispatch" -> "Manual workflow test"
+    "push" -> "Main branch build"
+    else -> "Local debug build"
+}
+val buildRef = providers.environmentVariable("UNITYHUB_SOURCE_REF").orNull
+    ?.takeIf(String::isNotBlank) ?: "local"
+val buildCommit = (
+    providers.environmentVariable("UNITYHUB_SOURCE_SHA").orNull
+        ?.takeIf(String::isNotBlank)
+        ?: providers.environmentVariable("GITHUB_SHA").orNull
+        ?: "local"
+    ).take(12)
+val buildRunNumber = providers.environmentVariable("UNITYHUB_BUILD_RUN_NUMBER").orNull
+    ?.takeIf(String::isNotBlank) ?: "local"
+
 val stableUpdateKeystorePath = providers.environmentVariable("UNITYHUB_KEYSTORE_PATH")
     .orNull?.takeIf(String::isNotBlank)
 val stableUpdateKeystorePassword = providers.environmentVariable("UNITYHUB_KEYSTORE_PASSWORD")
@@ -110,6 +130,10 @@ android {
         buildConfigField("String", "FIREBASE_APPLICATION_ID", firebaseApplicationId.asBuildConfigString())
         buildConfigField("String", "FIREBASE_PROJECT_ID", firebaseProjectId.asBuildConfigString())
         buildConfigField("String", "FIREBASE_SENDER_ID", firebaseSenderId.asBuildConfigString())
+        buildConfigField("String", "BUILD_CHANNEL", buildChannel.asBuildConfigString())
+        buildConfigField("String", "BUILD_REF", buildRef.asBuildConfigString())
+        buildConfigField("String", "BUILD_COMMIT", buildCommit.asBuildConfigString())
+        buildConfigField("String", "BUILD_RUN_NUMBER", buildRunNumber.asBuildConfigString())
 
         // These resource names are read by FirebaseInitProvider before an Activity or
         // FirebaseMessagingService starts, so notification delivery also works from a

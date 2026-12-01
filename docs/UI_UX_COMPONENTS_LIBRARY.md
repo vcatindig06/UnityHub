@@ -412,3 +412,12 @@ The roadmap splash is based on the AndroidX SplashScreen API, with restrained br
 - **Requester/reviewer separation:** leave-request policy guards verify pending-only owner creation/withdrawal and authenticated reviewer identity for decisions.
 - **Self-owned writes:** availability and RSVP policy guards verify authenticated user ownership and prevent user reassignment.
 - **Security validation status:** policy-expression tests are guardrails, not live multi-user authorization tests. Staging execution and role-based behavior tests remain mandatory before release.
+
+
+### Build provenance / test installation (M14)
+
+- **Debug-only test identity:** show a compact TEST BUILD section in Account → About; never expose this section in a release build.
+- **Traceable artifact:** display build channel, source branch, 12-character source commit, and CI run number supplied by GitHub Actions. Local builds use an explicit local label.
+- **Review-channel disclosure:** state that PR artifacts are downloaded from GitHub Actions and are not published to the normal in-app update service.
+- **No secret metadata:** build provenance must contain only public branch/ref, commit SHA, event type, and workflow run number; never embed signing credentials or Supabase secret keys.
+- **Install safety:** warn testers not to uninstall an existing app until synced data and pending offline responses are safe when APK signing identities differ.

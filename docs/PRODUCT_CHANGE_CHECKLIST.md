@@ -281,3 +281,10 @@ See [docs/RELEASE_QA_NOTES.md](RELEASE_QA_NOTES.md) for the production database 
 
 - 2026-12-01 — Added 17 pgTAP policy-expression regression assertions on top of the existing schema/RLS/grant checks. Coverage now checks that the actual catalog predicates retain authenticated membership and organization scope; visibility and lifecycle rules for announcements/events; self-owned availability and RSVP writes; pending-only leave creation/withdrawal; reviewer identity checks; and leader-only management of church profiles and schedules. These are policy-definition guards, not proof of live row-level behavior. They must be executed against the migration in an isolated staging database with multiple authenticated identities before release. No production schema was changed.
 - 2026-12-01 — M12 combined Android CI validated on run [46640505314](https://github.com/vcatindig06/UnityHub/actions/runs/46640505314) at PR head `5778448bfe8be579cf1d9fb71e5742456e5aa3c4`; unit tests, debug APK assembly, workspace navigation Compose emulator tests, and artifact upload passed. Debug artifact: [unityhub-debug-apk](https://api.github.com/repos/vcatindig06/UnityHub/actions/artifacts/15484498713/zip). Release remains held.
+
+
+| M14 — Test-build provenance | Embed source branch, commit, workflow run, and build channel in debug APKs; show provenance in Account → About; document safe PR artifact installation | Implemented in PR #74; Android CI validation pending | [Build workflow](../.github/workflows/android-build.yml) |
+
+### M14 — Test-build provenance
+
+- 2026-12-01 — Added non-secret build provenance fields to debug APKs. GitHub Actions passes the PR source SHA/ref and run number into Gradle; Account → About exposes them only in debug builds. The screen explicitly explains that PR artifacts are not published to the normal in-app update channel. Added a documented artifact-install and signing-mismatch safety procedure. No app version bump, update publication, production migration, or PR merge was performed.

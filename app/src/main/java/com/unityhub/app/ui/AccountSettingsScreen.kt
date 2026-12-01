@@ -580,6 +580,24 @@ fun AccountSettingsScreen(
                 Text("UnityHub helps worship teams manage songs, services, schedules and team communication.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SettingsValueRow(label = "App version", value = BuildConfig.VERSION_NAME)
                 SettingsValueRow(label = "Build number", value = BuildConfig.VERSION_CODE.toString())
+                if (BuildConfig.DEBUG) {
+                    UnityHubSectionDivider()
+                    Text(
+                        "TEST BUILD",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    SettingsValueRow(label = "Build channel", value = BuildConfig.BUILD_CHANNEL)
+                    SettingsValueRow(label = "Source branch", value = BuildConfig.BUILD_REF)
+                    SettingsValueRow(label = "Source commit", value = BuildConfig.BUILD_COMMIT)
+                    SettingsValueRow(label = "CI run", value = BuildConfig.BUILD_RUN_NUMBER)
+                    Text(
+                        "This debug APK is for review and testing. Pull-request builds are downloaded from GitHub Actions and are not published to the normal in-app update channel.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Text("App updates", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 SettingsValueRow(label = "Installed version", value = BuildConfig.VERSION_NAME)
                 val latestRelease = updateManifest?.let(AppUpdateRules::latestRelease)

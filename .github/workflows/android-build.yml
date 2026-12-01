@@ -13,6 +13,11 @@ permissions:
 jobs:
   assemble-debug:
     runs-on: ubuntu-latest
+    env:
+      UNITYHUB_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      UNITYHUB_SOURCE_REF: ${{ github.head_ref || github.ref_name }}
+      UNITYHUB_BUILD_RUN_NUMBER: ${{ github.run_number }}
+      UNITYHUB_BUILD_EVENT: ${{ github.event_name }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
