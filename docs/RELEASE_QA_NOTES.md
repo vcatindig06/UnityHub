@@ -172,3 +172,12 @@ Code review found and corrected two consistency/reliability issues:
 A dedicated [Setlist & Services QA checklist](SETLIST_SERVICES_QA.md) covers physical-device checks for drag/drop, reorder failure recovery, setlist management, service calendar navigation, status semantics, offline safety, rehearsal roles, Back navigation, and accessibility. (The checklist is stored at `docs/SETLIST_SERVICES_QA.md`.)
 
 These are code-level fixes only. Latest Android CI must pass after the changes, and physical-device verification remains outstanding. No production migration, merge, stable update publication, or release was performed.
+
+
+## 15. Community behavioral authorization — 2026-12-01
+
+The zero-cost SQL validation now includes a second pgTAP suite that executes queries as the PostgreSQL `authenticated` role with separate JWT subject claims. It seeds multiple organizations and identities and asserts that ordinary members cannot read another church, private availability, another member's leave reason, draft announcements/events, or leaders-only content. It also verifies member write restrictions (including self-approval and RSVP to draft events), member-owned availability/RSVP updates, administrator church-profile and schedule management, administrator leave review, and non-member denial.
+
+The behavioral suite contains 19 assertions and is invoked after the existing structural Community suite by the disposable PostgreSQL job in `.github/workflows/android-build.yml`. This is stronger than checking policy names/expressions alone. **The 19 new assertions are not yet confirmed passing in a completed CI run**; treat Community authorization as pending until that run succeeds. Hosted Supabase advisors, Storage authorization, session/account-switching behavior, and physical-device tests remain separate gates.
+
+No paid Supabase branch was created, no production migration was deployed, and no stable release was published.
