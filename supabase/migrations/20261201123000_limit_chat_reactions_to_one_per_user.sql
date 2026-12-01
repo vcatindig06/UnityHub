@@ -1,10 +1,17 @@
--- Enforce the product rule: one selected emoji per member per message.
--- Keep the most recently selected reaction if legacy data contains duplicates.
-delete from public.team_message_reactions older
-using public.team_message_reactions newer
-where older.message_id = newer.message_id
-  and older.user_id = newer.user_id
-  and older.created_at < newer.created_at;
+-- Enforce one selected emoji per member per message.
+-- Keep the most recently selected reaction when repairing legacy duplicates.
+with ranked as (
+    select ctid,
+           row_number() over (
+               partition by message_id, user_id
+               order by created_at desc, id desc
+           ) as reaction_rank
+    from public.team_message_reactions
+)
+delete from public.team_message_reactions target
+using ranked
+where target.ctid = ranked.ctid
+  and ranked.reaction_rank > 1;
 
 create unique index if not exists team_message_reactions_one_per_user_message
     on public.team_message_reactions (message_id, user_id);
