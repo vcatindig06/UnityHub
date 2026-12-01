@@ -122,6 +122,7 @@ import com.unityhub.app.data.TeamChatRealtimeEvent
 import com.unityhub.app.data.TeamChatRepository
 import com.unityhub.app.data.TeamChatRules
 import com.unityhub.app.data.TeamAccessRules
+import com.unityhub.app.data.GroupChatPermissionRules
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
