@@ -1,0 +1,285 @@
+# UnityHub UI/UX Components Library
+
+> **Status:** Master UI/UX inventory and implementation checklist  
+> **Platform:** Android / Kotlin / Jetpack Compose  
+> **Purpose:** The canonical reference for designing, implementing, auditing, and refining reusable UI/UX across UnityHub. This is an inventory, not a requirement to build every component immediately. Implement components only where they support an actual UnityHub workflow.
+
+## Core principles
+
+1. Build reusable components once; avoid screen-specific copies of common controls.
+2. Centralize visual tokens, component variants, interaction states, and accessibility semantics.
+3. Preserve UnityHub's established visual identity: butter cream, forest green, terracotta, and muted gold. Avoid introducing unrelated palettes or generic visual clutter.
+4. Keep existing features and workflows intact when refining UI.
+5. Every interactive element must have a meaningful action, clear feedback, and appropriate loading, disabled, error, and success states.
+6. Treat offline behavior, state restoration, accessibility, and failure recovery as core UX—not optional polish.
+7. Do not implement every catalog item indiscriminately. Prioritize by user value, feature relevance, stability, and maintainability.
+
+---
+
+## 1. App structure and layout
+
+- Screen/page; main container; safe area; status bar; navigation bar.
+- Top app bar; bottom app bar; bottom navigation; floating action button (FAB); extended FAB; center FAB.
+- Navigation drawer; modal navigation drawer; side sheet.
+- Tab bar; scrollable tabs; segmented navigation.
+- Split view; adaptive layout; nested layout; overlay container.
+- Sticky header; sticky footer; collapsible header; expandable section.
+- Content divider; section header; spacer.
+- Grid layout; masonry layout.
+
+## 2. Navigation
+
+**Primary:** bottom navigation, navigation drawer, top/bottom tabs, FAB navigation, sidebar, dashboard navigation.
+
+**Secondary:** back, close, breadcrumbs, nested navigation, tab switching, dropdown navigation, navigation menu, contextual navigation, pagination, previous/next.
+
+**Behavior and transitions:** swipe navigation; swipe between tabs; swipe back; Android system back; iOS edge-swipe; deep links/app links; navigation transitions; shared-element transitions; return-to-previous-screen; preserve scroll position; restore prior screen state.
+
+## 3. Buttons and actions
+
+- Primary, secondary, tertiary, text, icon-only.
+- FAB, extended FAB, outlined, filled, tonal.
+- Destructive, success, loading, disabled.
+- Split, dropdown, toggle, toggle group.
+- Copy, share, download, upload, more options, undo, redo.
+
+**Required interaction states:** default, pressed, focused, hovered where applicable, disabled, loading, success, and error. Provide adequate touch targets and accessible labels.
+
+## 4. Forms and inputs
+
+**Text:** single-line, multiline, search, password, email, username, phone, number, currency, URL, address, OTP/PIN/verification code, masked/formatted input, rich-text editor, Markdown editor.
+
+**Selection:** checkbox, radio, switch/toggle, dropdown, single/multi-select, segmented control, chips, autocomplete/searchable dropdown, hierarchical selector, color picker, icon picker, file/image/contact picker.
+
+**Date and time:** date, time, date range, calendar, month, year, date-time, duration.
+
+**Value adjustment:** slider, range slider, stepper, number stepper, quantity selector, rating input, drag/drop, reorder control.
+
+**Form enhancements:** labels, placeholders, helper text, character count, required indicator, validation and inline errors, password visibility, clear button, prefix/suffix icons, field grouping, conditional fields, autosave, progress, submit/reset.
+
+## 5. Cards and content containers
+
+Standard, elevated, outlined, filled, interactive, expandable, collapsible, image, profile, user, member, song, event, notification, message preview, file, folder, statistics, dashboard, summary, media, calendar event, task, checklist, announcement, recommendation, horizontal, carousel, selectable, swipeable, and draggable cards.
+
+## 6. Lists and data display
+
+**Lists:** standard/simple, interactive, expandable, nested, grouped, selectable, reorderable, swipe-action, infinite-scroll, paginated, horizontal, vertical, grid, searchable, filtered.
+
+**List item anatomy:** leading icon/image/avatar; title; subtitle; description; trailing icon/action; checkbox/radio/switch; badge; timestamp; status; context menu.
+
+**Data presentation:** data/compact tables, key-value lists, statistics, metrics, progress bars, charts, graphs, timelines, activity feeds, leaderboards, rankings, comparisons, summary panels.
+
+## 7. Profile, avatar, and identity
+
+Profile picture; avatar; avatar group; initials avatar; online/offline/busy/do-not-disturb indicators; name/display name/username/user ID; user role and role badge; verified badge; account status; profile header/details/menu; account switcher; organization switcher; team selector; permissions display; member information panel; profile editing form.
+
+## 8. Feedback, notifications, and status
+
+Snackbar; toast; banner; alert, confirmation, and error dialogs; success, warning, and information messages; tooltip; badge; notification dot/counter; linear/circular progress; spinner; skeleton; shimmer; status chip; connection indicator; sync indicator; update-available banner; permission prompt; offline banner.
+
+Use consistent, non-color-only status communication. Feedback should explain what happened and, where appropriate, what the user can do next.
+
+## 9. Dialogs, modals, and overlays
+
+Alert/confirmation/destructive-confirmation dialogs; full-screen dialog; bottom, modal, persistent, and expandable bottom sheets; side sheet; popup/dropdown/context/overflow menus; action/share sheets; date/time picker dialogs; search/filter/sort/selection dialogs; permission/login/account-switcher dialogs; image/file preview; full-screen image viewer; video overlay; tooltip; tutorial/onboarding overlay; spotlight/coach mark; drag-and-drop overlay.
+
+## 10. Search, filter, and sorting
+
+**Search:** global/local search; search bar; expandable search; suggestions/autocomplete; history/recent/trending searches; results; highlighting; no-results and loading states.
+
+**Filtering:** filter button/panel/chips; checkbox/radio/dropdown/date-range/category/status/multi-select/advanced filters; active-filter indicator; clear-all.
+
+**Sorting:** sort menu/selector; direction toggle; ascending/descending; relevance, date, name, and custom sorting.
+
+## 11. Media, images, and files
+
+**Images:** thumbnail, viewer, full-screen viewer, carousel, gallery, grid, cropper, editor, uploader, preview, placeholder, lazy loading, zoom, profile image selector.
+
+**Audio/video:** video player; audio player; play/pause; playback progress; volume; speed; duration; seek bar; waveform; thumbnail; full-screen playback; media queue; playlist; mini-player; media controls.
+
+**Files:** picker, uploader, downloader, preview, attachment/list, file-type icon, size, upload/download progress, transfer status, rename/delete/move/copy, folder navigation, sorting, selection/multi-selection, storage usage.
+
+## 12. Communication and chat
+
+**Messaging:** chat screen; conversation list; incoming/outgoing/system bubbles; reply preview; forwarded/edited/deleted/pinned indicators; timestamps; read/delivery receipts; unread divider; date separator; typing indicator; online status; composer; emoji picker/reactions; reply/edit/delete/forward/copy/pin actions; context menu; voice recorder/player; attachment/link previews; image/video/file messages.
+
+**Group communication:** direct messages; group chat/info/avatar/member list; group roles/invitations/settings; announcements; channel list/categories/permissions; mention suggestions; @everyone; message search; pinned messages; shared media/files.
+
+**Real-time:** WebSocket connection status; reconnecting; live typing and delivery; presence; unread count; optimistic sending; retry failed messages.
+
+## 13. Calendar, scheduling, and tasks
+
+Calendar month/week/day/agenda views; event card/details/create/edit; reminders; recurring-event selector; date/time selector; availability; RSVP; attendance list; schedule timeline; task list/card/checklist; priority/status; assignment; due date/deadline countdown; task progress; Kanban board/column; drag-and-drop task; activity history.
+
+## 14. Charts, analytics, and visualization
+
+Bar, horizontal bar, line, area, pie, donut, stacked bar, scatter, radar, gauge, progress ring, sparkline, heatmap, calendar heatmap, and timeline charts; trend indicator; KPI/metric card; comparison chart; legend; tooltip; chart filter; date-range selector; analytics dashboard; export report.
+
+## 15. Onboarding, authentication, and account
+
+**Onboarding:** splash; welcome; intro carousel; feature walkthrough; Getting Started checklist; step-by-step tutorial; progress; skip/continue; permission onboarding; organization creation/joining; invitation acceptance; first-use empty states.
+
+**Authentication:** login; registration; email/password; visibility toggle; remember-me; forgot/reset password; confirm password; email/OTP/phone verification; two-factor and biometric authentication; Google/Apple sign-in where configured; session expiration; logout confirmation; account recovery/deletion.
+
+**Account management:** profile/account/security/privacy/notification/theme settings; connected accounts; active sessions; change password; delete account; export account data.
+
+## 16. Settings and preferences
+
+Settings screen/categories/list items; toggle/dropdown/radio/slider settings; theme (light/dark/system); language; font size; notification/privacy/security preferences; permission management; storage/cache; sync preferences; offline access; accessibility; about; app version; check for updates; update notes; terms; privacy policy; help/support; feedback.
+
+## 17. Gestures and touch interactions
+
+Tap; double tap; long press; swipe left/right/up/down; pinch in/out; drag/drop; edge swipe; fling; rotate.
+
+Patterns: pull-to-refresh; swipe-to-delete/archive/reply; drag-to-reorder; drag-to-dismiss; long-press selection; multi-select/select-all; undo after swipe; haptic feedback; gesture-conflict handling.
+
+Gesture affordances must be discoverable where needed and must not conflict with scrolling, system navigation, or accessibility actions.
+
+## 18. Empty, loading, error, offline, and sync states
+
+**Empty:** no data/messages/search results/notifications/team members/songs/setlists/files/upcoming events/online content/assigned tasks.
+
+**Loading:** initial page; inline; full screen; skeleton; pull-to-refresh; pagination; image; upload; download; background sync.
+
+**Errors:** network; server; authentication; permission; validation; upload/download; sync; data loading; invalid data; timeout; unexpected application error.
+
+**Offline/sync:** offline/online; reconnecting; pending/in-progress/successful/failed sync; conflict detected; retry; last-synced timestamp; local-only changes; offline editing; background sync.
+
+Never imply data is saved or synchronized until the underlying operation confirms it. Provide retry/recovery paths and preserve unsynced user work.
+
+## 19. Accessibility and mobile usability
+
+Screen-reader labels/content descriptions; semantic headings; accessible buttons and form labels; keyboard navigation; focus indicators/order; dynamic font sizing/scaling; high contrast; color-independent status; reduced motion; adequate touch targets; accessible dialogs and error announcements; captions/subtitles; image text alternatives; haptic preferences; voice input; screen-reader-friendly loading; accessible chart descriptions.
+
+## 20. Native mobile and system integration
+
+**Device:** status/navigation bar configuration; Android system back; iOS swipe-back; keyboard and visibility handling; clipboard; share intent; file system; camera; photo library; microphone; location; contacts; biometrics; NFC; Bluetooth; QR/barcode scanner; orientation/rotation; haptics; native permissions.
+
+**Notifications:** push/local notifications; channels/categories; actions; grouping; badges; lock-screen and background notifications; deep-link navigation.
+
+**Lifecycle:** splash; resume/background/foreground; session restoration; state preservation; background tasks; update prompt; force-update/minimum-version warning; maintenance screen; crash recovery.
+
+## 21. Design system foundations
+
+- **Color:** brand palette, surfaces, backgrounds, text, borders, and semantic success/warning/error/information colors.
+- **Typography:** display, heading, body, label, caption; regular/medium/semibold/bold weights.
+- **Spacing:** consistent scale (for example 4, 8, 12, 16, 24, 32 dp).
+- **Shapes:** small/medium/large/full corner radii.
+- **Elevation and shadows:** defined levels for cards, dialogs, and floating elements.
+- **Borders:** subtle, standard, emphasized.
+- **Iconography:** consistent navigation, action, status, and content icon language.
+- **Motion:** duration, easing, transitions, and reduced-motion behavior.
+- **Sizing:** small/medium/large component dimensions and touch targets.
+- **Themes:** light, dark, and system where supported.
+- **Responsive breakpoints:** compact, medium, expanded.
+- Define reusable tokens, variants, and interaction states; do not style each screen independently.
+
+## 22. UnityHub screen and workflow checklist
+
+| Area | Screens and workflows |
+|---|---|
+| Authentication | Splash, login, signup, forgot password, verification |
+| Home | Dashboard, Getting Started, announcements, activity |
+| Songs | Song library, details, add/edit, lyrics editor, chord editor |
+| Setlists | Library, create, edit, details |
+| Team | Directory, member profile, invitations, join requests |
+| Permissions | Role management, permission details, member role assignment |
+| Community and chat | Conversations, direct messages, group chats, message details |
+| Files | File library, folders, upload, preview |
+| Calendar | Calendar, event details, create event, attendance |
+| Tasks | Task list/details, assignment, progress |
+| Notifications | Notification center and details |
+| Profile | My profile, edit profile, account settings |
+| Settings | Preferences, theme, security, privacy |
+| Help | Help center, FAQs, feedback, support |
+| Updates | Update available, release notes, version information |
+
+## 23. Essential UX behavior standards
+
+- Consistent navigation and clear location/context.
+- Predictable back behavior and correct return destinations.
+- Loading feedback for asynchronous work.
+- Success/failure feedback for user actions.
+- Clear validation and actionable error messages.
+- Confirmation for destructive actions; undo for reversible actions where practical.
+- State preservation across navigation, interruptions, and process recreation.
+- Sensible offline behavior and transparent sync state.
+- Retry and recovery for failed operations.
+- Accessibility and responsive layouts.
+- Touch-friendly controls and consistent styling.
+- Smooth scrolling/animation and performance-conscious rendering.
+- Secure sensitive operations.
+- UI state must reflect actual local/server data state.
+- Helpful empty states and contextual permission explanations.
+- Lifecycle handling and crash recovery.
+
+## 24. Implementation priority
+
+### Priority 1 — Foundation
+Design tokens/theme, typography, spacing, shapes, buttons, inputs, cards, navigation, dialogs, loading/error states, and accessibility foundations.
+
+### Priority 2 — Core application experience
+Dashboard, lists, search, filters, profiles, forms, bottom navigation, notifications, empty states, pull-to-refresh, and back navigation.
+
+### Priority 3 — Advanced interactions
+Bottom sheets, swipe actions, contextual menus, drag-and-drop, media previews, rich-text editors, charts, animations, and advanced search.
+
+### Priority 4 — Reliability and native integration
+Offline mode, background synchronization, conflict resolution, push notifications, biometric authentication, crash recovery, and lifecycle restoration.
+
+Priorities are sequencing guidance, not permission to remove or defer existing working features.
+
+## 25. Suggested Kotlin/Jetpack Compose organization
+
+This is a proposed logical structure, not a claim about the repository's current structure. Adapt it to the existing modules and package conventions after inspecting the codebase.
+
+```text
+core/
+└── ui/
+    ├── theme/
+    │   ├── Color.kt
+    │   ├── Typography.kt
+    │   ├── Spacing.kt
+    │   ├── Shapes.kt
+    │   └── Theme.kt
+    ├── components/
+    │   ├── buttons/
+    │   ├── inputs/
+    │   ├── cards/
+    │   ├── navigation/
+    │   ├── dialogs/
+    │   ├── bottomsheet/
+    │   ├── chips/
+    │   ├── badges/
+    │   ├── lists/
+    │   ├── avatars/
+    │   ├── progress/
+    │   ├── notifications/
+    │   ├── media/
+    │   └── empty/
+    ├── states/
+    │   ├── LoadingState.kt
+    │   ├── EmptyState.kt
+    │   ├── ErrorState.kt
+    │   ├── OfflineState.kt
+    │   └── SuccessState.kt
+    └── interactions/
+        ├── PullToRefresh.kt
+        ├── SwipeActions.kt
+        ├── HapticFeedback.kt
+        └── BackNavigation.kt
+```
+
+## Adoption checklist for each reusable component
+
+- [ ] Confirm the component serves an actual UnityHub workflow.
+- [ ] Define API, variants, sizing, tokens, and supported themes.
+- [ ] Define default, pressed, focused, disabled, loading, success, and error states as relevant.
+- [ ] Add accessibility semantics, labels, focus behavior, and touch-target sizing.
+- [ ] Handle loading, empty, error, offline, and permission states where applicable.
+- [ ] Verify responsive behavior and keyboard/system navigation interactions.
+- [ ] Add previews and tests for important states and interactions.
+- [ ] Replace duplicated implementations only after parity is verified.
+- [ ] Confirm existing features, data flows, and navigation remain intact.
+
+**Guiding principle:** Build each component once, establish its visual and behavioral standards, and reuse it throughout UnityHub. This inventory is the master checklist for future UI/UX milestones; it should evolve alongside the app rather than trigger a risky, all-at-once redesign.
