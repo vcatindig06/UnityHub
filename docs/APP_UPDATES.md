@@ -11,7 +11,9 @@ UnityHub checks a version manifest hosted in the public `unityhub-updates` Supab
 - Verifies the release path, file size, SHA-256 digest, package name, version code/name, and signing certificate before opening Android's installer.
 - Uses a FileProvider URI. The downloaded APK is stored in the app's private files directory and is not exposed through a public filesystem path.
 
-The update bucket is public for downloads because it contains only published app binaries and their release manifest. Upload access is restricted to the GitHub Actions publisher using a Supabase secret API key kept exclusively as a CI secret. The modern `sb_secret_...` key maps to the `service_role` database role. Send it through the `apikey` header only; it is not a JWT and must not be sent as `Authorization: Bearer`. Never put it in the Android app, repository, or a public config file.
+The update bucket is public for downloads because it contains only published app binaries and their release manifest. Upload access is restricted to the GitHub Actions publisher using a Supabase secret API key kept exclusively as a CI secret.
+
+The publisher leaves the bucket-level file-size limit unset so the bucket inherits the Supabase project's global Storage upload limit. Supabase does not allow a bucket limit to exceed the project-wide limit; for Free projects, the global maximum is 50 MB. Keep the UnityHub APK below the configured project limit. This avoids provisioning failures caused by hard-coding a 100 MB bucket limit. The modern `sb_secret_...` key maps to the `service_role` database role. Send it through the `apikey` header only; it is not a JWT and must not be sent as `Authorization: Bearer`. Never put it in the Android app, repository, or a public config file.
 
 ## One-time distribution setup
 
