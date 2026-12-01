@@ -164,6 +164,49 @@ class TeamChatRulesTest {
         )
     }
 
+
+    @Test
+    fun onlyOwnersAndModeratorsCanManageGroupMembers() {
+        assertTrue(GroupChatPermissionRules.canManageMembers("owner"))
+        assertTrue(GroupChatPermissionRules.canManageMembers("moderator"))
+        assertFalse(GroupChatPermissionRules.canManageMembers("member"))
+        assertFalse(GroupChatPermissionRules.canManageMembers("guest"))
+        assertFalse(GroupChatPermissionRules.canManageMembers(""))
+    }
+
+    @Test
+    fun ownersCanRemoveMembersAndModeratorsButNeverAnotherOwner() {
+        assertTrue(GroupChatPermissionRules.canRemoveMember("owner", "member"))
+        assertTrue(GroupChatPermissionRules.canRemoveMember("owner", "moderator"))
+        assertFalse(GroupChatPermissionRules.canRemoveMember("owner", "owner"))
+    }
+
+    @Test
+    fun moderatorsCanRemoveOnlyRegularMembers() {
+        assertTrue(GroupChatPermissionRules.canRemoveMember("moderator", "member"))
+        assertFalse(GroupChatPermissionRules.canRemoveMember("moderator", "moderator"))
+        assertFalse(GroupChatPermissionRules.canRemoveMember("moderator", "owner"))
+    }
+
+    @Test
+    fun onlyOwnersCanPromoteOrDemoteNonOwnerMembers() {
+        assertTrue(GroupChatPermissionRules.canChangeMemberRole("owner", "member"))
+        assertTrue(GroupChatPermissionRules.canChangeMemberRole("owner", "moderator"))
+        assertFalse(GroupChatPermissionRules.canChangeMemberRole("owner", "owner"))
+        assertFalse(GroupChatPermissionRules.canChangeMemberRole("moderator", "member"))
+        assertFalse(GroupChatPermissionRules.canChangeMemberRole("member", "member"))
+    }
+
+    @Test
+    fun unknownGroupRolesFailClosedAndKnownRolesAreNormalized() {
+        assertTrue(GroupChatPermissionRules.canManageMembers(" OWNER "))
+        assertTrue(GroupChatPermissionRules.canRemoveMember(" owner ", " MODERATOR "))
+        assertFalse(GroupChatPermissionRules.canRemoveMember("owner", "administrator"))
+        assertFalse(GroupChatPermissionRules.canRemoveMember("guest", "member"))
+        assertFalse(GroupChatPermissionRules.canChangeMemberRole("owner", "unknown"))
+        assertFalse(GroupChatPermissionRules.canChangeMemberRole("unknown", "member"))
+    }
+
     private fun message(
         id: String,
         createdAt: String,
