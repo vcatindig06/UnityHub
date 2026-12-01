@@ -95,7 +95,6 @@ private const val HOME_TAB_INDEX = 0
 private const val SONGS_TAB_INDEX = 1
 private const val SERVICES_TAB_INDEX = 2
 private const val COMMUNITY_TAB_INDEX = 3
-private const val PROFILE_TAB_INDEX = 4
 
 private val destinations = listOf(
     AppDestination("Home", Icons.Default.Home),
@@ -893,7 +892,7 @@ private fun WorkspaceDashboard(
                                         showSharedFiles = false
                                         restoreCommunityIfNeeded()
                                     }
-                                    showCommunityHub -> showCommunityHub = false
+                                    showCommunityHub -> { showCommunityHub = false; selectedTab = HOME_TAB_INDEX }
                                     showSettings -> showSettings = false
                                     showPersonalProfile -> {
                                         showPersonalProfile = false
@@ -926,7 +925,6 @@ private fun WorkspaceDashboard(
                             showTeamChat -> "Team Chat"
                             showSharedFiles -> "Shared files"
                             showCommunityHub -> "Community"
-                            selectedTab == PROFILE_TAB_INDEX -> "Profile"
                             selectedTab == SONGS_TAB_INDEX -> "Songs"
                             selectedTab == SERVICES_TAB_INDEX -> "Services"
                             else -> "Home"
@@ -939,7 +937,7 @@ private fun WorkspaceDashboard(
                     if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showCommunityHub && !showPersonalProfile && !showSettings) {
                         IconButton(
                             onClick = {
-                                chatReturnDestination = if (selectedTab == PROFILE_TAB_INDEX) "profile" else "home"
+                                chatReturnDestination = "home"
                                 showTeamChat = true
                             },
                             modifier = Modifier.size(40.dp)
@@ -1279,14 +1277,6 @@ private fun WorkspaceDashboard(
                         requestedRehearsalId = null
                         rehearsalNavigationRequestId = null
                     },
-                    modifier = Modifier.padding(innerPadding)
-                )
-                PROFILE_TAB_INDEX -> ProfileOverviewScreen(
-                    organizationId = organization.id,
-                    organizationName = organization.name,
-                    userId = userId,
-                    role = roleLabel(workspace.role),
-                    onOpenSettings = { showSettings = true },
                     modifier = Modifier.padding(innerPadding)
                 )
                 else -> HomeDashboardScreen(
