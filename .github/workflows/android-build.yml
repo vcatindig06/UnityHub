@@ -192,7 +192,7 @@ jobs:
 
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
           VERSION_CODE="$(awk -F= '/^[[:space:]]*versionCode[[:space:]]*=/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' app/build.gradle.kts)"
-          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\\1/p' app/build.gradle.kts | head -n1)"
+          VERSION_NAME="$(awk -F'"' '/^[[:space:]]*versionName[[:space:]]*=/ { print $2; exit }' app/build.gradle.kts)"
           if [[ -z "$VERSION_CODE" || -z "$VERSION_NAME" || ! -f "$APK_PATH" ]]; then
             echo "::error::Could not read the app version or locate the built APK."
             exit 1
@@ -231,7 +231,8 @@ jobs:
             --data "$BUCKET_BODY")"
           # Only HTTP 409 means the bucket already exists. Do not turn
           # invalid create requests (HTTP 400/413) into a second update request.
-          if [[ "$BUCKET_STATUS" == "409" ]]; then
+          if [[ "$BUCKET_STATUS" == "409" ]] ||
+             jq -e '.code == "BucketAlreadyExists"' "$RUNNER_TEMP/create-bucket.json" > /dev/null 2>&1; then
             UPDATE_STATUS="$(curl -sS -o "$RUNNER_TEMP/update-bucket.json" -w '%{http_code}' \
               -X PUT "$STORAGE_BASE/bucket/$BUCKET" \
               -H "apikey: $SUPABASE_SECRET_KEY" \
