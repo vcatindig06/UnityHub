@@ -377,3 +377,12 @@ The roadmap splash is based on the AndroidX SplashScreen API, with restrained br
 - Keep app startup deterministic: native system splash first, then a short branded in-app loading state only while authentication/session restoration is genuinely pending.
 - Use the app's established forest-green/cream/gold palette, avoid blocking animation loops, and honor system animation scale/reduced-motion preferences.
 - Do not add third-party animation dependencies solely for the splash unless a future design genuinely requires one.
+
+
+### Community offline read state
+
+- **My Church offline snapshot:** show the last saved church profile, active service schedule and published announcements when the network is unavailable.
+- **Stale-data label:** visibly identify cached content as an offline copy and show its last successful refresh time; never present cached data as live.
+- **Cache identity and expiry:** scope each snapshot to both signed-in user and organization; reject snapshots older than seven days or with invalid/future timestamps.
+- **Sensitive-data boundary:** do not include leave reasons, member availability details or RSVP notes in this first shared Community snapshot.
+- **Write safety:** keep profile edits, event management and RSVP submission online-only. A local snapshot is display data, not permission to mutate server records.
