@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(19);
 
 -- Deterministic fixtures are created by the migration owner before switching
 -- to the authenticated role, so the assertions exercise actual RLS policies.
@@ -105,6 +105,32 @@ select throws_ok(
  '42501', null, 'regular member cannot create or edit church profile'
 );
 select is((select count(*) from public.church_profiles where organization_id='10000000-0000-0000-0000-000000000002'),0::bigint,'member cannot read a different organization profile');
+select lives_ok(
+ $update public.church_event_rsvps set response='maybe',note='Updated by owner'
+   where event_id='20000000-0000-0000-0000-000000000001'
+     and user_id='00000000-0000-0000-0000-000000000002'$,
+ 'member can update their own RSVP for a published event'
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select lives_ok(
+ $update public.church_profiles set short_description='Updated by admin'
+   where organization_id='10000000-0000-0000-0000-000000000001'$,
+ 'administrator can update their church profile'
+);
+select lives_ok(
+ $insert into public.church_service_schedules(organization_id,title,day_of_week,start_time,created_by)
+   values('10000000-0000-0000-0000-000000000001','Sunday Worship',7,'10:00','00000000-0000-0000-0000-000000000001')$,
+ 'administrator can create a church service schedule'
+);
+select lives_ok(
+ $update public.member_leave_requests
+   set status='approved',reviewer_id='00000000-0000-0000-0000-000000000001',reviewed_at=now(),reviewer_note='Approved'
+   where user_id='00000000-0000-0000-0000-000000000002' and status='pending'$,
+ 'administrator can review a member leave request'
+);
 
 reset role;
 set local role authenticated;
