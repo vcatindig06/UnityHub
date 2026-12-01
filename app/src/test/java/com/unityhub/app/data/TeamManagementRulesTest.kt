@@ -125,6 +125,49 @@ class TeamManagementRulesTest {
     }
 
     @Test
+    fun directoryRoleFilterMatchesSelectedRoleCaseInsensitively() {
+        val members = listOf(
+            ServiceMemberOption("m1", "u1", "Aaron Dela Cruz", "team_member"),
+            ServiceMemberOption("m2", "u2", "Bea Santos", "song_editor"),
+            ServiceMemberOption("m3", "u3", "Carlo Reyes", "viewer")
+        )
+
+        val result = TeamDirectoryRules.filterMembers(
+            members = members,
+            assignedPositionsByMember = emptyMap(),
+            searchQuery = "",
+            selectedPosition = "",
+            selectedRole = "SONG_EDITOR"
+        )
+
+        assertEquals(listOf("m2"), result.map { it.memberId })
+    }
+
+    @Test
+    fun directoryRolePositionAndSearchFiltersAreCombined() {
+        val members = listOf(
+            ServiceMemberOption("m1", "u1", "Aaron Dela Cruz", "song_editor"),
+            ServiceMemberOption("m2", "u2", "Bea Santos", "song_editor"),
+            ServiceMemberOption("m3", "u3", "Carlo Reyes", "admin")
+        )
+        val assigned = mapOf(
+            "m1" to listOf("Keys"),
+            "m2" to listOf("Electric Guitar"),
+            "m3" to listOf("Electric Guitar")
+        )
+
+        val result = TeamDirectoryRules.filterMembers(
+            members = members,
+            assignedPositionsByMember = assigned,
+            searchQuery = "bea",
+            selectedPosition = "Electric Guitar",
+            selectedRole = "song_editor"
+        )
+
+        assertEquals(listOf("m2"), result.map { it.memberId })
+    }
+
+    @Test
     fun emptyDirectoryFiltersReturnAllMembersSortedByName() {
         val members = listOf(
             ServiceMemberOption("m2", "u2", "Bea Santos", "team_member"),
