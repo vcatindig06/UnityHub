@@ -796,7 +796,18 @@ fun SongSetlistsScreen(
                                                     draggedItemId = null
                                                     if (dragOrder.map { it.id } != originalOrder) {
                                                         performAction({
-                                                            repository.reorderItems(currentSetlist.id, organizationId, dragOrder.map { it.id })
+                                                            try {
+                                                                repository.reorderItems(
+                                                                    currentSetlist.id,
+                                                                    organizationId,
+                                                                    dragOrder.map { it.id }
+                                                                )
+                                                            } catch (failure: Exception) {
+                                                                // The UI reorders optimistically while dragging. Restore the
+                                                                // server-confirmed order if persistence fails.
+                                                                selectedItems = originalItems
+                                                                throw failure
+                                                            }
                                                         })
                                                     }
                                                 },
