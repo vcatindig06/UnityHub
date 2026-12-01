@@ -241,7 +241,7 @@
 | M9 — Legal & Policies | Apache-2.0, Terms, Notice, in-app legal viewer | Implemented in PR #74; Terms remain a legal-review draft | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M10 — Release QA | RLS review, migration verification, accessibility, physical-device QA, debug artifact, legal review | **Release held by product owner.** Staging RLS and physical-device QA remain blocked; no production migration | [QA notes](RELEASE_QA_NOTES.md) |
 | M11 — Community calendar correctness | Multi-day availability, month-edge overlap, exclusive-end date semantics, timezone-safe validation | Implemented with automated regression tests; Android CI passed | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
-| M12 — Community offline read reliability | Account-scoped church, public-event and personal-availability snapshots; cache expiry; stale-data labels; safe online-only writes and RSVP reconciliation | Church cache CI passed; Events and personal-availability slices implemented; latest combined CI pending | [Offline behavior](OFFLINE_RESPONSES.md) |
+| M12 — Community offline read reliability | Account-scoped church, public-event and personal-availability snapshots; cache expiry; stale-data labels; safe online-only writes and RSVP reconciliation | Implemented; combined Android CI run #768 passed; physical-device offline/reconnect QA pending | [Offline behavior](OFFLINE_RESPONSES.md) |
 
 ### Milestone notes
 
@@ -273,3 +273,11 @@ See [docs/RELEASE_QA_NOTES.md](RELEASE_QA_NOTES.md) for the production database 
 
 
 - 2026-12-01 — M12 Availability slice: added a seven-day snapshot scoped to the signed-in user, organization, and displayed month. The cache stores only blocks owned by the signed-in user; team-member availability, member names, leave requests, reasons, handoff notes, and reviewer notes are excluded. Offline UI labels the copy and explains which information requires a connection. Availability changes and leave actions remain online-only. Automated cache privacy tests added; combined Android CI pending.
+
+
+| M13 — Community authorization regression guardrails | pgTAP assertions for RLS enablement, grants, membership scoping, audience/lifecycle checks, owner-only writes, reviewer identity, and cross-organization row movement | 18 policy-expression assertions added (45 total); requires isolated staging execution; no production migration | [Community RLS tests](../supabase/tests/community_rls.test.sql) |
+
+### M13 — Community authorization regression guardrails
+
+- 2026-12-01 — Added 18 pgTAP policy-expression regression assertions on top of the existing schema/RLS/grant checks. Coverage now checks that the actual catalog predicates retain authenticated membership and organization scope; visibility and lifecycle rules for announcements/events; self-owned availability and RSVP writes; pending-only leave creation/withdrawal; reviewer identity checks; and leader-only management of church profiles and schedules. These are policy-definition guards, not proof of live row-level behavior. They must be executed against the migration in an isolated staging database with multiple authenticated identities before release. No production schema was changed.
+- 2026-12-01 — M12 combined Android CI validated on run [46640505314](https://github.com/vcatindig06/UnityHub/actions/runs/46640505314) at PR head `5778448bfe8be579cf1d9fb71e5742456e5aa3c4`; unit tests, debug APK assembly, workspace navigation Compose emulator tests, and artifact upload passed. Debug artifact: [unityhub-debug-apk](https://api.github.com/repos/vcatindig06/UnityHub/actions/artifacts/15484498713/zip). Release remains held.
