@@ -340,3 +340,25 @@ These components extend the existing library for My Church, My Availability, Eve
 - Use `UnityHubAvailabilityChip`, `UnityHubCalendarStatusMarkers`, `UnityHubCalendarStatusLegend`, and `UnityHubBookmarkIconButton` for their defined semantics rather than recreating local variants.
 - Keep components presentation-only. Supabase reads/writes, role decisions, availability privacy, RSVP authorization, leave approval, and event permissions belong in repositories/domain rules/RLS.
 - Add preview states and Compose/domain tests before applying a new component to all screens.
+
+
+---
+
+## 27. Practice, metronome, print, and whole-row interaction refinements
+
+### Practice workspace
+- **Full-screen practice page:** the reusable chart renderer must display the same parsed ChordPro content as the song detail chart; never maintain a second parser or manually copy lyrics/chords.
+- **Performance summary:** key, time signature, BPM, transpose, text scale, and section navigation stay visible or quickly reachable.
+- **Metronome transport:** BPM range validation, monotonic-clock interval, audible downbeat accent, tap-tempo preservation, explicit start/stop, and automatic stop on background/disposal. Never keep ticking after the user leaves practice.
+- **Reference media:** keep uploaded reference audio, A/B loop, and YouTube reference controls. When using YouTube in Android WebView, pass the app's actual reverse-DNS package ID as an HTTPS Referer via `loadDataWithBaseURL`; the IFrame API `origin` parameter is separate and must use that same app origin. Keep an external-open fallback for videos that cannot be embedded.
+- **Reduced motion/audio:** don't force animation or sound. Respect device lifecycle and expose direct stop controls.
+
+### Print preview
+- **Native print pipeline:** call Android `PrintManager.print` with a `PrintDocumentAdapter`; show the system printer/preview UI before the user chooses a printer or Save as PDF. Do not invoke `CreateDocument` directly from the Export PDF action.
+- **Print document:** include title/artist/metadata, transposed chords, readable line wrapping, page numbering, cancellation, and actionable errors.
+
+### Interactive setlist row
+- The entire song bubble is a chart-open target with a screen-reader action label.
+- A long press initiates reorder; the drag target covers the full row, not a separate handle.
+- Keep note/remove icon actions independently tappable and don't let their taps open the chart.
+- Animate only while dragging/placing; support reduced-motion preferences and avoid a persistent wobble/pulse.

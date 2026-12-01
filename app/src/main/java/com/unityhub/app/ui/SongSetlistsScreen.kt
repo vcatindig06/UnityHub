@@ -84,6 +84,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -758,6 +759,11 @@ fun SongSetlistsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clickable(
+                                        enabled = linkedSong != null || item.chordproSnapshot.isNotBlank(),
+                                        role = Role.Button,
+                                        onClickLabel = "Open song chart ${item.title}"
+                                    ) { onOpenSong(chartSong) }
                                     .then(
                                         if (canManage) Modifier.pointerInput(item.id) {
                                             detectDragGesturesAfterLongPress(
@@ -812,11 +818,7 @@ fun SongSetlistsScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Column(
-                                    modifier = Modifier.weight(1f).clickable(
-                                        enabled = linkedSong != null || item.chordproSnapshot.isNotBlank()
-                                    ) {
-                                        onOpenSong(chartSong)
-                                    },
+                                    modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(item.title, fontWeight = FontWeight.SemiBold)

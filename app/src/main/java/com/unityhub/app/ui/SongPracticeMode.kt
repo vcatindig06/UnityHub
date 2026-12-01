@@ -653,13 +653,17 @@ private fun SongPracticeYouTubePlayer(url: String) {
     val videoId = remember(url) { SongPracticeRules.youtubeVideoId(url) }
     val context = LocalContext.current
     if (videoId != null) {
-        val html = remember(videoId) {
+        // YouTube requires an HTTPS Referer containing the app ID. Supplying
+        // YouTube's own host here does not identify UnityHub to the player.
+        val appOrigin = remember(context.packageName) { "https://${context.packageName}" }
+        val appReferer = remember(appOrigin) { "$appOrigin/" }
+        val html = remember(videoId, appOrigin) {
             """
             <!doctype html>
             <html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
             <body style="margin:0;background:#000;">
             <iframe width="100%" height="220"
-              src="https://www.youtube.com/embed/$videoId?playsinline=1&loop=1&playlist=$videoId&enablejsapi=1&origin=https%3A%2F%2Fwww.youtube.com"
+              src="https://www.youtube.com/embed/$videoId?playsinline=1&loop=1&playlist=$videoId&enablejsapi=1&origin=${Uri.encode(appOrigin)}"
               title="YouTube reference recording" frameborder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
@@ -675,13 +679,13 @@ private fun SongPracticeYouTubePlayer(url: String) {
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = true
                     tag = videoId
-                    loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "UTF-8", null)
+                    loadDataWithBaseURL(appReferer, html, "text/html", "UTF-8", null)
                 }
             },
             update = { webView ->
                 if (webView.tag != videoId) {
                     webView.tag = videoId
-                    webView.loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "UTF-8", null)
+                    webView.loadDataWithBaseURL(appReferer, html, "text/html", "UTF-8", null)
                 }
             }
         )
