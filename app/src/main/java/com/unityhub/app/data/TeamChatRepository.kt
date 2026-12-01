@@ -438,18 +438,29 @@ class TeamChatRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
                 eq("message_id", messageId)
                 eq("user_id", userId)
-                eq("emoji", normalized)
             }
-        }.decodeList<TeamChatReactionDto>().firstOrNull()
-        if (existing != null) {
+        }.decodeList<TeamChatReactionDto>()
+        val current = existing.firstOrNull()
+        if (current?.emoji == normalized) {
             client.from("team_message_reactions").delete {
                 filter {
-                    eq("id", existing.id)
+                    eq("id", current.id)
                     eq("organization_id", organizationId)
                     eq("user_id", userId)
                 }
             }
         } else {
+            // A member has exactly one reaction per message. Choosing another
+            // emoji replaces the previous reaction rather than adding a second.
+            if (current != null) {
+                client.from("team_message_reactions").delete {
+                    filter {
+                        eq("organization_id", organizationId)
+                        eq("message_id", messageId)
+                        eq("user_id", userId)
+                    }
+                }
+            }
             client.from("team_message_reactions").insert(
                 NewTeamChatReaction(organizationId, messageId, userId, normalized)
             )
