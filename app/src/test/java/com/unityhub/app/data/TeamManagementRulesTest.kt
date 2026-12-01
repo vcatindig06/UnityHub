@@ -125,6 +125,23 @@ class TeamManagementRulesTest {
     }
 
     @Test
+    fun directorySearchMatchesGuestDisplayLabelForLegacyViewerRole() {
+        val members = listOf(
+            ServiceMemberOption("m1", "u1", "Aaron Dela Cruz", "team_member"),
+            ServiceMemberOption("m2", "u2", "Bea Santos", "viewer")
+        )
+
+        val result = TeamDirectoryRules.filterMembers(
+            members = members,
+            assignedPositionsByMember = emptyMap(),
+            searchQuery = "guest",
+            selectedPosition = ""
+        )
+
+        assertEquals(listOf("m2"), result.map { it.memberId })
+    }
+
+    @Test
     fun directoryRoleFilterMatchesSelectedRoleCaseInsensitively() {
         val members = listOf(
             ServiceMemberOption("m1", "u1", "Aaron Dela Cruz", "team_member"),
