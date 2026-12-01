@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.ChurchEventDto
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.SupabaseClientProvider
+import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
@@ -63,6 +64,7 @@ fun ChurchEventsScreen(
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val zone = remember { ZoneId.systemDefault() }
     val canManage = role == "admin" || role == "worship_leader"
+    val canRespond = TeamAccessRules.canParticipate(role)
 
     var events by remember(organizationId) { mutableStateOf<List<ChurchEventDto>>(emptyList()) }
     val myRsvps = remember(organizationId, userId) { mutableStateMapOf<String, String>() }
@@ -287,7 +289,7 @@ fun ChurchEventsScreen(
                         if (event.summary.isNotBlank()) Text(event.summary, style = MaterialTheme.typography.bodySmall)
                         if (event.description.isNotBlank()) Text(event.description, style = MaterialTheme.typography.bodySmall)
                         if (event.meetingUrl.isNotBlank()) Text(event.meetingUrl, style = MaterialTheme.typography.labelSmall)
-                        if (event.status == "published") {
+                        if (event.status == "published" && canRespond) {
                             Text("Your response", style = MaterialTheme.typography.labelMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 listOf("going", "maybe", "not_going").forEach { response ->
