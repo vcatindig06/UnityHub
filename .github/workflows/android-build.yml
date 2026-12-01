@@ -207,11 +207,21 @@ jobs:
 
           # Create the public read-only download bucket. Only this CI job has
           # the Supabase secret API key required to write new releases.
+          # Leave file_size_limit unset so the bucket inherits the project's
+          # configured global Storage upload limit (Free projects cap at 50 MB).
+          # A per-bucket limit above that global value makes Storage reject the
+          # request with EntityTooLarge / HTTP 413.
           BUCKET_BODY="$(jq -nc --arg id "$BUCKET" '{
             id: $id,
             name: $id,
             public: true,
-            file_size_limit: 104857600,
+            allowed_mime_types: ["application/vnd.android.package-archive", "application/json"]
+          }')"
+          # For an existing bucket, null removes a bucket-specific override and
+          # continues to enforce the project's global upload limit.
+          BUCKET_UPDATE_BODY="$(jq -nc --arg id "$BUCKET" '{
+            public: true,
+            file_size_limit: null,
             allowed_mime_types: ["application/vnd.android.package-archive", "application/json"]
           }')"
           BUCKET_STATUS="$(curl -sS -o "$RUNNER_TEMP/create-bucket.json" -w '%{http_code}' \
@@ -219,13 +229,15 @@ jobs:
             -H "apikey: $SUPABASE_SECRET_KEY" \
             -H "Content-Type: application/json" \
             --data "$BUCKET_BODY")"
-          if [[ "$BUCKET_STATUS" == "409" || "$BUCKET_STATUS" == "400" ]]; then
+          # Only HTTP 409 means the bucket already exists. Do not turn
+          # invalid create requests (HTTP 400/413) into a second update request.
+          if [[ "$BUCKET_STATUS" == "409" ]]; then
             UPDATE_STATUS="$(curl -sS -o "$RUNNER_TEMP/update-bucket.json" -w '%{http_code}' \
               -X PUT "$STORAGE_BASE/bucket/$BUCKET" \
               -H "apikey: $SUPABASE_SECRET_KEY" \
               -H "Content-Type: application/json" \
-              --data "$BUCKET_BODY")"
-            if [[ "$UPDATE_STATUS" != "200" ]]; then
+              --data "$BUCKET_UPDATE_BODY")"
+            if [[ "$UPDATE_STATUS" != "200" && "$UPDATE_STATUS" != "201" ]]; then
               cat "$RUNNER_TEMP/update-bucket.json"
               echo "::error::Could not ensure the UnityHub update bucket is public."
               exit 1
