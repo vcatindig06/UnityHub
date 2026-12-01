@@ -33,8 +33,8 @@ internal object CommunityAvailabilityCacheRules {
     }
 
     /** Personal availability only; never persist another member's schedule or leave details. */
-    fun personalBlocks(blocks: List<MemberAvailabilityBlockDto>, userId: String): List<MemberAvailabilityBlockDto> =
-        blocks.filter { it.userId == userId }
+    fun personalBlocks(blocks: List<MemberAvailabilityBlockDto>, userId: String, organizationId: String): List<MemberAvailabilityBlockDto> =
+        blocks.filter { it.userId == userId && it.organizationId == organizationId }
 }
 
 /**
@@ -79,7 +79,7 @@ class CommunityAvailabilityCache(context: Context) {
         val key = key(userId, organizationId, monthKey)
         val snapshot = CommunityAvailabilitySnapshot(
             monthKey = monthKey,
-            blocks = CommunityAvailabilityCacheRules.personalBlocks(blocks, userId),
+            blocks = CommunityAvailabilityCacheRules.personalBlocks(blocks, userId, organizationId),
             savedAtMillis = savedAtMillis
         )
         preferences.edit()
