@@ -145,6 +145,23 @@ private data class NewLeaveRequest(
 )
 
 @Serializable
+private data class NewChurchEvent(
+    @SerialName("organization_id") val organizationId: String,
+    val title: String,
+    val summary: String,
+    val description: String,
+    val category: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+    @SerialName("time_zone") val timeZone: String,
+    val venue: String,
+    val address: String,
+    @SerialName("meeting_url") val meetingUrl: String,
+    val audience: String,
+    @SerialName("organizer_id") val organizerId: String
+)
+
+@Serializable
 private data class NewChurchEventRsvp(
     @SerialName("event_id") val eventId: String,
     @SerialName("organization_id") val organizationId: String,
@@ -373,6 +390,65 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         }) {
             filter {
                 eq("id", requestId)
+                eq("organization_id", organizationId)
+            }
+        }
+    }
+
+    suspend fun loadMyEventRsvps(organizationId: String, userId: String): List<ChurchEventRsvpDto> =
+        client.from("church_event_rsvps").select {
+            filter {
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+            }
+        }.decodeList<ChurchEventRsvpDto>()
+
+    suspend fun createEvent(
+        organizationId: String,
+        userId: String,
+        title: String,
+        summary: String,
+        description: String,
+        category: String,
+        startsAt: String,
+        endsAt: String,
+        timeZone: String,
+        venue: String,
+        address: String,
+        meetingUrl: String,
+        audience: String
+    ) {
+        require(title.trim().isNotEmpty() && title.length <= 180)
+        require(summary.length <= 280 && description.length <= 8_000)
+        require(category.length <= 80 && startsAt < endsAt)
+        require(audience in setOf("organization", "leaders"))
+        client.from("church_events").insert(
+            NewChurchEvent(
+                organizationId = organizationId,
+                title = title.trim(),
+                summary = summary.trim(),
+                description = description.trim(),
+                category = category.trim(),
+                startsAt = startsAt,
+                endsAt = endsAt,
+                timeZone = timeZone,
+                venue = venue.trim(),
+                address = address.trim(),
+                meetingUrl = meetingUrl.trim(),
+                audience = audience,
+                organizerId = userId
+            )
+        )
+    }
+
+    suspend fun updateEventStatus(organizationId: String, eventId: String, status: String) {
+        require(status in setOf("draft", "published", "completed", "cancelled", "archived"))
+        client.from("church_events").update({
+            set("status", status)
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("id", eventId)
                 eq("organization_id", organizationId)
             }
         }
