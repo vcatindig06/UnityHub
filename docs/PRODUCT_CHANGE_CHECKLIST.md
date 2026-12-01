@@ -225,17 +225,17 @@
 
 | Milestone | Scope | Status | PR / evidence |
 |---|---|---|---|
-| M0 — Request baseline | This canonical checklist and UI/UX library mapping | [ ] | |
-| M1 — UI foundation + launch | Reusable roadmap components, amber Awaiting semantic, native animated splash | [ ] | |
-| M2 — Service/calendar polish | List-first default and status-coded service/rehearsal calendars | [ ] | |
-| M3 — Song chart & bookmarks | Intro chord spacing, bookmark UI, print preview | [ ] | |
-| M4 — Dedicated Practice Mode | Full-screen practice, stable metronome, reference audio/YouTube fix | [ ] | |
-| M5 — Setlist interaction | Library action placement, custom filters, long-press reorder | [ ] | |
-| M6 — My Church | Church profile, Home summary, members, services, announcements | [ ] | |
-| M7 — My Availability | Calendar blocks, privacy, leave requests, approvals | [ ] | |
-| M8 — Events | Event lifecycle, calendar/list, RSVP, reminders, attendance | [ ] | |
-| M9 — Legal & Policies | Apache-2.0, Terms, Notice, in-app legal viewer | [ ] | |
-| M10 — Release QA | RLS review, migration verification, accessibility, physical-device QA, signed APK | [ ] | |
+| M0 — Request baseline | Canonical product checklist and UI/UX library mapping | Complete in PR #74 | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M1 — UI foundation + launch | Reusable roadmap components, amber Awaiting semantic, native animated splash | Implemented; CI passes; device motion QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M2 — Service/calendar polish | List-first default and status-coded service/rehearsal calendars | Implemented; CI passes; physical-device QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M3 — Song chart & bookmarks | Intro chord spacing, bookmark UI, Android print preview | Chart/bookmark in PR #74; native print preview in PR #75; CI pending for print | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) · [PR #75](https://github.com/vcatindig06/UnityHub/pull/75) |
+| M4 — Dedicated Practice Mode | Full-screen practice, stable metronome, reference audio/YouTube fix | Implemented in PR #75; Android CI and physical-device media QA pending | [PR #75](https://github.com/vcatindig06/UnityHub/pull/75) |
+| M5 — Setlist interaction | Library action placement, custom filters, long-press reorder, whole-row open | Library/filter/reorder in PR #74; whole-row interaction in PR #75; CI pending for latter | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) · [PR #75](https://github.com/vcatindig06/UnityHub/pull/75) |
+| M6 — My Church | Church profile, Home summary, members, services, announcements | Implemented in PR #74; CI passes; migration/staging verification pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M7 — My Availability | Calendar blocks, privacy, leave requests, approvals | Implemented in PR #74; CI passes; migration/staging verification pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M8 — Events | Event lifecycle, calendar/list, RSVP, reminders, attendance | Core event and RSVP flow implemented in PR #74; reminders/attendance enhancements remain follow-up QA | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M9 — Legal & Policies | Apache-2.0, Terms, Notice, in-app legal viewer | Implemented in PR #74; Terms remain a legal-review draft | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M10 — Release QA | RLS review, migration verification, accessibility, physical-device QA, signed APK | Not started; keep blocked until all PRs, database and device validation are complete | |
 
 ### Milestone notes
 
@@ -243,3 +243,5 @@
 - 2026-12-01 — PR #74 (`feat/community-roadmap-ui-library-splash`) fixes the initial Compose compiler errors and passes GitHub Actions run [46629950390](https://github.com/vcatindig06/UnityHub/actions/runs/46629950390), including unit tests, debug APK assembly, and workspace navigation Compose emulator tests. PR #74 remains open and the SQL migration is not deployed to production.
 - 2026-12-01 — PR #75 (`feat/song-practice-print-preview`) is stacked on PR #74. It adds the full-screen Practice workspace, BPM metronome, Android native print adapter, YouTube app-ID Referer configuration, and full-row setlist tap behavior. Its own Android workflow still needs to pass; test YouTube embeds on a physical device with both embeddable and restricted videos.
 - Status rule: implementation in a review branch is not the same as production release. Keep release QA open until both PRs are merged, database migration/RLS are applied and verified in the intended environment, and a physical-device regression pass is complete. Terms remain a review draft until counsel confirms the final operating-jurisdiction copy.
+
+- 2026-12-01 — YouTube WebView identity was refined using the official app-ID Referer guidance: the WebView base URL now uses `https://{applicationId}/` (from `Context.packageName`), and the IFrame API `origin` uses that same app origin. An `origin` query parameter alone is not a substitute for the HTTP Referer.
