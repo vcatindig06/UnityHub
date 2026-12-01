@@ -118,6 +118,7 @@ fun TeamManagementScreen(
     var positions by remember { mutableStateOf<List<MinistryPositionDto>>(emptyList()) }
     var memberPositions by remember { mutableStateOf<List<MemberMinistryPositionDto>>(emptyList()) }
     var dataLoading by remember { mutableStateOf(true) }
+    var refreshInProgress by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var managementError by remember { mutableStateOf("") }
     var addPositionOpen by rememberSaveable { mutableStateOf(false) }
