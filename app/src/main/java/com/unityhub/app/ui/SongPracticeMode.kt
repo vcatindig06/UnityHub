@@ -265,14 +265,12 @@ fun SongPracticeModeDialog(
                 }
 
                 Text("YouTube reference", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(
+                UnityHubLabeledTextField(
                     value = youtubeDraft,
                     onValueChange = { youtubeDraft = it.take(512) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
+                    label = "YouTube video link",
                     enabled = canManage && !busy,
-                    label = { Text("YouTube video link") },
-                    placeholder = { Text("https://youtu.be/…") }
+                    placeholder = "https://youtu.be/…"
                 )
                 if (canManage) {
                     Button(
@@ -321,13 +319,18 @@ fun SongPracticeModeDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         sections.forEach { section ->
-                            FilterChip(
-                                selected = false,
+                            val tone = when (section.label.substringBefore(' ').lowercase()) {
+                                "verse", "intro", "outro" -> UnityHubSectionTone.Primary
+                                "chorus", "pre-chorus" -> UnityHubSectionTone.Secondary
+                                else -> UnityHubSectionTone.Tertiary
+                            }
+                            UnityHubSectionChip(
+                                label = section.label,
+                                tone = tone,
                                 onClick = {
                                     onDismiss()
                                     onJumpToSection(section.firstLineIndex)
-                                },
-                                label = { Text(section.label) }
+                                }
                             )
                         }
                     }
@@ -339,11 +342,12 @@ fun SongPracticeModeDialog(
                     }
                 }
                 if (feedback.isNotBlank()) {
-                    Text(feedback, style = MaterialTheme.typography.bodySmall,
-                        color = if (feedback.contains("could not", ignoreCase = true) ||
-                            feedback.contains("valid", ignoreCase = true) ||
-                            feedback.contains("must be", ignoreCase = true)
-                        ) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    UnityHubInlineFeedback(
+                        message = feedback,
+                        tone = if (feedback.contains("could not", ignoreCase = true) ||
+                            feedback.contains("valid", ignoreCase = true) || feedback.contains("must be", ignoreCase = true)
+                        ) UnityHubFeedbackTone.Error else UnityHubFeedbackTone.Success
+                    )
                 }
             }
         }
