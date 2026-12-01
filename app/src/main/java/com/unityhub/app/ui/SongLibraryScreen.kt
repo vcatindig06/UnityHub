@@ -14,6 +14,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +70,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -78,6 +81,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import coil.compose.AsyncImage
+import com.unityhub.app.data.SongArtworkRepository
 import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongEditorInputLimits
 import com.unityhub.app.data.SongLibraryRules
@@ -123,6 +128,19 @@ fun SongLibraryScreen(
     modifier: Modifier = Modifier
 ) {
     val repository = remember { SongRepository(SupabaseClientProvider.client) }
+    val artworkRepository = remember { SongArtworkRepository(SupabaseClientProvider.client) }
+    var songArtworkUrls by remember(organizationId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(songs.map { it.id to it.artworkPath }) {
+        val urls = mutableMapOf<String, String>()
+        songs.forEach { song ->
+            val path = song.artworkPath
+            if (!path.isNullOrBlank()) {
+                runCatching { artworkRepository.createSignedUrl(path) }
+                    .onSuccess { urls[song.id] = it }
+            }
+        }
+        songArtworkUrls = urls
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val hapticFeedback = LocalHapticFeedback.current
@@ -699,24 +717,47 @@ fun SongLibraryScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(1f).clickable(role = Role.Button) { selectedSong = song }) {
-                                Text(song.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    listOf(
-                                        song.artist,
-                                        song.keySignature.takeIf(String::isNotBlank)?.let { "Key $it" },
-                                        song.tempo?.let { "$it BPM" },
-                                        song.timeSignature.takeIf(String::isNotBlank)
-                                    ).filterNotNull().filter(String::isNotBlank).joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (song.chordpro.isNotBlank()) {
-                                    Text(
-                                        "Chord chart available",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
+                            Row(
+                                modifier = Modifier.weight(1f).clickable(role = Role.Button) { selectedSong = song },
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                val artworkUrl = songArtworkUrls[song.id]
+                                if (artworkUrl != null) {
+                                    AsyncImage(
+                                        model = artworkUrl,
+                                        contentDescription = "${song.title} cover artwork",
+                                        modifier = Modifier.size(60.dp).clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop
                                     )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.size(60.dp).clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                        contentAlignment = androidx.compose.ui.Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(song.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        listOf(
+                                            song.artist,
+                                            song.keySignature.takeIf(String::isNotBlank)?.let { "Key $it" },
+                                            song.tempo?.let { "$it BPM" },
+                                            song.timeSignature.takeIf(String::isNotBlank)
+                                        ).filterNotNull().filter(String::isNotBlank).joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (song.chordpro.isNotBlank()) {
+                                        Text(
+                                            "Chord chart available",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                             }
                             Row {
