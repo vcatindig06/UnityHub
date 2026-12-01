@@ -162,27 +162,37 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         require(plan.status != "completed" && plan.status != "cancelled") {
             "A completed or cancelled service cannot be changed."
         }
-        val setlistItems = SongSetlistRepository(client).loadItems(songSetlistId, organizationId)
-        require(setlistItems.size >= SongSetlistRules.MIN_SONGS) {
-            "A saved song setlist must contain at least two songs."
-        }
-        val nextOrder = (loadPlanItems(planId, organizationId).maxOfOrNull { it.itemOrder } ?: -1) + 1
+
+        val setlists = SongSetlistRepository(client)
+        val sourceSetlist = setlists.loadSetlists(organizationId)
+            .firstOrNull { it.id == songSetlistId }
+            ?: error("The selected saved song setlist could not be found.")
+        val sourceItems = setlists.loadItems(songSetlistId, organizationId)
+        val destinationItems = loadPlanItems(planId, organizationId)
+        val preparedItems = ServicePlanCopyRules.prepareSongSetlistImport(
+            sourceSetlist = sourceSetlist,
+            sourceItems = sourceItems,
+            destinationItems = destinationItems,
+            organizationId = organizationId,
+            targetPlanId = planId
+        )
+
         client.from("service_plan_items").insert(
-            setlistItems.mapIndexed { index, item ->
+            preparedItems.map { item ->
                 NewServicePlanItem(
-                    organizationId = organizationId,
-                    servicePlanId = planId,
+                    organizationId = item.organizationId,
+                    servicePlanId = item.servicePlanId,
                     songId = item.songId,
                     title = item.title,
-                    itemType = "song",
+                    itemType = item.itemType,
                     chordproSnapshot = item.chordproSnapshot,
-                    itemOrder = nextOrder + index,
-                    durationMinutes = null,
-                    notes = ""
+                    itemOrder = item.itemOrder,
+                    durationMinutes = item.durationMinutes,
+                    notes = item.notes
                 )
             }
         )
-        return setlistItems.size
+        return preparedItems.size
     }
 
     suspend fun copySetlist(

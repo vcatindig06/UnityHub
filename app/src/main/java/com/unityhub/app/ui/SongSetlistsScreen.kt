@@ -37,6 +37,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -49,6 +54,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +84,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongArtworkRepository
@@ -83,6 +92,8 @@ import com.unityhub.app.data.SongSetlistDto
 import com.unityhub.app.data.SongSetlistItemDto
 import com.unityhub.app.data.SongSetlistRepository
 import com.unityhub.app.data.SongSetlistRules
+import com.unityhub.app.data.SongSetlistFilter
+import com.unityhub.app.data.SongSetlistSort
 import com.unityhub.app.data.SupabaseClientProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -111,6 +122,12 @@ fun SongSetlistsScreen(
     var artworkUrls by remember(organizationId) { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     var setlists by remember(organizationId) { mutableStateOf<List<SongSetlistDto>>(emptyList()) }
+    var bookmarkedSetlistIds by remember(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
+    var bookmarkingSetlistIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var setlistSearch by rememberSaveable(organizationId) { mutableStateOf("") }
+    var setlistFilter by rememberSaveable(organizationId) { mutableStateOf(SongSetlistFilter.ALL) }
+    var setlistSort by rememberSaveable(organizationId) { mutableStateOf(SongSetlistSort.RECENTLY_UPDATED) }
+    var setlistSortMenuExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(setlists.map { it.id to it.artworkPath }) {
         val urls = mutableMapOf<String, String>()
         setlists.forEach { setlist ->
@@ -128,6 +145,7 @@ fun SongSetlistsScreen(
     var selectedSetlist by remember { mutableStateOf<SongSetlistDto?>(null) }
     var selectedItems by remember { mutableStateOf<List<SongSetlistItemDto>>(emptyList()) }
     var draggedItemId by remember { mutableStateOf<String?>(null) }
+    var notesEditingItem by remember { mutableStateOf<SongSetlistItemDto?>(null) }
     val setlistListState = remember(selectedSetlist?.id) { LazyListState() }
     var loading by remember(organizationId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
@@ -136,10 +154,12 @@ fun SongSetlistsScreen(
     var createDialogOpen by rememberSaveable { mutableStateOf(false) }
     var addSongsDialogOpen by rememberSaveable { mutableStateOf(false) }
     var renameDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var instructionsDialogOpen by rememberSaveable { mutableStateOf(false) }
     var duplicateDialogOpen by rememberSaveable { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<SongSetlistDto?>(null) }
     var setlistNameDraft by rememberSaveable { mutableStateOf("") }
     var setlistDescriptionDraft by rememberSaveable { mutableStateOf("") }
+    var instructionsDraft by rememberSaveable { mutableStateOf("") }
     var duplicateNameDraft by rememberSaveable { mutableStateOf("") }
     var pickerSearch by rememberSaveable { mutableStateOf("") }
     var selectedSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -154,6 +174,7 @@ fun SongSetlistsScreen(
         try {
             val loadedSetlists = repository.loadSetlists(organizationId)
             val loadedItems = repository.loadAllItems(organizationId)
+            val loadedBookmarks = repository.loadBookmarkedSetlistIds(organizationId, userId)
             val groupedItems = loadedItems.groupBy { it.setlistId }
                 .mapValues { (_, rows) ->
                     rows.sortedWith(compareBy<SongSetlistItemDto> { it.itemOrder }
@@ -161,6 +182,7 @@ fun SongSetlistsScreen(
                         .thenBy { it.id })
                 }
             setlists = loadedSetlists
+            bookmarkedSetlistIds = loadedBookmarks
             itemsBySetlist = groupedItems
             selectedSetlist = selectedId?.let { id -> loadedSetlists.firstOrNull { it.id == id } }
             selectedItems = selectedSetlist?.let { groupedItems[it.id].orEmpty() }.orEmpty()
@@ -171,6 +193,28 @@ fun SongSetlistsScreen(
                 ?: "Setlists could not be loaded. Check your connection and try again."
         } finally {
             if (showLoader) loading = false
+        }
+    }
+
+    fun toggleBookmark(setlist: SongSetlistDto) {
+        if (setlist.id in bookmarkingSetlistIds) return
+        bookmarkingSetlistIds = bookmarkingSetlistIds + setlist.id
+        scope.launch {
+            try {
+                if (setlist.id in bookmarkedSetlistIds) {
+                    repository.removeBookmark(organizationId, userId, setlist.id)
+                    bookmarkedSetlistIds = bookmarkedSetlistIds - setlist.id
+                } else {
+                    repository.addBookmark(organizationId, userId, setlist.id)
+                    bookmarkedSetlistIds = bookmarkedSetlistIds + setlist.id
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                errorMessage = exception.message ?: "The setlist bookmark could not be updated."
+            } finally {
+                bookmarkingSetlistIds = bookmarkingSetlistIds - setlist.id
+            }
         }
     }
 
@@ -347,7 +391,116 @@ fun SongSetlistsScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(setlists, key = { it.id }) { setlist ->
+                    item(key = "setlist-search") {
+                        OutlinedTextField(
+                            value = setlistSearch,
+                            onValueChange = { setlistSearch = it.take(100) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Search setlists") },
+                            singleLine = true
+                        )
+                    }
+                    item(key = "setlist-filters") {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = setlistFilter == SongSetlistFilter.ALL,
+                                    onClick = { setlistFilter = SongSetlistFilter.ALL },
+                                    label = { Text("All") }
+                                )
+                                FilterChip(
+                                    selected = setlistFilter == SongSetlistFilter.WITH_COVER,
+                                    onClick = { setlistFilter = SongSetlistFilter.WITH_COVER },
+                                    label = { Text("With cover") }
+                                )
+                                FilterChip(
+                                    selected = setlistFilter == SongSetlistFilter.WITHOUT_COVER,
+                                    onClick = { setlistFilter = SongSetlistFilter.WITHOUT_COVER },
+                                    label = { Text("No cover") }
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FilterChip(
+                                    selected = setlistFilter == SongSetlistFilter.FIVE_OR_MORE_SONGS,
+                                    onClick = { setlistFilter = SongSetlistFilter.FIVE_OR_MORE_SONGS },
+                                    label = { Text("5+ songs") }
+                                )
+                                FilterChip(
+                                    selected = setlistFilter == SongSetlistFilter.BOOKMARKED,
+                                    onClick = { setlistFilter = SongSetlistFilter.BOOKMARKED },
+                                    label = { Text("Bookmarked") }
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Box {
+                                    TextButton(onClick = { setlistSortMenuExpanded = true }) {
+                                        Icon(Icons.Default.Sort, contentDescription = null)
+                                        Text(
+                                            when (setlistSort) {
+                                                SongSetlistSort.RECENTLY_UPDATED -> "Recently updated"
+                                                SongSetlistSort.NAME -> "Name A–Z"
+                                                SongSetlistSort.MOST_SONGS -> "Most songs"
+                                            }
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = setlistSortMenuExpanded,
+                                        onDismissRequest = { setlistSortMenuExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Recently updated") },
+                                            onClick = {
+                                                setlistSort = SongSetlistSort.RECENTLY_UPDATED
+                                                setlistSortMenuExpanded = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Name A–Z") },
+                                            onClick = {
+                                                setlistSort = SongSetlistSort.NAME
+                                                setlistSortMenuExpanded = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Most songs") },
+                                            onClick = {
+                                                setlistSort = SongSetlistSort.MOST_SONGS
+                                                setlistSortMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val matchingSetlists = SongSetlistRules.filterAndSort(
+                        setlists = setlists,
+                        songCounts = itemsBySetlist.mapValues { it.value.size },
+                        filter = setlistFilter,
+                        sort = setlistSort,
+                        bookmarkedSetlistIds = bookmarkedSetlistIds
+                    )
+                    val visibleSetlists = matchingSetlists.filter {
+                        val query = setlistSearch.trim()
+                        query.isBlank() ||
+                            it.name.contains(query, ignoreCase = true) ||
+                            it.description.contains(query, ignoreCase = true)
+                    }
+                    if (visibleSetlists.isEmpty()) {
+                        item(key = "setlist-no-results") {
+                            Text(
+                                "No setlists match these filters. Try another filter or clear your search.",
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    items(visibleSetlists, key = { it.id }) { setlist ->
                         val count = itemsBySetlist[setlist.id].orEmpty().size
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable {
@@ -382,11 +535,39 @@ fun SongSetlistsScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text(
-                                    "Open setlist",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "Open setlist",
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    IconButton(
+                                        onClick = { toggleBookmark(setlist) },
+                                        enabled = setlist.id !in bookmarkingSetlistIds
+                                    ) {
+                                        Icon(
+                                            imageVector = if (setlist.id in bookmarkedSetlistIds) {
+                                                Icons.Default.Bookmark
+                                            } else {
+                                                Icons.Default.BookmarkBorder
+                                            },
+                                            contentDescription = if (setlist.id in bookmarkedSetlistIds) {
+                                                "Remove bookmark"
+                                            } else {
+                                                "Bookmark setlist"
+                                            },
+                                            tint = if (setlist.id in bookmarkedSetlistIds) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -468,6 +649,49 @@ fun SongSetlistsScreen(
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null)
                         Text("Duplicate")
+                    }
+                }
+            }
+
+            if (canManage || currentSetlist.instructions.isNotBlank()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Setlist instructions",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (canManage) {
+                                TextButton(
+                                    onClick = {
+                                        instructionsDraft = currentSetlist.instructions
+                                        instructionsDialogOpen = true
+                                    },
+                                    enabled = !saving
+                                ) {
+                                    Text(if (currentSetlist.instructions.isBlank()) "Add" else "Edit")
+                                }
+                            }
+                        }
+                        Text(
+                            currentSetlist.instructions.ifBlank { "No team instructions have been added." },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -616,6 +840,15 @@ fun SongSetlistsScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodySmall
                                     )
+                                    if (item.notes.isNotBlank()) {
+                                        Text(
+                                            item.notes,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                     if (item.songId == null) {
                                         Text(
                                             "Original library song removed · open saved chart snapshot",
@@ -625,6 +858,25 @@ fun SongSetlistsScreen(
                                     }
                                 }
                                 if (canManage) {
+                                    IconButton(
+                                        onClick = { notesEditingItem = item },
+                                        enabled = !saving,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Edit,
+                                            contentDescription = if (item.notes.isBlank()) {
+                                                "Add arrangement notes for ${item.title}"
+                                            } else {
+                                                "Edit arrangement notes for ${item.title}"
+                                            },
+                                            tint = if (item.notes.isBlank()) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            }
+                                        )
+                                    }
                                     IconButton(
                                         onClick = {
                                             performAction({
@@ -658,6 +910,82 @@ fun SongSetlistsScreen(
                 }
             }
         }
+    }
+
+    if (notesEditingItem != null) {
+        val itemToEdit = notesEditingItem!!
+        SongSetlistItemNotesDialog(
+            item = itemToEdit,
+            saving = saving,
+            onDismiss = { if (!saving) notesEditingItem = null },
+            onSave = { updatedNotes ->
+                scope.launch {
+                    saving = true
+                    errorMessage = ""
+                    try {
+                        val currentSetlistId = selectedSetlist?.id
+                            ?: error("The selected setlist is no longer available.")
+                        repository.updateItemNotes(
+                            itemId = itemToEdit.id,
+                            setlistId = currentSetlistId,
+                            organizationId = organizationId,
+                            notes = updatedNotes
+                        )
+                        notesEditingItem = null
+                        reloadData(selectedId = currentSetlistId)
+                    } catch (exception: CancellationException) {
+                        throw exception
+                    } catch (exception: Exception) {
+                        errorMessage = exception.message ?: "The arrangement notes could not be saved."
+                    } finally {
+                        saving = false
+                    }
+                }
+            }
+        )
+    }
+
+    if (instructionsDialogOpen && selectedSetlist != null) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) instructionsDialogOpen = false },
+            title = { Text("Setlist instructions") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Give the whole team guidance for this setlist: worship flow, transitions, dynamics, cues, or preparation notes. These instructions are separate from individual song arrangement notes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = instructionsDraft,
+                        onValueChange = { instructionsDraft = it.take(SongSetlistRules.MAX_INSTRUCTIONS_LENGTH) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Instructions") },
+                        minLines = 4,
+                        maxLines = 8,
+                        enabled = !saving,
+                        supportingText = { Text("${instructionsDraft.length}/${SongSetlistRules.MAX_INSTRUCTIONS_LENGTH}") }
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val current = selectedSetlist ?: return@Button
+                        performAction({
+                            repository.updateInstructions(current.id, organizationId, instructionsDraft)
+                        })
+                        instructionsDialogOpen = false
+                    },
+                    enabled = !saving && instructionsDraft.length <= SongSetlistRules.MAX_INSTRUCTIONS_LENGTH
+                ) { Text("Save instructions") }
+            },
+            dismissButton = {
+                TextButton(onClick = { instructionsDialogOpen = false }, enabled = !saving) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (createDialogOpen) {
@@ -855,6 +1183,51 @@ fun SongSetlistsScreen(
             Text("\"${candidate.name}\" and its song order will be deleted. The songs in your team library will not be affected.")
         }
     }
+}
+
+@Composable
+private fun SongSetlistItemNotesDialog(
+    item: SongSetlistItemDto,
+    saving: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var notes by rememberSaveable(item.id) { mutableStateOf(item.notes) }
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text("Arrangement notes") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Add playing cues, transitions, dynamics or other notes for this song in this setlist. The song's original chart remains unchanged.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it.take(SongSetlistRules.MAX_ITEM_NOTES_LENGTH) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Song arrangement notes") },
+                    minLines = 3,
+                    maxLines = 6,
+                    enabled = !saving,
+                    supportingText = { Text("${notes.length}/${SongSetlistRules.MAX_ITEM_NOTES_LENGTH}") }
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(notes) },
+                enabled = !saving && notes.length <= SongSetlistRules.MAX_ITEM_NOTES_LENGTH
+            ) {
+                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text("Save notes")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

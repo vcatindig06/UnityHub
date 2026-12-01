@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -65,6 +66,7 @@ import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.ServicePlanRepository
 import com.unityhub.app.data.SongRepository
+import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongSetlistRepository
 import com.unityhub.app.data.RehearsalDto
 import com.unityhub.app.data.RehearsalRepository
@@ -108,6 +110,7 @@ fun HomeDashboardScreen(
     val canRespondToAssignments = TeamAccessRules.canParticipate(role)
     val scope = rememberCoroutineScope()
     var plans by remember { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
+    var songs by remember { mutableStateOf<List<SongDto>>(emptyList()) }
     var songCount by remember { mutableStateOf<Int?>(null) }
     var setlistCount by remember { mutableStateOf<Int?>(null) }
     var gettingStartedLoading by remember { mutableStateOf(false) }
@@ -133,9 +136,10 @@ fun HomeDashboardScreen(
             gettingStartedLoading = true
             gettingStartedErrorMessage = ""
             try {
-                val songs = songRepository.loadSongs(organizationId)
+                val loadedSongs = songRepository.loadSongs(organizationId)
+                songs = loadedSongs
                 val setlists = setlistRepository.loadSetlists(organizationId)
-                songCount = songs.size
+                songCount = loadedSongs.size
                 setlistCount = setlists.size
                 gettingStartedLoaded = true
             } catch (_: Exception) {
@@ -352,6 +356,13 @@ fun HomeDashboardScreen(
         HomeDashboardRules.upcomingAssignments(myAssignments, today)
     }
     val upcomingAssignments = allUpcomingAssignments.take(3)
+    val recentSongs = remember(songs) {
+        songs.sortedWith(
+            compareByDescending<SongDto> {
+                runCatching { Instant.parse(it.createdAt) }.getOrDefault(Instant.MIN)
+            }.thenBy { it.title.lowercase() }
+        ).take(3)
+    }
     val isAdmin = role == "admin"
     val greeting = when (LocalTime.now().hour) {
         in 5..11 -> "Good morning"
@@ -492,6 +503,71 @@ fun HomeDashboardScreen(
                                     }
                                 }
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                UnityHubSectionHeader(
+                    title = "Recent songs",
+                    actionLabel = "View all",
+                    onAction = onOpenSongs
+                )
+                when {
+                    gettingStartedLoading && songs.isEmpty() -> UnityHubLoadingState(
+                        label = "Loading recent songs"
+                    )
+                    recentSongs.isEmpty() -> UnityHubSurfaceCard(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "Your team's newest songs will appear here.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    else -> recentSongs.forEach { song ->
+                        UnityHubSurfaceCard(
+                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                onOpenSongs()
+                            },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.MusicNote,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        song.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        song.artist.ifBlank { "Artist not specified" },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    "Key ${song.keySignature.ifBlank { "—" }}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
