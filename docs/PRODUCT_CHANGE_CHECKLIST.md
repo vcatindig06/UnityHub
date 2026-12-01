@@ -240,7 +240,8 @@
 | M8 — Events | Event lifecycle, calendar/list, RSVP, reminders, attendance | Core event and RSVP flow implemented in PR #74; reminder/attendance enhancements remain follow-up QA | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M9 — Legal & Policies | Apache-2.0, Terms, Notice, in-app legal viewer | Implemented in PR #74; Terms remain a legal-review draft | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M10 — Release QA | RLS review, migration verification, accessibility, physical-device QA, debug artifact, legal review | **Release held by product owner.** Staging RLS and physical-device QA remain blocked; no production migration | [QA notes](RELEASE_QA_NOTES.md) |
-| M11 — Community calendar correctness | Multi-day availability, month-edge overlap, exclusive-end date semantics, timezone-safe validation | Implemented with automated regression tests; Android CI and physical-device verification pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M11 — Community calendar correctness | Multi-day availability, month-edge overlap, exclusive-end date semantics, timezone-safe validation | Implemented with automated regression tests; Android CI passed | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M12 — Community offline read reliability | Account-scoped church snapshots, cache expiry, stale-data labels, safe online-only writes | My Church read snapshot implemented; automated tests and Android CI pending | [Offline behavior](OFFLINE_RESPONSES.md) |
 
 ### Milestone notes
 
@@ -252,6 +253,7 @@
 - 2026-12-01 — YouTube WebView identity was refined using the official app-ID Referer guidance: the WebView base URL now uses `https://{applicationId}/` (from `Context.packageName`), and the IFrame API `origin` uses that same app origin. An `origin` query parameter alone is not a substitute for the HTTP Referer.
 - 2026-12-01 — The app's splash implementation was informed by open-source AndroidX/Compose samples: [kibotu/androidx-splashscreen-compose](https://github.com/kibotu/androidx-splashscreen-compose) and [js-bhavyansh/SplashScreen](https://github.com/js-bhavyansh/SplashScreen). These are implementation/design references, not copied runtime dependencies.
 - 2026-12-01 — M11 fixes Community availability interval overlap so blocks crossing the visible month's boundary are returned and rendered on every local date they cover. Daily summaries distinguish start/continuation/end segments. Leave-request summaries convert exclusive database end timestamps to inclusive displayed dates in the request's stored timezone. Availability, leave, and event date validation compares parsed instants, not timestamp text. Regression tests cover timezone offsets, multi-day blocks, month edges, midnight boundaries, segment labels, and malformed ranges. Production release and migration remain on hold.
+- 2026-12-01 — M12 adds a seven-day, account-and-organization-scoped My Church read snapshot for church profile, active service schedules and published announcements. Cached content is labeled with its last refresh time and retained if the network refresh fails. Personal leave requests, member availability and RSVP notes are excluded; cached content does not enable offline writes.
 
 
 ### 2026-12-01 — Combined Android CI and staging gate
