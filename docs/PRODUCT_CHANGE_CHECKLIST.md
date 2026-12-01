@@ -67,6 +67,7 @@
 - [ ] Respect offline read snapshots and clearly indicate when calendar data is stale or not synced.
 - [x] Query availability blocks by interval overlap, including blocks that began before the visible month and continue into it.
 - [x] Render multi-day blocks on every local calendar day they overlap; treat end timestamps as exclusive so midnight boundaries do not create an extra day.
+- [x] Use distinct daily labels for a block's start, continuation, and end days rather than repeating the original start time on every date.
 - [x] Validate Community date ranges as actual instants rather than lexicographically comparing timestamp strings with different offsets.
 
 ### Leave / absence request form
@@ -250,7 +251,7 @@
 
 - 2026-12-01 — YouTube WebView identity was refined using the official app-ID Referer guidance: the WebView base URL now uses `https://{applicationId}/` (from `Context.packageName`), and the IFrame API `origin` uses that same app origin. An `origin` query parameter alone is not a substitute for the HTTP Referer.
 - 2026-12-01 — The app's splash implementation was informed by open-source AndroidX/Compose samples: [kibotu/androidx-splashscreen-compose](https://github.com/kibotu/androidx-splashscreen-compose) and [js-bhavyansh/SplashScreen](https://github.com/js-bhavyansh/SplashScreen). These are implementation/design references, not copied runtime dependencies.
-- 2026-12-01 — M11 fixes Community availability interval overlap so blocks crossing the visible month's boundary are returned and rendered on every local date they cover. Leave-request summaries now convert exclusive database end timestamps to inclusive displayed dates. Availability, leave, and event date validation compares parsed instants, not timestamp text. Regression tests cover timezone offsets, multi-day blocks, month edges, midnight boundaries, and malformed ranges. Production release and migration remain on hold.
+- 2026-12-01 — M11 fixes Community availability interval overlap so blocks crossing the visible month's boundary are returned and rendered on every local date they cover. Daily summaries distinguish start/continuation/end segments. Leave-request summaries convert exclusive database end timestamps to inclusive displayed dates in the request's stored timezone. Availability, leave, and event date validation compares parsed instants, not timestamp text. Regression tests cover timezone offsets, multi-day blocks, month edges, midnight boundaries, segment labels, and malformed ranges. Production release and migration remain on hold.
 
 
 ### 2026-12-01 — Combined Android CI and staging gate
