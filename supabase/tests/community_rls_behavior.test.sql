@@ -46,11 +46,11 @@ values
  ('10000000-0000-0000-0000-000000000001','Draft','Not yet visible','organization','draft','00000000-0000-0000-0000-000000000001'),
  ('10000000-0000-0000-0000-000000000001','Leaders','Leaders only','leaders','published','00000000-0000-0000-0000-000000000001');
 
-insert into public.church_events(organization_id,title,starts_at,ends_at,audience,status,organizer_id)
+insert into public.church_events(id,organization_id,title,starts_at,ends_at,audience,status,organizer_id)
 values
- ('10000000-0000-0000-0000-000000000001','Public event',now(),now()+interval '2 hours','organization','published','00000000-0000-0000-0000-000000000001'),
- ('10000000-0000-0000-0000-000000000001','Draft event',now(),now()+interval '2 hours','organization','draft','00000000-0000-0000-0000-000000000001'),
- ('10000000-0000-0000-0000-000000000001','Leaders event',now(),now()+interval '2 hours','leaders','published','00000000-0000-0000-0000-000000000001');
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Public event',now(),now()+interval '2 hours','organization','published','00000000-0000-0000-0000-000000000001'),
+ ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Draft event',now(),now()+interval '2 hours','organization','draft','00000000-0000-0000-0000-000000000001'),
+ ('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','Leaders event',now(),now()+interval '2 hours','leaders','published','00000000-0000-0000-0000-000000000001');
 
 insert into public.church_event_rsvps(event_id,organization_id,user_id,response)
 select id,organization_id,'00000000-0000-0000-0000-000000000001','going'
@@ -95,8 +95,8 @@ select throws_ok(
  '42501', null, 'regular member cannot create church events'
 );
 select throws_ok(
- $$insert into public.church_event_rsvps(event_id,organization_id,user_id,response)
-   select id,organization_id,'00000000-0000-0000-0000-000000000001','going' from public.church_events where title='Draft event'$$,
+ $insert into public.church_event_rsvps(event_id,organization_id,user_id,response)
+   values('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','going')$,
  '42501', null, 'member cannot RSVP to an unpublished event'
 );
 select throws_ok(
