@@ -76,6 +76,9 @@ fun CommunityHubScreen(
     onOpenProfile: () -> Unit,
     onOpenServices: () -> Unit,
     onOpenServicePlan: (String) -> Unit,
+    onOpenMyChurch: () -> Unit,
+    onOpenAvailability: () -> Unit,
+    onOpenEvents: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val client = remember { SupabaseClientProvider.client }
