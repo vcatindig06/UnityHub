@@ -48,6 +48,9 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201090000_add_community_church_availability_events.sql
 
+      - name: Apply Community anonymous-privilege hardening migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201150000_revoke_community_anon_table_privileges.sql
+
       - name: Run Community pgTAP regression suite
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/community_rls.test.sql
 
