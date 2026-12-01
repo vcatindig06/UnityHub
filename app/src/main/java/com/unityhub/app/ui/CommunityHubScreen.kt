@@ -20,8 +20,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -32,9 +33,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -139,8 +138,14 @@ fun CommunityHubScreen(
 
     LaunchedEffect(organizationId) { refresh() }
 
-    val assignedMemberIds = remember(memberPositions) { memberPositions.map { it.memberId }.toSet() }
-    val assignedPositionIds = remember(memberPositions) { memberPositions.map { it.positionId }.toSet() }
+    val activeMemberIds = remember(members) { members.map { it.memberId }.toSet() }
+    val assignedMemberIds = remember(memberPositions, activeMemberIds) {
+        memberPositions.map { it.memberId }.filter { it in activeMemberIds }.toSet()
+    }
+    val existingPositionIds = remember(positions) { positions.map { it.id }.toSet() }
+    val assignedPositionIds = remember(memberPositions, existingPositionIds) {
+        memberPositions.map { it.positionId }.filter { it in existingPositionIds }.toSet()
+    }
     val teamSize = if (members.isEmpty()) memberCount else members.size
     val unassignedMembers = (teamSize - assignedMemberIds.size).coerceAtLeast(0)
     val servicesById = remember(serviceAssignments) { serviceAssignments.groupBy { it.servicePlan.id } }
@@ -157,7 +162,7 @@ fun CommunityHubScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -266,15 +271,19 @@ fun CommunityHubScreen(
                     }
                 }
             }
-            item {
-                ParticipationSummaryCard(
-                    isLoading = loading,
-                    completedRehearsals = attendanceSnapshots,
-                    upcomingRoleAssignments = upcomingRoleAssignments,
-                    selectedPeriod = attendancePeriod,
-                    onPeriodChange = { attendancePeriod = it },
-                    today = today
-                )
+            if (hasLoadedSnapshot) {
+                item {
+                    ParticipationSummaryCard(
+                        isLoading = false,
+                        completedRehearsals = attendanceSnapshots,
+                        upcomingRoleAssignments = upcomingRoleAssignments,
+                        selectedPeriod = attendancePeriod,
+                        onPeriodChange = { attendancePeriod = it },
+                        today = today
+                    )
+                }
+            } else if (loading) {
+                item { UnityHubLoadingState(label = "Loading participation summary") }
             }
             item {
                 UnityHubSectionHeader(
@@ -373,7 +382,7 @@ private fun ParticipationSummaryCard(
                 supportingText = "Rehearsal attendance"
             )
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 AttendancePeriod.values().forEach { period ->
@@ -385,20 +394,16 @@ private fun ParticipationSummaryCard(
                 }
             }
             when {
-                isLoading -> Text(
-                    "Loading completed rehearsal records…",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                isLoading -> UnityHubLoadingState(label = "Loading completed rehearsal records")
+                completedRehearsals.isEmpty() -> UnityHubEmptyState(
+                    title = "No completed rehearsal attendance",
+                    description = "Attendance summaries will appear after completed rehearsals have been recorded.",
+                    centered = false
                 )
-                completedRehearsals.isEmpty() -> Text(
-                    "No completed rehearsal attendance is recorded yet. Complete a rehearsal and mark each roster member Attended or Absent to build this summary.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                periodRehearsals.isEmpty() -> Text(
-                    "No completed rehearsal attendance is recorded in this period.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                periodRehearsals.isEmpty() -> UnityHubEmptyState(
+                    title = "No attendance in this period",
+                    description = "Choose another period to review earlier completed rehearsals.",
+                    centered = false
                 )
                 else -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
