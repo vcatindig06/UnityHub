@@ -129,6 +129,7 @@ fun TeamManagementScreen(
     var ownershipTransferOpen by rememberSaveable { mutableStateOf(false) }
     var memberSearchQuery by rememberSaveable { mutableStateOf("") }
     var selectedPositionFilter by rememberSaveable { mutableStateOf("") }
+    var selectedRoleFilter by rememberSaveable { mutableStateOf("") }
     var memberSort by rememberSaveable { mutableStateOf("Name") }
     var memberListPage by rememberSaveable { mutableStateOf(0) }
     val memberListPageSize = 10
@@ -150,17 +151,24 @@ fun TeamManagementScreen(
             }.sortedBy { it.lowercase() }
         }
     }
+    val availableRoleFilters = remember(members) {
+        TeamAccessRules.availableRoles.filter { role ->
+            members.any { it.teamRole.equals(role, ignoreCase = true) }
+        }
+    }
     val filteredMembers = remember(
         members,
         assignedPositionsByMember,
         memberSearchQuery,
-        selectedPositionFilter
+        selectedPositionFilter,
+        selectedRoleFilter
     ) {
         TeamDirectoryRules.filterMembers(
             members = members,
             assignedPositionsByMember = assignedPositionsByMember,
             searchQuery = memberSearchQuery,
-            selectedPosition = selectedPositionFilter
+            selectedPosition = selectedPositionFilter,
+            selectedRole = selectedRoleFilter
         )
     }
 
@@ -187,33 +195,46 @@ fun TeamManagementScreen(
     val administratorCount = members.count { it.teamRole == "admin" }
 
     suspend fun loadTeamData() {
-        members = assignmentRepository.loadTeamMembers(organizationId)
-        positions = repository.loadMinistryPositions(organizationId)
-        memberPositions = repository.loadMemberPositions(organizationId)
+        // Fetch first and publish only after every query succeeds. This prevents
+        // mixed old/new member, position and assignment snapshots on failures.
+        val loadedMembers = assignmentRepository.loadTeamMembers(organizationId)
+        val loadedPositions = repository.loadMinistryPositions(organizationId)
+        val loadedMemberPositions = repository.loadMemberPositions(organizationId)
+        members = loadedMembers
+        positions = loadedPositions
+        memberPositions = loadedMemberPositions
     }
 
     fun refresh() {
+        if (refreshInProgress || saving) return
+        refreshInProgress = true
         scope.launch {
             dataLoading = true
             managementError = ""
             try {
                 loadTeamData()
             } catch (_: Exception) {
-                managementError = "UnityHub could not load member profiles and ministry positions. Refresh the Team screen and try again."
+                managementError = "Team information could not be refreshed. Your last loaded member and position data is still shown."
             } finally {
                 dataLoading = false
+                refreshInProgress = false
             }
         }
     }
 
     fun runAction(action: suspend () -> Unit) {
+        if (saving || dataLoading || refreshInProgress) return
         scope.launch {
             saving = true
             managementError = ""
             try {
                 action()
-                loadTeamData()
                 onWorkspaceChanged()
+                try {
+                    loadTeamData()
+                } catch (_: Exception) {
+                    managementError = "Your change was saved, but the Team screen could not refresh its latest data. Use Refresh to reload it."
+                }
             } catch (exception: Exception) {
                 val serverMessage = exception.message.orEmpty().lowercase()
                 managementError = when {
@@ -252,6 +273,27 @@ fun TeamManagementScreen(
 
     LaunchedEffect(positionListPages) {
         positionListPage = positionListPage.coerceIn(0, (positionListPages - 1).coerceAtLeast(0))
+    }
+
+    LaunchedEffect(positionFilterPages) {
+        positionFilterPage = positionFilterPage.coerceIn(0, (positionFilterPages - 1).coerceAtLeast(0))
+    }
+
+    LaunchedEffect(availableRoleFilters) {
+        if (selectedRoleFilter.isNotBlank() &&
+            availableRoleFilters.none { it.equals(selectedRoleFilter, ignoreCase = true) }
+        ) {
+            selectedRoleFilter = ""
+        }
+    }
+
+    LaunchedEffect(positions) {
+        if (selectedPositionFilter.isNotBlank() &&
+            positions.none { it.name.equals(selectedPositionFilter, ignoreCase = true) }
+        ) {
+            selectedPositionFilter = ""
+            memberListPage = 0
+        }
     }
 
     if (addPositionOpen) {
@@ -418,12 +460,57 @@ fun TeamManagementScreen(
             )
         }
 
+        if (errorMessage.isNotBlank() || managementError.isNotBlank()) {
+            item {
+                UnityHubInlineFeedback(
+                    message = listOf(errorMessage, managementError)
+                        .filter(String::isNotBlank)
+                        .joinToString("\n"),
+                    tone = UnityHubFeedbackTone.Error,
+                    actionLabel = if (managementError.contains("Refresh", ignoreCase = true)) "Refresh" else null,
+                    onAction = if (managementError.contains("Refresh", ignoreCase = true)) ({ refresh() }) else null
+                )
+            }
+        }
+
         item {
             UnityHubSearchField(
                 value = memberSearchQuery,
                 onValueChange = { memberSearchQuery = it; memberListPage = 0 },
                 label = "Search members by name, role or position"
             )
+        }
+
+        if (availableRoleFilters.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Filter by team role",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        UnityHubFilterChip(
+                            selected = selectedRoleFilter.isBlank(),
+                            onClick = { selectedRoleFilter = ""; memberListPage = 0 },
+                            label = "All roles"
+                        )
+                        availableRoleFilters.forEach { role ->
+                            UnityHubFilterChip(
+                                selected = selectedRoleFilter.equals(role, ignoreCase = true),
+                                onClick = {
+                                    selectedRoleFilter = if (selectedRoleFilter.equals(role, ignoreCase = true)) "" else role
+                                    memberListPage = 0
+                                },
+                                label = TeamAccessRules.roleLabel(role)
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         if (positions.isNotEmpty()) {
@@ -500,6 +587,8 @@ fun TeamManagementScreen(
                     onAction = {
                         memberSearchQuery = ""
                         selectedPositionFilter = ""
+                        selectedRoleFilter = ""
+                        memberListPage = 0
                     }
                 )
             }
@@ -735,16 +824,6 @@ fun TeamManagementScreen(
             }
         }
 
-        if (errorMessage.isNotBlank() || managementError.isNotBlank()) {
-            item {
-                UnityHubInlineFeedback(
-                    message = listOf(errorMessage, managementError)
-                        .filter(String::isNotBlank)
-                        .joinToString("\n"),
-                    tone = UnityHubFeedbackTone.Error
-                )
-            }
-        }
     }
 }
 
@@ -766,7 +845,7 @@ private fun TeamMemberProfileCard(
         AccountRepository(SupabaseClientProvider.client).publicMediaUrl(member.avatarPath)
     }
     UnityHubSurfaceCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenProfile),
+        modifier = Modifier.fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
     ) {
         Column(
@@ -792,7 +871,7 @@ private fun TeamMemberProfileCard(
                         if (isCurrentUser) "${member.displayName} (You)" else member.displayName,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 2
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -834,29 +913,34 @@ private fun TeamMemberProfileCard(
                 }
             }
 
-            if (canManagePositions || (canManageMembers && !isOrganizationOwner && !isCurrentUser)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Start,
-                    verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                TextButton(
+                    onClick = onOpenProfile,
+                    enabled = !saving,
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    if (canManagePositions) {
-                        TextButton(
-                            onClick = onManagePositions,
-                            enabled = !saving,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                        ) {
-                            Text("Positions")
-                        }
+                    Text("View profile")
+                }
+                if (canManagePositions) {
+                    TextButton(
+                        onClick = onManagePositions,
+                        enabled = !saving,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Positions")
                     }
-                    if (canManageMembers && !isOrganizationOwner && !isCurrentUser) {
-                        TextButton(
-                            onClick = onManageAccess,
-                            enabled = !saving,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                        ) {
-                            Text("Manage access")
-                        }
+                }
+                if (canManageMembers && !isOrganizationOwner && !isCurrentUser) {
+                    TextButton(
+                        onClick = onManageAccess,
+                        enabled = !saving,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Manage access")
                     }
                 }
             }
@@ -883,9 +967,16 @@ private fun ManageMemberAccessDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(member.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text("Choose the member's access role.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                UnityHubStatusChip(
+                    label = "Current role · ${TeamAccessRules.roleLabel(member.teamRole)}"
+                )
+                Text("Change access role", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Box {
-                    OutlinedButton(onClick = { roleMenuExpanded = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { roleMenuExpanded = true },
+                        enabled = !saving,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
                         Text(TeamAccessRules.roleLabel(selectedRole))
                     }
                     DropdownMenu(expanded = roleMenuExpanded, onDismissRequest = { roleMenuExpanded = false }) {
@@ -898,8 +989,16 @@ private fun ManageMemberAccessDialog(
                         }
                     }
                 }
+                Text(
+                    TeamAccessRules.roleDescription(selectedRole),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 if (selectedRole == "admin" && member.teamRole != "admin") {
-                    Text("Administrator access includes team-wide member management and approval controls.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    UnityHubInlineFeedback(
+                        message = "Administrator access includes team-wide member management and approval controls.",
+                        tone = UnityHubFeedbackTone.Warning
+                    )
                 }
                 if (!canRemove) {
                     Text(
