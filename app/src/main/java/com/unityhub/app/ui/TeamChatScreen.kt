@@ -1955,6 +1955,32 @@ private fun TeamChatMessageBubble(
                     }
                 }
 
+                if (!isDeleted) {
+                    Card(
+                        modifier = Modifier.padding(top = 5.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            listOf("❤️", "😆", "😯", "😥", "😡", "👍").forEach { emoji ->
+                                TextButton(
+                                    onClick = { onReact(emoji) },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    modifier = Modifier.heightIn(min = 32.dp)
+                                ) { Text(emoji) }
+                            }
+                            TextButton(
+                                onClick = { showEmojiPicker = true },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                                modifier = Modifier.heightIn(min = 32.dp)
+                            ) { Text("+", fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                }
                 if (groupedReactions.isNotEmpty()) {
                     Row(
                         modifier = Modifier.padding(top = 3.dp),
@@ -1981,29 +2007,6 @@ private fun TeamChatMessageBubble(
                 onDismissRequest = { menuExpanded = false }
             ) {
                 if (!isDeleted) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            listOf("❤️", "😆", "😯", "😥", "😡", "👍").forEach { emoji ->
-                                TextButton(
-                                    onClick = {
-                                        onReact(emoji)
-                                        menuExpanded = false
-                                    },
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                ) { Text(emoji) }
-                            }
-                            TextButton(
-                                onClick = {
-                                    showEmojiPicker = true
-                                    menuExpanded = false
-                                },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) { Text("+") }
-                        }
-                    }
                     DropdownMenuItem(
                         text = { Text("Reply") },
                         onClick = { menuExpanded = false; onReply() }
