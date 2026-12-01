@@ -1,6 +1,6 @@
 begin;
 
-select plan(45);
+select plan(44);
 
 select has_table('public', 'church_profiles', 'church profile table exists');
 select has_table('public', 'church_service_schedules', 'church schedules table exists');
