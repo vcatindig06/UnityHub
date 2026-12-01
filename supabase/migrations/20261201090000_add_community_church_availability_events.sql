@@ -350,6 +350,7 @@ with check (
         select 1 from public.organization_members m
         where m.organization_id = member_availability_blocks.organization_id
           and m.user_id = (select auth.uid())
+          and m.role in ('admin', 'song_editor', 'team_member', 'worship_leader')
     )
 );
 
@@ -363,13 +364,22 @@ with check (
         select 1 from public.organization_members m
         where m.organization_id = member_availability_blocks.organization_id
           and m.user_id = (select auth.uid())
+          and m.role in ('admin', 'song_editor', 'team_member', 'worship_leader')
     )
 );
 
 drop policy if exists member_availability_owner_delete on public.member_availability_blocks;
 create policy member_availability_owner_delete on public.member_availability_blocks
 for delete to authenticated
-using (user_id = (select auth.uid()));
+using (
+    user_id = (select auth.uid())
+    and exists (
+        select 1 from public.organization_members m
+        where m.organization_id = member_availability_blocks.organization_id
+          and m.user_id = (select auth.uid())
+          and m.role in ('admin', 'song_editor', 'team_member', 'worship_leader')
+    )
+);
 
 -- Leave requests: requester owns their row; only leaders can review or read
 -- another member's request. Private reasons never appear in the availability grid.
@@ -398,16 +408,32 @@ with check (
         select 1 from public.organization_members m
         where m.organization_id = member_leave_requests.organization_id
           and m.user_id = (select auth.uid())
+          and m.role in ('admin', 'song_editor', 'team_member', 'worship_leader')
     )
 );
 
 drop policy if exists member_leave_requests_owner_withdraw on public.member_leave_requests;
 create policy member_leave_requests_owner_withdraw on public.member_leave_requests
 for update to authenticated
-using (user_id = (select auth.uid()) and status = 'pending')
+using (
+    user_id = (select auth.uid())
+    and status = 'pending'
+    and exists (
+        select 1 from public.organization_members m
+        where m.organization_id = member_leave_requests.organization_id
+          and m.user_id = (select auth.uid())
+          and m.role in ('admin', 'song_editor', 'team_member', 'worship_leader')
+    )
+)
 with check (
     user_id = (select auth.uid())
     and status in ('pending', 'withdrawn')
+    and exists (
+        select 1 from public.organization_members m
+        where m.organization_id = member_leave_requests.organization_id
+          and m.user_id = (select auth.uid())
+          and m.role in ('admin', 'song_editor', 'team_member', 'worship_leader')
+    )
     and reviewer_id is null
     and reviewer_note = ''
     and reviewed_at is null
@@ -528,7 +554,8 @@ with check (
           and m.user_id = (select auth.uid())
           and e.organization_id = church_event_rsvps.organization_id
           and e.status = 'published'
-          and e.audience = 'organization'
+          and (e.audience = 'organization' or m.role in ('admin', 'worship_leader'))
+          and m.role in ('admin', 'song_editor', 'team_member', 'worship_leader')
     )
 );
 
@@ -546,14 +573,23 @@ with check (
           and m.user_id = (select auth.uid())
           and e.organization_id = church_event_rsvps.organization_id
           and e.status = 'published'
-          and e.audience = 'organization'
+          and (e.audience = 'organization' or m.role in ('admin', 'worship_leader'))
+          and m.role in ('admin', 'song_editor', 'team_member', 'worship_leader')
     )
 );
 
 drop policy if exists church_event_rsvps_owner_delete on public.church_event_rsvps;
 create policy church_event_rsvps_owner_delete on public.church_event_rsvps
 for delete to authenticated
-using (user_id = (select auth.uid()));
+using (
+    user_id = (select auth.uid())
+    and exists (
+        select 1 from public.organization_members m
+        where m.organization_id = church_event_rsvps.organization_id
+          and m.user_id = (select auth.uid())
+          and m.role in ('admin', 'song_editor', 'team_member', 'worship_leader')
+    )
+);
 
 grant select, insert, update, delete on public.church_profiles to authenticated;
 grant select, insert, update, delete on public.church_service_schedules to authenticated;
