@@ -8,6 +8,7 @@ import com.unityhub.app.ui.components.UnityHubInlineFeedback
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubBookmarkIconButton
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -308,7 +309,7 @@ fun SongLibraryScreen(
                     favoriteSongIds = favoriteSongIds + song.id
                 }
             } catch (_: Exception) {
-                favoriteError = "That favorite could not be updated. Check your connection and try again."
+                favoriteError = "That bookmark could not be updated. Check your connection and try again."
             } finally {
                 favoriteSavingIds = favoriteSavingIds - song.id
             }
@@ -761,23 +762,16 @@ fun SongLibraryScreen(
                                 }
                             }
                             Row {
-                                androidx.compose.material3.IconButton(
+                                UnityHubBookmarkIconButton(
+                                    bookmarked = song.id in favoriteSongIds,
                                     onClick = { toggleFavorite(song) },
-                                    enabled = !usingOfflineCopy && song.id !in favoriteSavingIds
-                                ) {
-                                    if (song.id in favoriteSongIds) {
-                                        Icon(
-                                            Icons.Filled.Bookmark,
-                                            contentDescription = "Remove bookmark from " + song.title,
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
+                                    enabled = !usingOfflineCopy && song.id !in favoriteSavingIds,
+                                    contentDescription = if (song.id in favoriteSongIds) {
+                                        "Remove bookmark from " + song.title
                                     } else {
-                                        Icon(
-                                            Icons.Outlined.BookmarkBorder,
-                                            contentDescription = "Bookmark " + song.title
-                                        )
+                                        "Bookmark " + song.title
                                     }
-                                }
+                                )
                                 if (canEdit) {
                                     androidx.compose.material3.IconButton(onClick = { startEditing(song) }, enabled = !saving) {
                                         Icon(Icons.Default.Edit, contentDescription = "Edit song")
