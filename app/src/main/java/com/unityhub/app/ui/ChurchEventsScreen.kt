@@ -215,7 +215,7 @@ fun ChurchEventsScreen(
         }
     }
 
-    LaunchedEffect(eventDetail?.id) {
+    LaunchedEffect(eventDetail?.id, eventDetail?.startsAt) {
         val selected = eventDetail ?: return@LaunchedEffect
         detailLoading = true
         try {
@@ -467,7 +467,7 @@ fun ChurchEventsScreen(
     }
 
     fun openEventDetails(event: ChurchEventDto) {
-        eventDetail = events.firstOrNull { it.id == event.id } ?: event
+        eventDetail = event
     }
 
     fun setReminder(minutesBefore: Int) {
@@ -572,11 +572,15 @@ fun ChurchEventsScreen(
     val categories = events.map { it.category }.filter(String::isNotBlank).distinct().sorted()
     val filtered = events.filter { event ->
         val day = runCatching { Instant.parse(event.startsAt).atZone(zone).toLocalDate() }.getOrNull()
+        val recurrenceEnd = event.recurrenceRule?.split(';')?.firstOrNull { it.startsWith("UNTIL=") }
+            ?.substringAfter("UNTIL=")
+            ?.let { runCatching { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
+        val hasFutureOccurrence = recurrenceEnd?.isBefore(today) == false
         val matchesStatus = when (filter) {
-            "past" -> day != null && day.isBefore(today)
+            "past" -> day != null && day.isBefore(today) && !hasFutureOccurrence
             "draft" -> canManage && event.status == "draft"
             "cancelled" -> event.status == "cancelled"
-            else -> day == null || !day.isBefore(today) && event.status == "published"
+            else -> (day == null || !day.isBefore(today) || hasFutureOccurrence) && event.status == "published"
         }
         matchesStatus &&
             (search.isBlank() || listOf(event.title, event.summary, event.description, event.venue)
@@ -585,15 +589,11 @@ fun ChurchEventsScreen(
     }
     val monthStart = displayedMonth.atDay(1)
     val monthEnd = displayedMonth.atEndOfMonth()
+    val monthEvents = expandChurchEventOccurrences(filtered, monthStart, monthEnd, zone)
+    val agendaEvents = expandChurchEventOccurrences(filtered, selectedDate, selectedDate.plusDays(13), zone)
     val displayEvents = when (viewMode) {
-        "month" -> filtered.filter {
-            runCatching { Instant.parse(it.startsAt).atZone(zone).toLocalDate().let { day -> day >= monthStart && day <= monthEnd } }
-                .getOrDefault(false)
-        }
-        "agenda" -> filtered.filter {
-            runCatching { Instant.parse(it.startsAt).atZone(zone).toLocalDate().let { day -> day >= selectedDate && day <= selectedDate.plusDays(13) } }
-                .getOrDefault(false)
-        }
+        "month" -> monthEvents
+        "agenda" -> agendaEvents
         else -> filtered
     }
 
@@ -676,7 +676,7 @@ fun ChurchEventsScreen(
                         calendarDates.chunked(7).forEach { week ->
                             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 week.forEach { day ->
-                                    val count = filtered.count { event ->
+                                    val count = monthEvents.count { event ->
                                         runCatching { Instant.parse(event.startsAt).atZone(zone).toLocalDate() == day }.getOrDefault(false)
                                     }
                                     Column(
@@ -1043,6 +1043,45 @@ fun ChurchEventsScreen(
                 TextButton(onClick = { createDialogOpen = false; resetEventEditor() }, enabled = !saving && !uploadingBanner) { Text("Close") }
             }
         )
+    }
+}
+
+private fun expandChurchEventOccurrences(
+    events: List<ChurchEventDto>,
+    windowStart: LocalDate,
+    windowEnd: LocalDate,
+    displayZone: ZoneId
+): List<ChurchEventDto> = events.flatMap { event ->
+    val recurrence = event.recurrenceRule.orEmpty()
+    val start = runCatching { Instant.parse(event.startsAt) }.getOrNull()
+        ?: return@flatMap emptyList()
+    val end = runCatching { Instant.parse(event.endsAt) }.getOrNull()
+        ?: return@flatMap emptyList()
+    if (!recurrence.contains("FREQ=WEEKLY")) {
+        val day = start.atZone(displayZone).toLocalDate()
+        return@flatMap if (day >= windowStart && day <= windowEnd) listOf(event) else emptyList()
+    }
+    val eventZone = runCatching { ZoneId.of(event.timeZone) }.getOrDefault(displayZone)
+    val localStart = start.atZone(eventZone)
+    val duration = java.time.Duration.between(start, end)
+    val until = recurrence.split(';')
+        .firstOrNull { it.startsWith("UNTIL=") }
+        ?.substringAfter("UNTIL=")
+        ?.let { runCatching { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
+        ?: windowEnd
+    val from = maxOf(windowStart, localStart.toLocalDate())
+    val through = minOf(windowEnd, until)
+    if (through.isBefore(from)) return@flatMap emptyList()
+    buildList {
+        var date = from
+        while (!date.isAfter(through)) {
+            if (date.dayOfWeek == localStart.dayOfWeek) {
+                val occurrenceStart = date.atTime(localStart.toLocalTime()).atZone(eventZone).toInstant()
+                val occurrenceEnd = occurrenceStart.plus(duration)
+                add(event.copy(startsAt = occurrenceStart.toString(), endsAt = occurrenceEnd.toString()))
+            }
+            date = date.plusDays(1)
+        }
     }
 }
 
