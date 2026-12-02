@@ -262,6 +262,11 @@ data class ChurchEventAttendanceDto(
 )
 
 @Serializable
+private data class AnnouncementReadDto(
+    @SerialName("announcement_id") val announcementId: String
+)
+
+@Serializable
 data class ChurchEventReminderDto(
     val id: String,
     @SerialName("event_id") val eventId: String,
@@ -404,9 +409,15 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         }.decodeList<ChurchServiceScheduleDto>()
             .sortedWith(compareBy<ChurchServiceScheduleDto> { it.dayOfWeek }.thenBy { it.startTime })
 
-    suspend fun loadAnnouncements(organizationId: String): List<ChurchAnnouncementDto> =
+    suspend fun loadAnnouncements(
+        organizationId: String,
+        includeDrafts: Boolean = false
+    ): List<ChurchAnnouncementDto> =
         client.from("church_announcements").select {
-            filter { eq("organization_id", organizationId); eq("status", "published") }
+            filter {
+                eq("organization_id", organizationId)
+                if (!includeDrafts) eq("status", "published")
+            }
         }.decodeList<ChurchAnnouncementDto>()
             .sortedWith(compareByDescending<ChurchAnnouncementDto> { it.isPinned }
                 .thenByDescending { it.publishAt ?: it.createdAt })
@@ -1001,7 +1012,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 eq("announcement_id", announcementId)
                 eq("user_id", userId)
             }
-        }.decodeList<ChurchEventReminderDto>()
+        }.decodeList<AnnouncementReadDto>()
         if (existing.isEmpty()) {
             client.from("church_announcement_reads").insert(mapOf(
                 "organization_id" to organizationId,
