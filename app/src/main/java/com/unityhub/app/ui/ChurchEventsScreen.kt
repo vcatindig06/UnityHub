@@ -484,8 +484,13 @@ fun ChurchEventsScreen(
                 val scheduled = ChurchEventReminderScheduler.schedule(
                     context, userId, organizationId, selected, minutesBefore, zone = zone
                 )
-                detailReminders = setOf(minutesBefore)
-                if (!scheduled) error = "The event is too close for that reminder. Choose an earlier reminder time."
+                if (scheduled) {
+                    detailReminders = setOf(minutesBefore)
+                } else {
+                    repository.removeEventReminder(organizationId, selected.id, userId, minutesBefore)
+                    detailReminders = emptySet()
+                    error = "The event is too close for that reminder. Choose an earlier reminder time."
+                }
             } catch (failure: Exception) {
                 error = failure.message ?: "The event reminder could not be scheduled."
             } finally {
@@ -780,19 +785,7 @@ fun ChurchEventsScreen(
                             TextButton(onClick = { openEventDetails(event) }) { Text("Details and attendees") }
                             if (canManage) TextButton(onClick = { editEvent(event) }) { Text("Edit") }
                         }
-                        if (event.status == "published" && canRespond) {
-                            Text("Your response", style = MaterialTheme.typography.labelMedium)
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                listOf("going", "maybe", "not_going").forEach { response ->
-                                    FilterChip(
-                                        selected = myRsvps[event.id] == response,
-                                        onClick = { saveRsvp(event, response) },
-                                        enabled = !saving,
-                                        label = { Text(response.replace("_", " ").replaceFirstChar(Char::uppercase)) }
-                                    )
-                                }
-                            }
-                        }
+
                         if (canManage) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (event.status == "draft") {
@@ -863,6 +856,19 @@ fun ChurchEventsScreen(
                             Text("$goingCount going", style = MaterialTheme.typography.labelMedium)
                             Text("$maybeCount maybe", style = MaterialTheme.typography.labelMedium)
                             Text("${detailRsvps.size} total", style = MaterialTheme.typography.labelMedium)
+                        }
+                        if (selected.status == "published" && canRespond && !isFull) {
+                            Text("Your response", style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf("going", "maybe", "not_going").forEach { response ->
+                                    FilterChip(
+                                        selected = myRsvps[selected.id] == response,
+                                        onClick = { saveRsvp(selected, response) },
+                                        enabled = !saving,
+                                        label = { Text(response.replace("_", " ").replaceFirstChar(Char::uppercase)) }
+                                    )
+                                }
+                            }
                         }
                         if (selected.capacity != null) {
                             Text("Capacity · $goingCount / ${selected.capacity}",
