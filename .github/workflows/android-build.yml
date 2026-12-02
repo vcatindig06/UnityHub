@@ -260,6 +260,9 @@ jobs:
             gradle/wrapper/gradle-wrapper.properties
           if-no-files-found: error
 
+      - name: Test isolated update publisher with a mocked Storage API
+        run: bash .github/scripts/test-publish-test-update.sh
+
       - name: Publish pull-request test update to isolated storage
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         shell: bash
