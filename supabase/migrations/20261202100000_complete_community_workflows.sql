@@ -445,3 +445,54 @@ comment on column public.church_events.recurrence_rule is
   'Optional RFC 5545-style recurrence rule. Expansion/editing is client-managed until series semantics are enabled.';
 comment on column public.member_availability_blocks.recurrence_rule is
   'Optional weekly recurrence rule; exceptions are stored in member_availability_exceptions.';
+
+-- Leave requests may be drafted privately before submission. Only the owner may
+-- maintain drafts; reviewers still see and decide only submitted requests.
+alter table public.member_leave_requests
+  drop constraint if exists member_leave_requests_status_check;
+alter table public.member_leave_requests
+  add constraint member_leave_requests_status_check
+  check (status in ('draft','pending','approved','declined','withdrawn','cancelled'));
+
+drop policy if exists member_leave_requests_owner_insert on public.member_leave_requests;
+create policy member_leave_requests_owner_insert on public.member_leave_requests
+for insert to authenticated
+with check (
+  user_id = (select auth.uid())
+  and status in ('draft','pending')
+  and reviewer_id is null
+  and reviewed_at is null
+  and exists (
+    select 1 from public.organization_members m
+    where m.organization_id = member_leave_requests.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin','song_editor','team_member','worship_leader')
+  )
+);
+
+drop policy if exists member_leave_requests_owner_withdraw on public.member_leave_requests;
+create policy member_leave_requests_owner_withdraw on public.member_leave_requests
+for update to authenticated
+using (
+  user_id = (select auth.uid())
+  and status in ('draft','pending')
+  and exists (
+    select 1 from public.organization_members m
+    where m.organization_id = member_leave_requests.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin','song_editor','team_member','worship_leader')
+  )
+)
+with check (
+  user_id = (select auth.uid())
+  and status in ('draft','pending','withdrawn')
+  and exists (
+    select 1 from public.organization_members m
+    where m.organization_id = member_leave_requests.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin','song_editor','team_member','worship_leader')
+  )
+  and reviewer_id is null
+  and reviewer_note = ''
+  and reviewed_at is null
+);
