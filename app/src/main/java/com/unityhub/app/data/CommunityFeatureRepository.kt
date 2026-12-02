@@ -577,8 +577,16 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
             filter { eq("organization_id", organizationId) }
         }.decodeList<MemberAvailabilityBlockDto>()
             .filter { block ->
-                block.recurrenceRule?.contains("FREQ=WEEKLY") == true ||
-                    (block.startsAt < endExclusive && block.endsAt > startInclusive)
+                if (block.recurrenceRule?.contains("FREQ=WEEKLY") == true) {
+                    true
+                } else {
+                    val blockStart = runCatching { Instant.parse(block.startsAt) }.getOrNull()
+                    val blockEnd = runCatching { Instant.parse(block.endsAt) }.getOrNull()
+                    val visibleStart = runCatching { Instant.parse(startInclusive) }.getOrNull()
+                    val visibleEnd = runCatching { Instant.parse(endExclusive) }.getOrNull()
+                    blockStart != null && blockEnd != null && visibleStart != null && visibleEnd != null &&
+                        blockStart.isBefore(visibleEnd) && blockEnd.isAfter(visibleStart)
+                }
             }
             .sortedBy { it.startsAt }
 
