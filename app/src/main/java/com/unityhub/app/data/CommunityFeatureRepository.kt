@@ -571,14 +571,15 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         endExclusive: String
     ): List<MemberAvailabilityBlockDto> =
         client.from("member_availability_blocks").select {
-            filter {
-                eq("organization_id", organizationId)
-                // An interval overlaps the visible month when it starts before
-                // the month ends and ends after the month starts.
-                lt("starts_at", endExclusive)
-                gt("ends_at", startInclusive)
-            }
+            // RLS applies the current viewer's organization/privacy visibility.
+            // Recurring series can start months earlier than the displayed
+            // interval, so load visible series as well as the interval snapshot.
+            filter { eq("organization_id", organizationId) }
         }.decodeList<MemberAvailabilityBlockDto>()
+            .filter { block ->
+                block.recurrenceRule?.contains("FREQ=WEEKLY") == true ||
+                    (block.startsAt < endExclusive && block.endsAt > startInclusive)
+            }
             .sortedBy { it.startsAt }
 
     suspend fun createAvailabilityBlock(
