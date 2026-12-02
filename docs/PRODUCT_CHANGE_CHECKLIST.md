@@ -33,7 +33,7 @@
 
 ### Church profile and details
 - [~] Church name, logo/cover image, concise bio, full description, denomination/tradition (optional), and founding year (optional). The existing organization name and church bio/vision/mission fields are reused; logo/cover, denomination and founding year are not implemented.
-- [~] Address, city/region, map link, primary phone, email, website, and social links. Address/contact and website/social URL fields are stored; the details screen does not yet expose all links or a map action.
+- [~] Address, city/region, map link, primary phone, email, website, and social links. My Church now exposes the saved address as a Google Maps search and configured Website/Facebook/Instagram/YouTube URLs as validated external actions; profile image/contact-person workflows remain incomplete.
 - [~] Primary service schedule with day, start/end time, timezone, venue, and service type; support multiple service schedules. Multiple active schedules with day/time/timezone/venue are implemented; service type is not modeled.
 - [ ] Contact persons with name, role, and contact method; expose private contacts only to permitted roles. A dedicated contact-person directory is not implemented.
 - [~] Church vision/mission, pastoral/team leadership, ministry groups, and membership guidelines where configured. Vision/mission and the existing member/ministry directory are available; dedicated leadership, ministry-group pages and membership guidelines are not.
@@ -208,7 +208,7 @@
 
 ## 9. UI/UX component library additions required by this roadmap
 
-- [~] My Church screen/profile card and service summary exist; logo, contact-person directory and map/link actions are incomplete.
+- [~] My Church screen/profile card and service summary exist, including configured map and website/social actions; logo and contact-person directory remain incomplete.
 - [~] Home church summary conditionally renders configured fields and organization name; PR #76 validation pending.
 - [~] Published announcement cards and pinned ordering exist; expired-state, full audience display and attachment preview are not implemented.
 - [~] Event cards, date/time, RSVP controls and event status are implemented; attendee summary is not.
@@ -361,4 +361,4 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [~] Added month/week/agenda availability views, adjacent-month query coverage and a regression test; added full-day and partial-day leave-request time ranges using existing timezone-aware fields.
 - [~] Expanded app-level font scaling to 2.0x while respecting larger Android system font settings and avoiding compounded scaling.
 - [ ] Physical Android checks, signed-in admin/member/viewer Community journeys, legal review, resolved/transitive dependency notices, event reminders/attendance, and updater installation remain open. Do not mark these complete based on CI alone.
-- [~] PR #76 also adds the Home church name, event date-range filtering, and Month/Week/Agenda Availability views; the current workflow must validate the latest PR head before these items move to Complete.
+- [~] PR #76 also adds the Home church name, event date-range filtering, Month/Week/Agenda Availability views, and church map/social link actions; current-head workflow validation and manual Community role journeys are still required.
