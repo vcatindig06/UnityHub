@@ -96,11 +96,11 @@ class CommunityCalendarRulesTest {
     fun adjacentWeekDatesAreIncludedWhenRequested() {
         val beforeMonth = availabilityBlock(
             startsAt = "2026-11-30T01:00:00Z",
-            endsAt = "2026-12-01T01:00:00Z"
+            endsAt = "2026-11-30T16:00:00Z"
         )
         val afterMonth = availabilityBlock(
-            startsAt = "2027-01-01T01:00:00Z",
-            endsAt = "2027-01-02T01:00:00Z"
+            startsAt = "2026-12-31T16:00:00Z",
+            endsAt = "2027-01-01T16:00:00Z"
         )
 
         val result = CommunityCalendarRules.availabilityBlocksByDate(
