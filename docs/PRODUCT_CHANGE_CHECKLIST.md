@@ -16,7 +16,7 @@
 - [ ] Prefer task-focused screens over decorative cards, unnecessary helper copy, emoji, or duplicated actions.
 - [ ] Add loading, empty, error, success, offline, permission-denied, and retry states appropriate to each workflow.
 - [ ] Make status understandable by text and shape/icon as well as color; keep touch targets at least 48 dp wherever practical.
-- [~] Support screen readers, 1.3x–2.0x font scale, compact phones, keyboard/IME, system back, and state restoration. App-level font scaling now supports up to 2.0x; the full cross-screen accessibility audit remains.
+- [~] Support screen readers, 1.3x–2.0x font scale, compact phones, keyboard/IME, system back, and state restoration. App-level font scaling now supports 1.0x–2.0x without reducing a larger Android system scale; the full cross-screen accessibility audit remains. PR #76 validation pending.
 - [ ] Add unit tests for domain rules, repository tests for data boundaries, Compose UI tests for interactions, and RLS tests/SQL verification for server authorization.
 - [ ] Do not ship mock church, member, availability, calendar, or event data as if it were real.
 - [ ] Keep this checklist as the canonical product scope; record implementation PRs, migrations, and validation evidence in the milestone notes.
@@ -26,8 +26,8 @@
 ## 1. Community — My Church
 
 ### Entry points and visibility
-- [x] Add **My Church** as a Community destination without consuming a core bottom-navigation slot.
-- [~] Show a concise church summary on Home: church name, short description, next service day/time, and one primary open-details action. The current card shows the configured description/schedule but still needs the organization name in its visible summary.
+- [~] Add **My Church** as a Community destination without consuming a core bottom-navigation slot. Added in PR #76; branch validation pending.
+- [~] Show a concise church summary on Home: church name, short description, next service day/time, and one primary open-details action. The card now shows the workspace name and only configured description/service fields; PR #76 validation pending.
 - [ ] Keep the Home summary compact and hide fields that are not configured; do not show placeholder values.
 - [x] Allow members to view church details while restricting edits to authorized church administrators/leaders.
 
@@ -55,8 +55,8 @@
 ## 2. Community — My Availability
 
 ### Availability calendar
-- [x] Add **My Availability** as a Community destination.
-- [~] Provide month, week, and agenda/list views with previous/next/today controls. Month view is implemented; agenda and week views remain incomplete.
+- [~] Add **My Availability** as a Community destination. Added in PR #76; branch validation pending.
+- [~] Provide month, week, and agenda/list views with previous/next/today controls. Month, week and agenda modes are implemented with adjacent-month query coverage; PR #76 validation pending.
 - [ ] Show the signed-in member's availability and other organization members' availability according to privacy settings and role permissions.
 - [ ] Use distinct, accessible states: Available, Busy, Unavailable, Tentative, and Not set.
 - [ ] Support all-day and time-range blocks, timezone display, recurring weekly patterns, and one-off exceptions.
@@ -71,7 +71,7 @@
 - [x] Validate Community date ranges as actual instants rather than lexicographically comparing timestamp strings with different offsets.
 
 ### Leave / absence request form
-- [~] Build a comprehensive leave request form with leave type, start date, end date, full-day/partial-day, start/end time when partial, and timezone. Full-day/partial-day and timezone-aware time ranges are now supported; attachments, affected commitments and history actions remain.
+- [~] Build a comprehensive leave request form with leave type, start date, end date, full-day/partial-day, start/end time when partial, and timezone. Full-day/partial-day and timezone-aware time ranges are implemented; attachments, affected commitments and history actions remain. PR #76 validation pending.
 - [ ] Require a concise reason/excuse; support optional notes, emergency contact, and attachment when genuinely needed.
 - [ ] Allow the member to identify affected services, rehearsals, or assigned ministry roles.
 - [ ] Include handoff/coverage suggestion and optional replacement recommendation.
@@ -93,8 +93,8 @@
 ## 3. Community — Events
 
 ### Event discovery and lifecycle
-- [x] Add **Events** as a Community destination.
-- [~] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters. Status, search and category filters are implemented; a custom date-range filter remains.
+- [~] Add **Events** as a Community destination. Added in PR #76; branch validation pending.
+- [~] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters. Status, search, category and date-range filters are implemented; PR #76 validation pending.
 - [ ] Add month calendar and agenda/list views; keep list as the default entry view.
 - [ ] Event details: title, summary, full description, banner/thumbnail, category, start/end date and time, timezone, venue/address, map link, online meeting URL, organizer, audience, and capacity.
 - [ ] Support RSVP states: Going, Maybe, Not going, and Not responded.
@@ -356,8 +356,9 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 - [x] Inspected `docs/PRODUCT_CHANGE_CHECKLIST.md` against the `main` branch source and the latest Android workflow, run [#825](https://github.com/vcatindig06/UnityHub/actions/runs/46829706405), commit `7d7dc4476dd6a272d00b7e20aeb18ae0a3585920`.
 - [x] Latest run #825 passed the disposable Community SQL migration, structural and multi-identity behavioral pgTAP tests, Android unit tests, debug APK assembly, workspace-navigation Compose emulator tests, and artifact upload.
-- [x] Added the missing Community entry points for My Church, My Availability and Events. Their navigation callbacks and destination screens already existed.
-- [x] Added event search and category filters without changing organization scoping, repository access or existing event-status filters.
-- [x] Added full-day and partial-day leave-request time ranges using the existing timezone-aware database fields; validation keeps the end after the start.
-- [x] Expanded app-level font scaling to 2.0x while preserving a larger Android system font scale rather than multiplying the two scales.
+- [~] Added the missing Community entry points for My Church, My Availability and Events. Their navigation callbacks and destination screens already existed; PR #76 build validation pending.
+- [~] Added event search, category and date-range filters without changing organization scoping, repository access or existing event-status filters.
+- [~] Added month/week/agenda availability views, adjacent-month query coverage and a regression test; added full-day and partial-day leave-request time ranges using existing timezone-aware fields.
+- [~] Expanded app-level font scaling to 2.0x while respecting larger Android system font settings and avoiding compounded scaling.
 - [ ] Physical Android checks, signed-in admin/member/viewer Community journeys, legal review, resolved/transitive dependency notices, event reminders/attendance, and updater installation remain open. Do not mark these complete based on CI alone.
+- [~] PR #76 also adds the Home church name, event date-range filtering, and Month/Week/Agenda Availability views; the current workflow must validate the latest PR head before these items move to Complete.
