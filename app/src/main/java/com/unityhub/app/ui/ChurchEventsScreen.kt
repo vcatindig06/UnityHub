@@ -76,7 +76,11 @@ import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import com.unityhub.app.sync.ChurchEventReminderScheduler
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -150,8 +154,12 @@ fun ChurchEventsScreen(
     var linkedServicePlanId by rememberSaveable { mutableStateOf("") }
     var linkedRehearsalId by rememberSaveable { mutableStateOf("") }
     var linkedMinistryPositionId by rememberSaveable { mutableStateOf("") }
+    var linkedSharedFileId by rememberSaveable { mutableStateOf("") }
     var uploadingBanner by remember { mutableStateOf(false) }
+    var bannerUrl by remember(eventDetail?.id, bannerPath) { mutableStateOf<String?>(null) }
     var showAttendance by rememberSaveable { mutableStateOf(false) }
+    var detailLoading by remember { mutableStateOf(false) }
+    var serviceAndRehearsalLoadError by remember { mutableStateOf("") }
 
     fun reload() {
         scope.launch {
@@ -167,6 +175,9 @@ fun ChurchEventsScreen(
             try {
                 val loadedEvents = repository.loadEvents(organizationId)
                 val loadedRsvps = repository.loadMyEventRsvps(organizationId, userId)
+                servicePlans = serviceRepository.loadPlans(organizationId)
+                rehearsals = rehearsalRepository.loadRehearsals(organizationId)
+                eventMembers = teamRepository.loadTeamMembers(organizationId)
                 events = loadedEvents
                 val savedAt = System.currentTimeMillis()
                 eventsCache.saveScoped(
@@ -194,6 +205,78 @@ fun ChurchEventsScreen(
 
     LaunchedEffect(organizationId, userId) { reload() }
 
+    LaunchedEffect(openEventId, events) {
+        val requested = openEventId ?: return@LaunchedEffect
+        val target = events.firstOrNull { it.id == requested }
+        if (target != null) {
+            eventDetail = target
+            onEventOpened()
+        }
+    }
+
+    LaunchedEffect(eventDetail?.id) {
+        val selected = eventDetail ?: return@LaunchedEffect
+        detailLoading = true
+        try {
+            detailRsvps = repository.loadEventRsvps(organizationId, selected.id)
+            detailWaitlist = repository.loadEventWaitlist(organizationId, selected.id)
+            detailAttendance = repository.loadEventAttendance(organizationId, selected.id)
+            detailReminders = repository.loadEventReminders(organizationId, selected.id, userId)
+                .map { it.minutesBefore }.toSet()
+            bannerUrl = selected.bannerPath?.let {
+                runCatching { assets.createSignedUrl(organizationId, it) }.getOrNull()
+            }
+        } catch (failure: Exception) {
+            error = failure.message ?: "Event details could not be loaded."
+        } finally {
+            detailLoading = false
+        }
+    }
+
+    val eventBannerPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                uploadingBanner = true
+                error = ""
+                try {
+                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(16 * 1024)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= CommunityAssetRepository.MAX_ASSET_BYTES) {
+                                    "Choose an event image smaller than 10 MB."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("The selected image could not be opened.")
+                    }
+                    bannerPath = assets.uploadEventBanner(
+                        organizationId, editingEventId ?: "drafts",
+                        uri.lastPathSegment.orEmpty(), mime, bytes
+                    )
+                    eventDetail?.let { selected ->
+                        bannerUrl = runCatching { assets.createSignedUrl(organizationId, bannerPath!!) }.getOrNull()
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    error = failure.message ?: "The event banner could not be uploaded."
+                } finally {
+                    uploadingBanner = false
+                }
+            }
+        }
+    }
+
     fun pickDate(initial: LocalDate, onChosen: (LocalDate) -> Unit) {
         DatePickerDialog(
             context,
@@ -209,6 +292,60 @@ fun ChurchEventsScreen(
         return date.atTime(parsed).atZone(zone).toInstant().toString()
     }
 
+    fun resetEventEditor() {
+        editingEventId = null
+        title = ""
+        summary = ""
+        description = ""
+        category = "Church"
+        startDate = LocalDate.now().plusDays(7)
+        endDate = startDate
+        startTime = "09:00"
+        endTime = "12:00"
+        venue = ""
+        address = ""
+        meetingUrl = ""
+        audience = "organization"
+        capacityText = ""
+        waitlistEnabled = false
+        recurrenceWeekly = false
+        recurrenceUntil = LocalDate.now().plusMonths(3)
+        bannerPath = null
+        linkedServicePlanId = ""
+        linkedRehearsalId = ""
+        linkedMinistryPositionId = ""
+        linkedSharedFileId = ""
+    }
+
+    fun editEvent(event: ChurchEventDto) {
+        editingEventId = event.id
+        title = event.title
+        summary = event.summary
+        description = event.description
+        category = event.category
+        startDate = Instant.parse(event.startsAt).atZone(zone).toLocalDate()
+        endDate = Instant.parse(event.endsAt).atZone(zone).toLocalDate()
+        startTime = Instant.parse(event.startsAt).atZone(zone).toLocalTime().toString().take(5)
+        endTime = Instant.parse(event.endsAt).atZone(zone).toLocalTime().toString().take(5)
+        venue = event.venue
+        address = event.address
+        meetingUrl = event.meetingUrl
+        audience = event.audience
+        capacityText = event.capacity?.toString().orEmpty()
+        waitlistEnabled = event.waitlistEnabled
+        recurrenceWeekly = event.recurrenceRule?.contains("FREQ=WEEKLY") == true
+        recurrenceUntil = event.recurrenceRule?.split(';')?.firstOrNull { it.startsWith("UNTIL=") }
+            ?.substringAfter("UNTIL=")
+            ?.let { runCatching { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
+            ?: LocalDate.now().plusMonths(3)
+        bannerPath = event.bannerPath
+        linkedServicePlanId = event.linkedServicePlanId.orEmpty()
+        linkedRehearsalId = event.linkedRehearsalId.orEmpty()
+        linkedMinistryPositionId = event.ministryPositionId.orEmpty()
+        linkedSharedFileId = event.linkedSharedFileId.orEmpty()
+        createDialogOpen = true
+    }
+
     fun saveEvent() {
         if (title.trim().isEmpty()) {
             error = "Enter an event title."
@@ -221,29 +358,55 @@ fun ChurchEventsScreen(
             error = "Choose an end date and time after the start."
             return
         }
+        val capacity = capacityText.takeIf(String::isNotBlank)?.toIntOrNull()
+        if (capacityText.isNotBlank() && (capacity == null || capacity !in 1..100_000)) {
+            error = "Enter a valid event capacity."
+            return
+        }
+        val recurrence = if (recurrenceWeekly) {
+            "FREQ=WEEKLY;UNTIL=${recurrenceUntil.format(DateTimeFormatter.BASIC_ISO_DATE)}"
+        } else null
         scope.launch {
             saving = true
             error = ""
             try {
-                repository.createEvent(
-                    organizationId = organizationId,
-                    userId = userId,
-                    title = title,
-                    summary = summary,
-                    description = description,
-                    category = category,
-                    startsAt = toInstant(startDate, startTime),
-                    endsAt = toInstant(endDate, endTime),
-                    timeZone = zone.id,
-                    venue = venue,
-                    address = address,
-                    meetingUrl = meetingUrl,
-                    audience = audience
-                )
+                val existingId = editingEventId
+                if (existingId == null) {
+                    repository.createEvent(
+                        organizationId = organizationId,
+                        userId = userId,
+                        title = title,
+                        summary = summary,
+                        description = description,
+                        category = category,
+                        startsAt = toInstant(startDate, startTime),
+                        endsAt = toInstant(endDate, endTime),
+                        timeZone = zone.id,
+                        venue = venue,
+                        address = address,
+                        meetingUrl = meetingUrl,
+                        audience = audience,
+                        capacity = capacity,
+                        waitlistEnabled = waitlistEnabled,
+                        recurrenceRule = recurrence,
+                        bannerPath = bannerPath,
+                        linkedServicePlanId = linkedServicePlanId.ifBlank { null },
+                        linkedRehearsalId = linkedRehearsalId.ifBlank { null },
+                        ministryPositionId = linkedMinistryPositionId.ifBlank { null },
+                        linkedSharedFileId = linkedSharedFileId.ifBlank { null }
+                    )
+                } else {
+                    repository.updateEvent(
+                        organizationId, existingId, title, summary, description, category,
+                        toInstant(startDate, startTime), toInstant(endDate, endTime), zone.id,
+                        venue, address, meetingUrl, audience, capacity, waitlistEnabled,
+                        recurrence, bannerPath, linkedServicePlanId.ifBlank { null },
+                        linkedRehearsalId.ifBlank { null }, linkedMinistryPositionId.ifBlank { null },
+                        linkedSharedFileId.ifBlank { null }
+                    )
+                }
                 createDialogOpen = false
-                title = ""
-                summary = ""
-                description = ""
+                resetEventEditor()
                 reload()
             } catch (cancelled: CancellationException) {
                 throw cancelled
