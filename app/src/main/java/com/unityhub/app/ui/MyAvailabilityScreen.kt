@@ -51,6 +51,7 @@ import com.unityhub.app.data.CommunityAvailabilityCache
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.MemberAvailabilityBlockDto
 import com.unityhub.app.data.MemberLeaveRequestDto
+import com.unityhub.app.data.MemberAvailabilityExceptionDto
 import com.unityhub.app.data.ChurchEventDto
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.RehearsalDto
@@ -100,6 +101,7 @@ fun MyAvailabilityScreen(
     var displayedMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var blocks by remember(organizationId, userId, displayedMonth) { mutableStateOf<List<MemberAvailabilityBlockDto>>(emptyList()) }
+    var exceptions by remember(organizationId, userId, displayedMonth) { mutableStateOf<List<MemberAvailabilityExceptionDto>>(emptyList()) }
     var leaveRequests by remember(organizationId, userId, leaderView) { mutableStateOf<List<MemberLeaveRequestDto>>(emptyList()) }
     var members by remember(organizationId, userId, leaderView) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
     var servicePlans by remember(organizationId) { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
@@ -108,6 +110,7 @@ fun MyAvailabilityScreen(
     var calendarView by rememberSaveable(organizationId) { mutableStateOf("month") }
     var memberFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
     var statusFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var memberSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     var loading by remember(organizationId, userId, displayedMonth) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -130,6 +133,7 @@ fun MyAvailabilityScreen(
     var leaveStartTime by rememberSaveable { mutableStateOf("09:00") }
     var leaveEndTime by rememberSaveable { mutableStateOf("17:00") }
     var affectedCommitmentIds by rememberSaveable { mutableStateOf<Set<String>>(emptySet()) }
+    var reviewNote by rememberSaveable { mutableStateOf("") }
     var leaveType by rememberSaveable { mutableStateOf("personal") }
     var leaveStart by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var leaveEnd by rememberSaveable { mutableStateOf(LocalDate.now()) }
@@ -169,7 +173,12 @@ fun MyAvailabilityScreen(
                 val loadedServices = serviceRepository.loadPlans(organizationId)
                 val loadedRehearsals = rehearsalRepository.loadRehearsals(organizationId)
                 val loadedEvents = repository.loadEvents(organizationId)
+                val loadedExceptions = repository.loadAvailabilityExceptions(
+                    organizationId, userId, displayedMonth.atDay(1).toString(),
+                    displayedMonth.plusMonths(1).atDay(1).toString()
+                )
                 blocks = loadedBlocks
+                exceptions = loadedExceptions
                 leaveRequests = loadedLeaveRequests
                 members = loadedMembers
                 servicePlans = loadedServices
@@ -195,8 +204,57 @@ fun MyAvailabilityScreen(
 
     LaunchedEffect(organizationId, displayedMonth, userId, leaderView) { loadMonth() }
 
-    val blocksByDate = remember(blocks, zone, displayedMonth) {
-        CommunityCalendarRules.availabilityBlocksByDate(blocks, displayedMonth, zone)
+    val memberNames = remember(members) { members.associate { it.userId to it.displayName } }
+    val recurringBlocks = remember(blocks, exceptions, zone, displayedMonth) {
+        val firstDay = displayedMonth.atDay(1)
+        val lastDay = displayedMonth.atEndOfMonth()
+        blocks.flatMap { block ->
+            val rule = block.recurrenceRule.orEmpty()
+            if (!rule.contains("FREQ=WEEKLY")) {
+                listOf(block)
+            } else {
+                val baseStart = runCatching { Instant.parse(block.startsAt) }.getOrNull()
+                    ?: return@flatMap listOf(block)
+                val baseEnd = runCatching { Instant.parse(block.endsAt) }.getOrNull()
+                    ?: return@flatMap listOf(block)
+                val baseLocal = baseStart.atZone(zone)
+                val untilDate = rule.split(';')
+                    .firstOrNull { it.startsWith("UNTIL=") }
+                    ?.substringAfter("UNTIL=")
+                    ?.let { raw -> runCatching { LocalDate.parse(raw, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
+                    ?: lastDay
+                val duration = java.time.Duration.between(baseStart, baseEnd)
+                val exceptionsByDate = exceptions.filter { it.availabilityBlockId == block.id }
+                    .associateBy { it.exceptionDate }
+                buildList {
+                    var occurrenceDate = baseLocal.toLocalDate()
+                    val finalDate = minOf(lastDay, untilDate)
+                    while (!occurrenceDate.isAfter(finalDate)) {
+                        val exception = exceptionsByDate[occurrenceDate.toString()]
+                        if (occurrenceDate.dayOfWeek == baseLocal.dayOfWeek &&
+                            !occurrenceDate.isBefore(firstDay) &&
+                            exception?.exceptionType != "skip"
+                        ) {
+                            val occurrenceStart = if (exception?.exceptionType == "replace" && exception.replacementStartsAt != null) {
+                                Instant.parse(exception.replacementStartsAt)
+                            } else {
+                                occurrenceDate.atTime(baseLocal.toLocalTime()).atZone(zone).toInstant()
+                            }
+                            val occurrenceEnd = if (exception?.exceptionType == "replace" && exception.replacementEndsAt != null) {
+                                Instant.parse(exception.replacementEndsAt)
+                            } else {
+                                occurrenceStart.plus(duration)
+                            }
+                            add(block.copy(startsAt = occurrenceStart.toString(), endsAt = occurrenceEnd.toString()))
+                        }
+                        occurrenceDate = occurrenceDate.plusDays(1)
+                    }
+                }
+            }
+        }
+    }
+    val blocksByDate = remember(recurringBlocks, zone, displayedMonth) {
+        CommunityCalendarRules.availabilityBlocksByDate(recurringBlocks, displayedMonth, zone)
     }
     val allSelectedBlocks = blocksByDate[selectedDate].orEmpty()
     val selectedBlocks = allSelectedBlocks.filter { block ->
@@ -204,9 +262,33 @@ fun MyAvailabilityScreen(
             (memberFilter == "me" && block.userId == userId) ||
             block.userId == memberFilter
         val statusMatches = statusFilter == "all" || block.status == statusFilter
-        memberMatches && statusMatches
+        val nameMatches = memberSearch.isBlank() ||
+            (memberNames[block.userId] ?: "You").contains(memberSearch.trim(), ignoreCase = true)
+        memberMatches && statusMatches && nameMatches
     }
-    val memberNames = remember(members) { members.associate { it.userId to it.displayName } }
+
+    val commitmentsForSelectedDate = remember(selectedDate, servicePlans, rehearsals, events, zone) {
+        buildList {
+            servicePlans.filter { it.serviceDate == selectedDate.toString() }.forEach {
+                add(Triple(it.id, "Service", it.title))
+            }
+            rehearsals.filter { it.rehearsalDate == selectedDate.toString() }.forEach {
+                add(Triple(it.id, "Rehearsal", it.title))
+            }
+            events.filter {
+                runCatching { Instant.parse(it.startsAt).atZone(zone).toLocalDate() == selectedDate }.getOrDefault(false)
+            }.forEach { add(Triple(it.id, "Event", it.title)) }
+        }
+    }
+    val matchingLeaveRequests = leaveRequests.filter { request ->
+        val requestZone = runCatching { ZoneId.of(request.timeZone) }.getOrDefault(zone)
+        val range = CommunityCalendarRules.inclusiveLocalDateRange(request.startsAt, request.endsAt, requestZone)
+        range?.let { selectedDate >= it.first && selectedDate <= it.second } == true
+    }
+    val coverageAvailable = blocks.count { it.status == "available" }
+    val coverageBusy = blocks.count { it.status == "busy" }
+    val coverageUnavailable = blocks.count { it.status == "unavailable" }
+    val coverageTentative = blocks.count { it.status == "tentative" }
 
     fun saveBlock() {
         val startTime = if (blockAllDay) LocalTime.MIDNIGHT else runCatching { LocalTime.parse(blockStart) }.getOrNull()
@@ -222,10 +304,23 @@ fun MyAvailabilityScreen(
             saving = true
             error = ""
             try {
-                repository.createAvailabilityBlock(
-                    organizationId, userId, blockTitle, blockStatus, start, end,
-                    blockAllDay, zone.id, blockVisibility
-                )
+                val recurrence = if (blockRepeatWeekly) {
+                    "FREQ=WEEKLY;UNTIL=${blockRepeatUntil.format(DateTimeFormatter.BASIC_ISO_DATE)}"
+                } else null
+                val existingBlock = editingBlock
+                if (existingBlock == null) {
+                    repository.createAvailabilityBlock(
+                        organizationId, userId, blockTitle, blockStatus, start, end,
+                        blockAllDay, zone.id, blockVisibility, recurrence
+                    )
+                } else {
+                    repository.updateAvailabilityBlock(
+                        organizationId, existingBlock.id, userId, blockTitle, blockStatus,
+                        start, end, blockAllDay, zone.id, blockVisibility, recurrence
+                    )
+                }
+                editingBlock = null
+                blockRepeatWeekly = false
                 availabilityDialogOpen = false
                 loadMonth()
             } catch (cancelled: CancellationException) {
@@ -257,11 +352,14 @@ fun MyAvailabilityScreen(
                     leaveType = leaveType,
                     startsAt = leaveStart.atStartOfDay(zone).toInstant().toString(),
                     endsAt = leaveEnd.plusDays(1).atStartOfDay(zone).toInstant().toString(),
-                    allDay = true,
+                    allDay = leaveAllDay,
                     timeZone = zone.id,
                     reason = leaveReason,
                     notes = leaveNotes,
-                    handoffNotes = leaveHandoff
+                    handoffNotes = leaveHandoff,
+                    partialStartTime = if (leaveAllDay) null else leaveStartTime,
+                    partialEndTime = if (leaveAllDay) null else leaveEndTime,
+                    affectedCommitmentIds = affectedCommitmentIds.toList()
                 )
                 leaveDialogOpen = false
                 leaveReason = ""
