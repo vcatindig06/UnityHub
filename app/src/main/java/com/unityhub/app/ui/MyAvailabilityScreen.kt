@@ -186,7 +186,7 @@ fun MyAvailabilityScreen(
                 rehearsals = loadedRehearsals
                 events = loadedEvents
                 val savedAt = System.currentTimeMillis()
-                availabilityCache.saveScoped(userId, organizationId, monthKey, loadedBlocks, savedAt)
+                availabilityCache.saveScoped(userId, organizationId, monthKey, loadedBlocks.filter { it.userId == userId }, savedAt)
                 cachedAvailabilityAtMillis = savedAt
                 showingCachedAvailability = false
             } catch (cancelled: CancellationException) {
