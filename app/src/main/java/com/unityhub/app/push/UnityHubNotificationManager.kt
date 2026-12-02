@@ -53,7 +53,14 @@ object UnityHubNotificationManager {
         ).apply {
             description = context.getString(R.string.rehearsal_reminder_channel_description)
         }
-        manager.createNotificationChannels(listOf(teamChannel, rehearsalReminderChannel))
+        val eventReminderChannel = NotificationChannel(
+            EVENT_REMINDER_CHANNEL_ID,
+            "Event reminders",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Reminders for upcoming church events."
+        }
+        manager.createNotificationChannels(listOf(teamChannel, rehearsalReminderChannel, eventReminderChannel))
     }
 
     fun show(
