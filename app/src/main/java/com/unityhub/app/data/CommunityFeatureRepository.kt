@@ -712,7 +712,10 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
             "Enter valid start and end dates. The end must be after the start."
         }
-        require(reason.trim().isNotEmpty() && reason.trim().length <= 1_000)
+        require(reason.trim().length <= 1_000)
+        require(status == "draft" || reason.trim().isNotEmpty()) {
+            "Enter a reason so your leader can review the request."
+        }
         require(notes.length <= 2_000 && handoffNotes.length <= 1_000)
         client.from("member_leave_requests").insert(
             NewLeaveRequest(
