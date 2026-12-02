@@ -69,6 +69,8 @@ create table if not exists public.church_event_waitlist (
   organization_id uuid not null references public.organizations(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
   status text not null default 'waiting' check (status in ('waiting','offered','accepted','cancelled')),
+  offered_at timestamptz,
+  offer_expires_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (event_id, user_id)
@@ -179,6 +181,21 @@ using (
     where m.organization_id = member_availability_exceptions.organization_id
       and m.user_id = (select auth.uid())
       and m.role in ('admin','worship_leader')
+  )
+);
+
+drop policy if exists availability_exceptions_shared_read on public.member_availability_exceptions;
+create policy availability_exceptions_shared_read on public.member_availability_exceptions
+for select to authenticated
+using (
+  exists (
+    select 1 from public.member_availability_blocks b
+    join public.organization_members viewer
+      on viewer.organization_id = b.organization_id
+    where b.id = member_availability_exceptions.availability_block_id
+      and b.organization_id = member_availability_exceptions.organization_id
+      and viewer.user_id = (select auth.uid())
+      and b.visibility = 'organization'
   )
 );
 
@@ -550,11 +567,20 @@ begin
   for update;
 
   if event_capacity is not null and new.response = 'going' then
-    select count(*)::integer into going_count
-    from public.church_event_rsvps r
-    where r.event_id = new.event_id
-      and r.response = 'going'
-      and r.user_id <> new.user_id;
+    select
+      (select count(*)::integer
+       from public.church_event_rsvps r
+       where r.event_id = new.event_id
+         and r.response = 'going'
+         and r.user_id <> new.user_id)
+      +
+      (select count(*)::integer
+       from public.church_event_waitlist w
+       where w.event_id = new.event_id
+         and w.status = 'offered'
+         and w.offer_expires_at > now()
+         and w.user_id <> new.user_id)
+    into going_count;
     if going_count >= event_capacity then
       raise exception 'Event is full. Join the waitlist to be notified if a place becomes available.'
         using errcode = '23514';
@@ -577,3 +603,81 @@ on public.church_events
 for each row execute function public.enforce_church_event_capacity();
 
 revoke all on function public.enforce_church_event_capacity() from public, anon;
+
+-- Offer newly available places to the oldest waiting attendees. Offered seats
+-- count against capacity until accepted or their 24-hour offer expires.
+create or replace function public.offer_next_church_event_waitlist_places()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  target_event_id uuid;
+  event_capacity integer;
+  going_count integer;
+  offered_count integer;
+  next_waitlist_id uuid;
+begin
+  if tg_op = 'DELETE' then
+    if old.response <> 'going' then return old; end if;
+    target_event_id := old.event_id;
+  else
+    if old.response <> 'going' or new.response = 'going' or new.event_id <> old.event_id then
+      return new;
+    end if;
+    target_event_id := old.event_id;
+  end if;
+
+  select capacity into event_capacity
+  from public.church_events
+  where id = target_event_id
+  for update;
+
+  if event_capacity is null then
+    if tg_op = 'DELETE' then return old; else return new; end if;
+  end if;
+
+  loop
+    select count(*)::integer into going_count
+    from public.church_event_rsvps r
+    where r.event_id = target_event_id and r.response = 'going';
+
+    select count(*)::integer into offered_count
+    from public.church_event_waitlist w
+    where w.event_id = target_event_id
+      and w.status = 'offered'
+      and w.offer_expires_at > now();
+
+    exit when going_count + offered_count >= event_capacity;
+
+    select id into next_waitlist_id
+    from public.church_event_waitlist
+    where event_id = target_event_id and status = 'waiting'
+    order by created_at
+    limit 1
+    for update skip locked;
+
+    exit when next_waitlist_id is null;
+
+    update public.church_event_waitlist
+    set status = 'offered',
+        offered_at = now(),
+        offer_expires_at = now() + interval '24 hours',
+        updated_at = now()
+    where id = next_waitlist_id;
+
+    next_waitlist_id := null;
+  end loop;
+
+  if tg_op = 'DELETE' then return old; else return new; end if;
+end;
+$$;
+
+drop trigger if exists church_event_rsvp_waitlist_offer on public.church_event_rsvps;
+create trigger church_event_rsvp_waitlist_offer
+after update of response or delete
+on public.church_event_rsvps
+for each row execute function public.offer_next_church_event_waitlist_places();
+
+revoke all on function public.offer_next_church_event_waitlist_places() from public, anon;
