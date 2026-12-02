@@ -185,7 +185,7 @@ fun ChurchEventsScreen(
                 eventsCache.saveScoped(
                     userId,
                     organizationId,
-                    CommunityEventsSnapshot(loadedEvents, savedAt)
+                    CommunityEventsSnapshot(loadedEvents.filter { it.status == "published" && it.audience == "organization" }, savedAt)
                 )
                 cachedEventsAtMillis = savedAt
                 showingCachedEvents = false
