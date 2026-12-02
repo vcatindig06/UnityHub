@@ -1,5 +1,6 @@
 package com.unityhub.app.ui
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.ChurchAnnouncementDto
@@ -69,10 +71,26 @@ fun MyChurchScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val churchCache = remember(context) { CommunityChurchCache(context) }
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
+
+    fun openPublicUrl(value: String) {
+        val trimmed = value.trim()
+        if (trimmed.isBlank()) return
+        val candidate = if (trimmed.startsWith("https://", ignoreCase = true) ||
+            trimmed.startsWith("http://", ignoreCase = true)
+        ) trimmed else "https://$trimmed"
+        val parsed = runCatching { Uri.parse(candidate) }.getOrNull()
+        if (parsed?.scheme !in setOf("https", "http") || parsed?.host.isNullOrBlank()) {
+            error = "This public link is not a valid web address."
+            return
+        }
+        runCatching { uriHandler.openUri(parsed.toString()) }
+            .onFailure { error = "This link could not be opened on this device." }
+    }
     var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
     var schedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
     var announcements by remember(organizationId) { mutableStateOf<List<ChurchAnnouncementDto>>(emptyList()) }
@@ -231,9 +249,18 @@ fun MyChurchScreen(
                             .mapNotNull { it?.trim()?.takeIf(String::isNotBlank) }
                             .joinToString(", ")
                         if (location.isNotBlank()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
                                 androidx.compose.material3.Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text(location, style = MaterialTheme.typography.bodySmall)
+                                Text(location, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                TextButton(
+                                    onClick = {
+                                        openPublicUrl("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(location))
+                                    }
+                                ) { Text("Map") }
                             }
                         }
                         profile?.phone?.takeIf(String::isNotBlank)?.let {
@@ -251,7 +278,21 @@ fun MyChurchScreen(
                         profile?.websiteUrl?.takeIf(String::isNotBlank)?.let {
                             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 androidx.compose.material3.Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text(it, style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = { openPublicUrl(it) }) { Text("Website") }
+                            }
+                        }
+                        val socialLinks = listOf(
+                            "Facebook" to profile?.facebookUrl,
+                            "Instagram" to profile?.instagramUrl,
+                            "YouTube" to profile?.youtubeUrl
+                        ).filter { !it.second.isNullOrBlank() }
+                        if (socialLinks.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                socialLinks.forEach { (label, url) ->
+                                    TextButton(onClick = { url?.let(::openPublicUrl) }) {
+                                        Text(label)
+                                    }
+                                }
                             }
                         }
                     }
