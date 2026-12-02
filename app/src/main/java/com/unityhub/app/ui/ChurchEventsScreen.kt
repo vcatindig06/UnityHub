@@ -606,20 +606,98 @@ fun ChurchEventsScreen(
                 title = "Events",
                 supportingText = "Discover church events and manage your responses.",
                 actionLabel = if (canManage) "Create" else null,
-                onAction = { createDialogOpen = true }
+                onAction = { resetEventEditor(); createDialogOpen = true }
             )
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("upcoming", "past", "cancelled").forEach { key ->
-                    FilterChip(
-                        selected = filter == key,
-                        onClick = { filter = key },
-                        label = { Text(key.replaceFirstChar(Char::uppercase)) }
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("upcoming", "past", "cancelled").forEach { key ->
+                        FilterChip(
+                            selected = filter == key,
+                            onClick = { filter = key },
+                            label = { Text(key.replaceFirstChar(Char::uppercase)) }
+                        )
+                    }
+                    if (canManage) {
+                        FilterChip(selected = filter == "draft", onClick = { filter = "draft" }, label = { Text("Drafts") })
+                    }
                 }
-                if (canManage) {
-                    FilterChip(selected = filter == "draft", onClick = { filter = "draft" }, label = { Text("Drafts") })
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Search events") },
+                    singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = viewMode == "agenda", onClick = { viewMode = "agenda" }, label = { Text("Agenda") })
+                    FilterChip(selected = viewMode == "month", onClick = { viewMode = "month" }, label = { Text("Month") })
+                    FilterChip(selected = viewMode == "list", onClick = { viewMode = "list" }, label = { Text("List") })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = categoryFilter == "all", onClick = { categoryFilter = "all" }, label = { Text("All categories") })
+                    categories.take(4).forEach { value ->
+                        FilterChip(selected = categoryFilter == value, onClick = {
+                            categoryFilter = if (categoryFilter == value) "all" else value
+                        }, label = { Text(value) })
+                    }
+                }
+            }
+        }
+        if (viewMode == "month") {
+            item {
+                UnityHubSurfaceCard(contentPadding = PaddingValues(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = { displayedMonth = displayedMonth.minusMonths(1) }) {
+                                Icon(Icons.Default.Event, contentDescription = "Previous month")
+                            }
+                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                Text(displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())),
+                                    style = MaterialTheme.typography.titleSmall)
+                                TextButton(onClick = { displayedMonth = YearMonth.now(); selectedDate = LocalDate.now(zone) }) { Text("Today") }
+                            }
+                            TextButton(onClick = { displayedMonth = displayedMonth.plusMonths(1) }) {
+                                Icon(Icons.Default.Event, contentDescription = "Next month")
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                        }
+                        val first = displayedMonth.atDay(1)
+                        val offset = first.dayOfWeek.value - 1
+                        val calendarDates = (0 until 42).map { first.minusDays(offset.toLong()).plusDays(it.toLong()) }
+                        calendarDates.chunked(7).forEach { week ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                week.forEach { day ->
+                                    val count = filtered.count { event ->
+                                        runCatching { Instant.parse(event.startsAt).atZone(zone).toLocalDate() == day }.getOrDefault(false)
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f).padding(vertical = 2.dp)
+                                            .background(
+                                                if (day == selectedDate) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                                androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                                            )
+                                            .clickable { selectedDate = day }
+                                            .padding(vertical = 5.dp),
+                                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                                    ) {
+                                        Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.bodySmall,
+                                            color = if (day.month == displayedMonth.month) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                                        if (count > 0) Text(count.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                        }
+                        Text("Selected · ${selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))}",
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                    }
                 }
             }
         }
@@ -645,7 +723,7 @@ fun ChurchEventsScreen(
         }
         if (loading && !showingCachedEvents) {
             item { UnityHubLoadingState(label = "Loading events") }
-        } else if (filtered.isEmpty()) {
+        } else if (displayEvents.isEmpty()) {
             item {
                 UnityHubEmptyState(
                     title = "No " + filter + " events",
@@ -657,12 +735,17 @@ fun ChurchEventsScreen(
                 )
             }
         } else {
-            items(filtered, key = { it.id }) { event ->
+            items(displayEvents, key = { "${it.id}-${it.startsAt}" }) { event ->
                 UnityHubSurfaceCard(contentPadding = PaddingValues(15.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    event.title,
+                                    modifier = Modifier.clickable { openEventDetails(event) },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                                 Text(event.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             UnityHubStatusChip(
@@ -684,6 +767,18 @@ fun ChurchEventsScreen(
                         if (event.summary.isNotBlank()) Text(event.summary, style = MaterialTheme.typography.bodySmall)
                         if (event.description.isNotBlank()) Text(event.description, style = MaterialTheme.typography.bodySmall)
                         if (event.meetingUrl.isNotBlank()) Text(event.meetingUrl, style = MaterialTheme.typography.labelSmall)
+                        if (event.capacity != null) {
+                            Text("Capacity · ${event.capacity}", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (event.recurrenceRule?.contains("FREQ=WEEKLY") == true) {
+                            Text("Repeats weekly", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { openEventDetails(event) }) { Text("Details and attendees") }
+                            if (canManage) TextButton(onClick = { editEvent(event) }) { Text("Edit") }
+                        }
                         if (event.status == "published" && canRespond) {
                             Text("Your response", style = MaterialTheme.typography.labelMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
