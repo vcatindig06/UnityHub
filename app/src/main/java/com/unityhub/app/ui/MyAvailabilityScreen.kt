@@ -121,6 +121,7 @@ fun MyAvailabilityScreen(
     var blockRepeatWeekly by rememberSaveable { mutableStateOf(false) }
     var blockRepeatUntil by rememberSaveable { mutableStateOf(LocalDate.now().plusMonths(3)) }
     var leaveDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var editingLeaveDraft by remember { mutableStateOf<MemberLeaveRequestDto?>(null) }
 
     var blockTitle by rememberSaveable { mutableStateOf("") }
     var blockStatus by rememberSaveable { mutableStateOf("busy") }
@@ -333,6 +334,65 @@ fun MyAvailabilityScreen(
         }
     }
 
+    fun leaveRangeInstants(): Pair<String, String> {
+        val start = if (leaveAllDay) leaveStart.atStartOfDay(zone).toInstant()
+        else leaveStart.atTime(LocalTime.parse(leaveStartTime)).atZone(zone).toInstant()
+        val end = if (leaveAllDay) leaveEnd.plusDays(1).atStartOfDay(zone).toInstant()
+        else leaveEnd.atTime(LocalTime.parse(leaveEndTime)).atZone(zone).toInstant()
+        require(end.isAfter(start)) { "The leave end must be after its start." }
+        return start.toString() to end.toString()
+    }
+
+    fun saveLeaveDraft() {
+        if (leaveEnd.isBefore(leaveStart)) {
+            leaveError = "The end date must be on or after the start date."
+            return
+        }
+        scope.launch {
+            saving = true
+            leaveError = ""
+            try {
+                val (startsAt, endsAt) = leaveRangeInstants()
+                val draft = editingLeaveDraft
+                if (draft == null) {
+                    repository.createLeaveRequest(
+                        organizationId = organizationId,
+                        userId = userId,
+                        leaveType = leaveType,
+                        startsAt = startsAt,
+                        endsAt = endsAt,
+                        allDay = leaveAllDay,
+                        timeZone = zone.id,
+                        reason = leaveReason,
+                        notes = leaveNotes,
+                        handoffNotes = leaveHandoff,
+                        partialStartTime = if (leaveAllDay) null else leaveStartTime,
+                        partialEndTime = if (leaveAllDay) null else leaveEndTime,
+                        affectedCommitmentIds = affectedCommitmentIds.toList(),
+                        status = "draft"
+                    )
+                } else {
+                    repository.updateLeaveDraft(
+                        organizationId, draft.id, userId, leaveType, startsAt, endsAt,
+                        leaveAllDay, zone.id, leaveReason, leaveNotes, leaveHandoff,
+                        if (leaveAllDay) null else leaveStartTime,
+                        if (leaveAllDay) null else leaveEndTime,
+                        affectedCommitmentIds.toList()
+                    )
+                }
+                leaveDialogOpen = false
+                editingLeaveDraft = null
+                loadMonth()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                leaveError = failure.message ?: "The leave draft could not be saved."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     fun submitLeave() {
         if (leaveEnd.isBefore(leaveStart)) {
             leaveError = "The end date must be on or after the start date."
@@ -346,34 +406,68 @@ fun MyAvailabilityScreen(
             saving = true
             leaveError = ""
             try {
-                repository.createLeaveRequest(
-                    organizationId = organizationId,
-                    userId = userId,
-                    leaveType = leaveType,
-                    startsAt = leaveStart.atStartOfDay(zone).toInstant().toString(),
-                    endsAt = leaveEnd.plusDays(1).atStartOfDay(zone).toInstant().toString(),
-                    allDay = leaveAllDay,
-                    timeZone = zone.id,
-                    reason = leaveReason,
-                    notes = leaveNotes,
-                    handoffNotes = leaveHandoff,
-                    partialStartTime = if (leaveAllDay) null else leaveStartTime,
-                    partialEndTime = if (leaveAllDay) null else leaveEndTime,
-                    affectedCommitmentIds = affectedCommitmentIds.toList()
-                )
+                val (startsAt, endsAt) = leaveRangeInstants()
+                val draft = editingLeaveDraft
+                if (draft == null) {
+                    repository.createLeaveRequest(
+                        organizationId = organizationId,
+                        userId = userId,
+                        leaveType = leaveType,
+                        startsAt = startsAt,
+                        endsAt = endsAt,
+                        allDay = leaveAllDay,
+                        timeZone = zone.id,
+                        reason = leaveReason,
+                        notes = leaveNotes,
+                        handoffNotes = leaveHandoff,
+                        partialStartTime = if (leaveAllDay) null else leaveStartTime,
+                        partialEndTime = if (leaveAllDay) null else leaveEndTime,
+                        affectedCommitmentIds = affectedCommitmentIds.toList()
+                    )
+                } else {
+                    repository.updateLeaveDraft(
+                        organizationId, draft.id, userId, leaveType, startsAt, endsAt,
+                        leaveAllDay, zone.id, leaveReason, leaveNotes, leaveHandoff,
+                        if (leaveAllDay) null else leaveStartTime,
+                        if (leaveAllDay) null else leaveEndTime,
+                        affectedCommitmentIds.toList()
+                    )
+                    repository.submitLeaveDraft(organizationId, draft.id, userId)
+                }
                 leaveDialogOpen = false
+                editingLeaveDraft = null
                 leaveReason = ""
                 leaveNotes = ""
                 leaveHandoff = ""
+                affectedCommitmentIds = emptySet()
                 loadMonth()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                leaveError = failure.message ?: "Leave request could not be submitted."
+                leaveError = failure.message ?: "The leave request could not be submitted."
             } finally {
                 saving = false
             }
         }
+    }
+
+    fun editLeaveDraft(request: MemberLeaveRequestDto) {
+        editingLeaveDraft = request
+        leaveType = request.leaveType
+        val requestZone = runCatching { ZoneId.of(request.timeZone) }.getOrDefault(zone)
+        val startInstant = runCatching { Instant.parse(request.startsAt).atZone(requestZone) }.getOrNull()
+        val endInstant = runCatching { Instant.parse(request.endsAt).atZone(requestZone) }.getOrNull()
+        leaveStart = startInstant?.toLocalDate() ?: LocalDate.now()
+        leaveEnd = endInstant?.toLocalDate()?.let { if (request.isAllDay) it.minusDays(1) else it } ?: leaveStart
+        leaveAllDay = request.isAllDay
+        leaveStartTime = request.partialStartTime ?: startInstant?.toLocalTime()?.toString()?.take(5) ?: "09:00"
+        leaveEndTime = request.partialEndTime ?: endInstant?.toLocalTime()?.toString()?.take(5) ?: "17:00"
+        leaveReason = request.reason
+        leaveNotes = request.notes
+        leaveHandoff = request.handoffNotes
+        affectedCommitmentIds = emptySet()
+        leaveError = ""
+        leaveDialogOpen = true
     }
 
     LazyColumn(
