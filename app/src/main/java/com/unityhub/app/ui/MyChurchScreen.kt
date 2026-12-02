@@ -612,32 +612,187 @@ fun MyChurchScreen(
                     }
                 }
             }
+            if (contacts.isNotEmpty() || canManage) {
+                item {
+                    UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Church contacts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                if (canManage) IconButton(onClick = { beginContactEdit() }) {
+                                    Icon(Icons.Default.Add, contentDescription = "Add church contact")
+                                }
+                            }
+                            if (contacts.isEmpty()) {
+                                UnityHubEmptyState(
+                                    title = "No contact persons yet",
+                                    description = "Add pastoral, ministry or office contacts for church members.",
+                                    centered = false
+                                )
+                            } else {
+                                contacts.forEach { contact ->
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(contact.fullName, fontWeight = FontWeight.SemiBold)
+                                            if (contact.roleLabel.isNotBlank()) {
+                                                Text(contact.roleLabel, style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Text(contact.contactValue, style = MaterialTheme.typography.bodySmall)
+                                            if (contact.visibility == "leaders") {
+                                                UnityHubStatusChip(label = "Leaders only", tone = UnityHubFeedbackTone.Warning)
+                                            }
+                                        }
+                                        if (canManage) {
+                                            IconButton(onClick = { beginContactEdit(contact) }) {
+                                                Icon(Icons.Default.Edit, contentDescription = "Edit ${contact.fullName}")
+                                            }
+                                            IconButton(onClick = {
+                                                scope.launch {
+                                                    saving = true
+                                                    try {
+                                                        repository.deleteChurchContact(organizationId, contact.id)
+                                                        reload()
+                                                    } catch (failure: Exception) {
+                                                        error = failure.message ?: "The church contact could not be removed."
+                                                    } finally { saving = false }
+                                                }
+                                            }) {
+                                                Icon(Icons.Default.DeleteOutline, contentDescription = "Remove ${contact.fullName}")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Members", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("$memberCount people in this church workspace", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = onOpenMembers) { Text("Manage") }
+                        }
+                        OutlinedTextField(
+                            value = memberSearch,
+                            onValueChange = { memberSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Search members") },
+                            singleLine = true
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = memberRoleFilter == "all", onClick = { memberRoleFilter = "all" }, label = { Text("All") })
+                            FilterChip(selected = memberRoleFilter == "leaders", onClick = { memberRoleFilter = "leaders" }, label = { Text("Leaders") })
+                            FilterChip(selected = memberRoleFilter == "members", onClick = { memberRoleFilter = "members" }, label = { Text("Members") })
+                        }
+                        val visibleMembers = members.filter { member ->
+                            val roleMatches = when (memberRoleFilter) {
+                                "leaders" -> member.teamRole in setOf("admin", "worship_leader")
+                                "members" -> member.teamRole !in setOf("admin", "worship_leader")
+                                else -> true
+                            }
+                            roleMatches && member.displayName.contains(memberSearch.trim(), ignoreCase = true)
+                        }
+                        if (visibleMembers.isEmpty()) {
+                            UnityHubEmptyState(
+                                title = "No members found",
+                                description = if (memberSearch.isBlank()) "Member details will appear here when available." else "Try another name or role filter.",
+                                centered = false
+                            )
+                        } else {
+                            visibleMembers.take(10).forEach { member ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable { onOpenMember(member) }.padding(vertical = 5.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(member.displayName, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            when (member.teamRole) {
+                                                "admin" -> "Administrator"
+                                                "worship_leader" -> "Worship leader"
+                                                "song_editor" -> "Song editor"
+                                                else -> "Team member"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    TextButton(onClick = { onOpenMember(member) }) { Text("Profile") }
+                                }
+                            }
+                            if (visibleMembers.size > 10) {
+                                TextButton(onClick = onOpenMembers) { Text("View all ${visibleMembers.size} members") }
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        UnityHubSectionHeader(title = "Members", actionLabel = "View all", onAction = onOpenMembers)
-                        Text("$memberCount people in this church workspace", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Church workspace", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onOpenEvents, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Event, contentDescription = null)
+                                Text("Events")
+                            }
+                            OutlinedButton(onClick = onOpenFiles, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                Text("Shared files")
+                            }
+                        }
                     }
                 }
             }
             item {
                 UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        UnityHubSectionHeader(title = "Announcements")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Announcements", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (canManage) IconButton(onClick = { beginAnnouncementEdit() }) {
+                                Icon(Icons.Default.Add, contentDescription = "Create announcement")
+                            }
+                        }
                         if (announcements.isEmpty()) {
                             UnityHubEmptyState(
                                 title = "No current announcements",
-                                description = "Published church announcements will appear here.",
+                                description = if (canManage) "Publish an update for church members or leaders." else "Published church announcements will appear here.",
                                 centered = false
                             )
                         } else {
                             announcements.forEach { announcement ->
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Text(announcement.title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                                         if (announcement.isPinned) UnityHubStatusChip(label = "Pinned", tone = UnityHubFeedbackTone.Warning)
+                                        if (announcement.status == "draft") UnityHubStatusChip(label = "Draft", tone = UnityHubFeedbackTone.Neutral)
+                                        if (canManage) IconButton(onClick = { beginAnnouncementEdit(announcement) }) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit announcement")
+                                        }
                                     }
                                     Text(announcement.body, style = MaterialTheme.typography.bodySmall)
+                                    if (!announcement.attachmentPath.isNullOrBlank()) {
+                                        Text("Attachment included", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary)
+                                    }
                                     Text(
                                         announcement.publishAt ?: announcement.createdAt,
                                         style = MaterialTheme.typography.labelSmall,
