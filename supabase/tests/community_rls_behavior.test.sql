@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(21);
 
 -- Deterministic fixtures are created by the migration owner before switching
 -- to the authenticated role, so the assertions exercise actual RLS policies.
@@ -51,11 +51,11 @@ values
  ('10000000-0000-0000-0000-000000000001','Draft','Not yet visible','organization','draft','00000000-0000-0000-0000-000000000001'),
  ('10000000-0000-0000-0000-000000000001','Leaders','Leaders only','leaders','published','00000000-0000-0000-0000-000000000001');
 
-insert into public.church_events(id,organization_id,title,starts_at,ends_at,audience,status,organizer_id)
+insert into public.church_events(id,organization_id,title,starts_at,ends_at,audience,status,organizer_id,capacity)
 values
- ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Public event',now(),now()+interval '2 hours','organization','published','00000000-0000-0000-0000-000000000001'),
- ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Draft event',now(),now()+interval '2 hours','organization','draft','00000000-0000-0000-0000-000000000001'),
- ('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','Leaders event',now(),now()+interval '2 hours','leaders','published','00000000-0000-0000-0000-000000000001');
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Public event',now(),now()+interval '2 hours','organization','published','00000000-0000-0000-0000-000000000001',1),
+ ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Draft event',now(),now()+interval '2 hours','organization','draft','00000000-0000-0000-0000-000000000001',null),
+ ('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','Leaders event',now(),now()+interval '2 hours','leaders','published','00000000-0000-0000-0000-000000000001',null);
 
 insert into public.church_event_rsvps(event_id,organization_id,user_id,response)
 select id,organization_id,'00000000-0000-0000-0000-000000000001','going'
@@ -115,6 +115,12 @@ select lives_ok(
    where event_id='20000000-0000-0000-0000-000000000001'
      and user_id='00000000-0000-0000-0000-000000000002'$$,
  'member can update their own RSVP for a published event'
+);
+select throws_ok(
+ $update public.church_event_rsvps set response='going'
+   where event_id='20000000-0000-0000-0000-000000000001'
+     and user_id='00000000-0000-0000-0000-000000000002'$,
+ '23514', null, 'database prevents a Going RSVP beyond event capacity'
 );
 
 reset role;
