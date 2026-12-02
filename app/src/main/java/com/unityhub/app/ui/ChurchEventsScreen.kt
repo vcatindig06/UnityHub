@@ -465,15 +465,135 @@ fun ChurchEventsScreen(
         }
     }
 
+    fun openEventDetails(event: ChurchEventDto) {
+        eventDetail = events.firstOrNull { it.id == event.id } ?: event
+    }
+
+    fun setReminder(minutesBefore: Int) {
+        val selected = eventDetail ?: return
+        scope.launch {
+            saving = true
+            try {
+                detailReminders.forEach { old ->
+                    repository.removeEventReminder(organizationId, selected.id, userId, old)
+                }
+                detailReminders = emptySet()
+                ChurchEventReminderScheduler.cancel(context, userId, selected.id)
+                repository.setEventReminder(organizationId, selected.id, userId, minutesBefore)
+                val scheduled = ChurchEventReminderScheduler.schedule(
+                    context, userId, organizationId, selected, minutesBefore, zone = zone
+                )
+                detailReminders = setOf(minutesBefore)
+                if (!scheduled) error = "The event is too close for that reminder. Choose an earlier reminder time."
+            } catch (failure: Exception) {
+                error = failure.message ?: "The event reminder could not be scheduled."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun clearReminder() {
+        val selected = eventDetail ?: return
+        scope.launch {
+            saving = true
+            try {
+                detailReminders.forEach { old ->
+                    repository.removeEventReminder(organizationId, selected.id, userId, old)
+                }
+                ChurchEventReminderScheduler.cancel(context, userId, selected.id)
+                detailReminders = emptySet()
+            } catch (failure: Exception) {
+                error = failure.message ?: "The event reminder could not be removed."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun joinWaitlist(event: ChurchEventDto) {
+        scope.launch {
+            saving = true
+            try {
+                repository.joinEventWaitlist(organizationId, event.id, userId)
+                detailWaitlist = repository.loadEventWaitlist(organizationId, event.id)
+            } catch (failure: Exception) {
+                error = failure.message ?: "You could not be added to the event waitlist."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun leaveWaitlist(event: ChurchEventDto) {
+        scope.launch {
+            saving = true
+            try {
+                repository.leaveEventWaitlist(organizationId, event.id, userId)
+                detailWaitlist = repository.loadEventWaitlist(organizationId, event.id)
+            } catch (failure: Exception) {
+                error = failure.message ?: "Your waitlist position could not be cancelled."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun checkInAttendee(event: ChurchEventDto, attendeeId: String) {
+        scope.launch {
+            saving = true
+            try {
+                repository.checkInEventAttendee(organizationId, event.id, attendeeId, userId)
+                detailAttendance = repository.loadEventAttendance(organizationId, event.id)
+            } catch (failure: Exception) {
+                error = failure.message ?: "The attendee could not be checked in."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun undoCheckIn(event: ChurchEventDto, attendeeId: String) {
+        scope.launch {
+            saving = true
+            try {
+                repository.removeEventAttendance(organizationId, event.id, attendeeId)
+                detailAttendance = repository.loadEventAttendance(organizationId, event.id)
+            } catch (failure: Exception) {
+                error = failure.message ?: "The check-in could not be undone."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     val today = LocalDate.now(zone)
+    val categories = events.map { it.category }.filter(String::isNotBlank).distinct().sorted()
     val filtered = events.filter { event ->
-        val day = runCatching { java.time.Instant.parse(event.startsAt).atZone(zone).toLocalDate() }.getOrNull()
-        when (filter) {
+        val day = runCatching { Instant.parse(event.startsAt).atZone(zone).toLocalDate() }.getOrNull()
+        val matchesStatus = when (filter) {
             "past" -> day != null && day.isBefore(today)
             "draft" -> canManage && event.status == "draft"
             "cancelled" -> event.status == "cancelled"
             else -> day == null || !day.isBefore(today) && event.status == "published"
         }
+        matchesStatus &&
+            (search.isBlank() || listOf(event.title, event.summary, event.description, event.venue)
+                .any { it.contains(search.trim(), ignoreCase = true) }) &&
+            (categoryFilter == "all" || event.category == categoryFilter)
+    }
+    val monthStart = displayedMonth.atDay(1)
+    val monthEnd = displayedMonth.atEndOfMonth()
+    val displayEvents = when (viewMode) {
+        "month" -> filtered.filter {
+            runCatching { Instant.parse(it.startsAt).atZone(zone).toLocalDate().let { day -> day >= monthStart && day <= monthEnd } }
+                .getOrDefault(false)
+        }
+        "agenda" -> filtered.filter {
+            runCatching { Instant.parse(it.startsAt).atZone(zone).toLocalDate().let { day -> day >= selectedDate && day <= selectedDate.plusDays(13) } }
+                .getOrDefault(false)
+        }
+        else -> filtered
     }
 
     LazyColumn(
