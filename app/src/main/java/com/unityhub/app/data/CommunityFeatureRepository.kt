@@ -574,7 +574,8 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         endsAt: String,
         allDay: Boolean,
         timeZone: String,
-        visibility: String
+        visibility: String,
+        recurrenceRule: String? = null
     ) {
         require(status in setOf("available", "busy", "unavailable", "tentative"))
         require(visibility in setOf("private", "leaders", "organization"))
@@ -585,10 +586,83 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         client.from("member_availability_blocks").insert(
             NewAvailabilityBlock(
                 organizationId, userId, title.trim(), status, startsAt, endsAt,
-                allDay, timeZone, visibility
+                allDay, timeZone, visibility, recurrenceRule?.takeIf(String::isNotBlank)
             )
         )
     }
+
+    suspend fun updateAvailabilityBlock(
+        organizationId: String,
+        blockId: String,
+        userId: String,
+        title: String,
+        status: String,
+        startsAt: String,
+        endsAt: String,
+        allDay: Boolean,
+        timeZone: String,
+        visibility: String,
+        recurrenceRule: String?
+    ) {
+        require(status in setOf("available", "busy", "unavailable", "tentative"))
+        require(visibility in setOf("private", "leaders", "organization"))
+        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt))
+        client.from("member_availability_blocks").update({
+            set("title", title.trim().take(120))
+            set("status", status)
+            set("starts_at", startsAt)
+            set("ends_at", endsAt)
+            set("is_all_day", allDay)
+            set("time_zone", timeZone)
+            set("visibility", visibility)
+            set("recurrence_rule", recurrenceRule?.takeIf(String::isNotBlank))
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter { eq("id", blockId); eq("organization_id", organizationId); eq("user_id", userId) }
+        }
+    }
+
+    suspend fun saveAvailabilityException(
+        organizationId: String,
+        userId: String,
+        blockId: String,
+        exceptionDate: String,
+        exceptionType: String,
+        replacementStartsAt: String? = null,
+        replacementEndsAt: String? = null,
+        note: String = ""
+    ) {
+        require(exceptionType in setOf("skip", "replace"))
+        if (exceptionType == "replace") {
+            require(replacementStartsAt != null && replacementEndsAt != null &&
+                CommunityCalendarRules.isValidInstantRange(replacementStartsAt, replacementEndsAt))
+        }
+        client.from("member_availability_exceptions").insert(mapOf(
+            "organization_id" to organizationId,
+            "availability_block_id" to blockId,
+            "user_id" to userId,
+            "exception_date" to exceptionDate,
+            "exception_type" to exceptionType,
+            "replacement_starts_at" to replacementStartsAt,
+            "replacement_ends_at" to replacementEndsAt,
+            "note" to note.trim().take(240)
+        ))
+    }
+
+    suspend fun loadAvailabilityExceptions(
+        organizationId: String,
+        userId: String,
+        startDate: String,
+        endDate: String
+    ): List<MemberAvailabilityExceptionDto> =
+        client.from("member_availability_exceptions").select {
+            filter {
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+                gte("exception_date", startDate)
+                lt("exception_date", endDate)
+            }
+        }.decodeList<MemberAvailabilityExceptionDto>()
 
     suspend fun deleteAvailabilityBlock(organizationId: String, blockId: String, userId: String) {
         client.from("member_availability_blocks").delete {
@@ -610,9 +684,15 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         timeZone: String,
         reason: String,
         notes: String,
-        handoffNotes: String
+        handoffNotes: String,
+        partialStartTime: String? = null,
+        partialEndTime: String? = null
     ) {
         require(leaveType in setOf("personal", "sick", "family", "travel", "emergency", "other"))
+        require((partialStartTime == null) == (partialEndTime == null))
+        if (partialStartTime != null && partialEndTime != null) {
+            require(java.time.LocalTime.parse(partialEndTime).isAfter(java.time.LocalTime.parse(partialStartTime)))
+        }
         require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
             "Enter valid start and end dates. The end must be after the start."
         }
@@ -621,7 +701,8 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         client.from("member_leave_requests").insert(
             NewLeaveRequest(
                 organizationId, userId, leaveType, startsAt, endsAt, allDay,
-                timeZone, reason.trim(), notes.trim(), handoffNotes.trim()
+                timeZone, reason.trim(), notes.trim(), handoffNotes.trim(),
+                partialStartTime, partialEndTime
             )
         )
     }
@@ -634,6 +715,20 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
             }
         }.decodeList<MemberLeaveRequestDto>()
             .sortedByDescending { it.createdAt }
+
+    suspend fun withdrawLeaveRequest(organizationId: String, requestId: String, userId: String) {
+        client.from("member_leave_requests").update({
+            set("status", "withdrawn")
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("id", requestId)
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+                eq("status", "pending")
+            }
+        }
+    }
 
     suspend fun reviewLeaveRequest(
         organizationId: String,
