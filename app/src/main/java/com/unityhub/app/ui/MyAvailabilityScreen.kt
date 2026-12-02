@@ -92,6 +92,7 @@ fun MyAvailabilityScreen(
 
     var displayedMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    var calendarView by rememberSaveable(organizationId) { mutableStateOf("month") }
     var blocks by remember(organizationId, userId, displayedMonth) { mutableStateOf<List<MemberAvailabilityBlockDto>>(emptyList()) }
     var leaveRequests by remember(organizationId, userId, leaderView) { mutableStateOf<List<MemberLeaveRequestDto>>(emptyList()) }
     var members by remember(organizationId, userId, leaderView) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
@@ -144,8 +145,8 @@ fun MyAvailabilityScreen(
                 }
             }
             try {
-                val start = displayedMonth.atDay(1).atStartOfDay(zone).toInstant().toString()
-                val end = displayedMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toString()
+                val start = displayedMonth.atDay(1).minusDays(7).atStartOfDay(zone).toInstant().toString()
+                val end = displayedMonth.plusMonths(1).atDay(1).plusDays(7).atStartOfDay(zone).toInstant().toString()
                 val loadedBlocks = repository.loadAvailabilityBlocks(organizationId, start, end)
                 val loadedLeaveRequests = repository.loadLeaveRequests(organizationId, userId, leaderView)
                 val loadedMembers = teamRepository.loadTeamMembers(organizationId)
@@ -173,7 +174,7 @@ fun MyAvailabilityScreen(
     LaunchedEffect(organizationId, displayedMonth, userId, leaderView) { loadMonth() }
 
     val blocksByDate = remember(blocks, zone, displayedMonth) {
-        CommunityCalendarRules.availabilityBlocksByDate(blocks, displayedMonth, zone)
+        CommunityCalendarRules.availabilityBlocksByDate(blocks, displayedMonth, zone, includeAdjacentDays = true)
     }
     val selectedBlocks = blocksByDate[selectedDate].orEmpty()
     val memberNames = remember(members) { members.associate { it.userId to it.displayName } }
@@ -319,6 +320,17 @@ fun MyAvailabilityScreen(
             }
         }
         item {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("month" to "Month", "week" to "Week", "agenda" to "Agenda").forEach { (value, label) ->
+                    FilterChip(
+                        selected = calendarView == value,
+                        onClick = { calendarView = value },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+        item {
             UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -327,67 +339,137 @@ fun MyAvailabilityScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         TextButton(onClick = {
-                            displayedMonth = displayedMonth.minusMonths(1)
-                            selectedDate = displayedMonth.atDay(1)
-                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month") }
+                            val target = if (calendarView == "week") selectedDate.minusWeeks(1)
+                                else displayedMonth.minusMonths(1).atDay(1)
+                            selectedDate = target
+                            displayedMonth = YearMonth.from(target)
+                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronLeft, contentDescription = if (calendarView == "week") "Previous week" else "Previous month") }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())))
-                            TextButton(onClick = { displayedMonth = YearMonth.now(); selectedDate = LocalDate.now() }) { Text("Today") }
+                            val periodLabel = if (calendarView == "week") {
+                                val weekStart = selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
+                                val weekEnd = weekStart.plusDays(6)
+                                val startLabel = weekStart.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()))
+                                val endLabel = weekEnd.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+                                "$startLabel – $endLabel"
+                            } else displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+                            Text(periodLabel)
+                            TextButton(onClick = {
+                                selectedDate = LocalDate.now()
+                                displayedMonth = YearMonth.now()
+                            }) { Text("Today") }
                         }
                         TextButton(onClick = {
-                            displayedMonth = displayedMonth.plusMonths(1)
-                            selectedDate = displayedMonth.atDay(1)
-                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronRight, contentDescription = "Next month") }
+                            val target = if (calendarView == "week") selectedDate.plusWeeks(1)
+                                else displayedMonth.plusMonths(1).atDay(1)
+                            selectedDate = target
+                            displayedMonth = YearMonth.from(target)
+                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronRight, contentDescription = if (calendarView == "week") "Next week" else "Next month") }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                    val first = displayedMonth.atDay(1)
-                    val offset = first.dayOfWeek.value - 1
-                    val dates = (0 until 42).map { first.minusDays(offset.toLong()).plusDays(it.toLong()) }
-                    dates.chunked(7).forEach { week ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            week.forEach { date ->
+                    if (calendarView == "agenda") {
+                        val agendaDays = (1..displayedMonth.lengthOfMonth())
+                            .map { displayedMonth.atDay(it) }
+                            .filter { blocksByDate[it].orEmpty().isNotEmpty() }
+                        if (agendaDays.isEmpty()) {
+                            UnityHubEmptyState(
+                                title = "No availability this month",
+                                description = "Availability blocks will appear here when members share their schedule.",
+                                centered = false
+                            )
+                        } else {
+                            agendaDays.forEach { date ->
                                 val dateBlocks = blocksByDate[date].orEmpty()
-                                val inMonth = date.month == displayedMonth.month
-                                val selected = date == selectedDate
                                 Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .background(
-                                            if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                            RoundedCornerShape(10.dp)
-                                        )
-                                        .clickable { selectedDate = date }
-                                        .semantics {
-                                            contentDescription = date.toString() + if (dateBlocks.isEmpty()) "" else
-                                                ", " + dateBlocks.joinToString { it.status }
-                                        }
-                                        .padding(vertical = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    modifier = Modifier.fillMaxWidth().clickable { selectedDate = date },
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Text(
-                                        date.dayOfMonth.toString(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (!inMonth) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                        else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurface
+                                        date.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault())),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
                                     )
-                                    if (dateBlocks.isNotEmpty()) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            dateBlocks.take(3).forEach { block ->
-                                                Box(
-                                                    Modifier.size(5.dp).background(
-                                                        availabilityColor(block.status),
-                                                        CircleShape
-                                                    )
+                                    dateBlocks.forEach { block ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    block.title.ifBlank { block.status.replaceFirstChar(Char::uppercase) },
+                                                    style = MaterialTheme.typography.bodySmall
                                                 )
+                                                Text(
+                                                    (if (block.userId == userId) "You" else memberNames[block.userId] ?: "Team member") +
+                                                        " · " + formatAvailabilityTime(block, date, zone),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            UnityHubAvailabilityChip(block.status.toAvailabilityState())
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        val dates = if (calendarView == "week") {
+                            val weekStart = selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
+                            (0..6).map { weekStart.plusDays(it.toLong()) }
+                        } else {
+                            val first = displayedMonth.atDay(1)
+                            val offset = first.dayOfWeek.value - 1
+                            (0 until 42).map { first.minusDays(offset.toLong()).plusDays(it.toLong()) }
+                        }
+                        dates.chunked(7).forEach { week ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                week.forEach { date ->
+                                    val dateBlocks = blocksByDate[date].orEmpty()
+                                    val inMonth = date.year == displayedMonth.year && date.month == displayedMonth.month
+                                    val selected = date == selectedDate
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .background(
+                                                if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                                RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable {
+                                                selectedDate = date
+                                                if (YearMonth.from(date) != displayedMonth) displayedMonth = YearMonth.from(date)
+                                            }
+                                            .semantics {
+                                                contentDescription = date.toString() + if (dateBlocks.isEmpty()) "" else
+                                                    ", " + dateBlocks.joinToString { it.status }
+                                            }
+                                            .padding(vertical = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            date.dayOfMonth.toString(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (!inMonth && calendarView == "month") MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                            else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                            else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (dateBlocks.isNotEmpty()) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                dateBlocks.take(3).forEach { block ->
+                                                    Box(
+                                                        Modifier.size(5.dp).background(
+                                                            availabilityColor(block.status),
+                                                            CircleShape
+                                                        )
+                                                    )
+                                                }
                                             }
                                         }
                                     }
