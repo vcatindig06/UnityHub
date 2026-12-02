@@ -77,6 +77,13 @@ fun MyChurchScreen(
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
 
+    var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
+    var schedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
+    var announcements by remember(organizationId) { mutableStateOf<List<ChurchAnnouncementDto>>(emptyList()) }
+    var loading by remember(organizationId) { mutableStateOf(true) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+
     fun openPublicUrl(value: String) {
         val trimmed = value.trim()
         if (trimmed.isBlank()) return
@@ -84,19 +91,16 @@ fun MyChurchScreen(
             trimmed.startsWith("http://", ignoreCase = true)
         ) trimmed else "https://$trimmed"
         val parsed = runCatching { Uri.parse(candidate) }.getOrNull()
-        if (parsed?.scheme !in setOf("https", "http") || parsed?.host.isNullOrBlank()) {
+        if (parsed == null ||
+            (parsed.scheme != "https" && parsed.scheme != "http") ||
+            parsed.host.isNullOrBlank()
+        ) {
             error = "This public link is not a valid web address."
             return
         }
         runCatching { uriHandler.openUri(parsed.toString()) }
             .onFailure { error = "This link could not be opened on this device." }
     }
-    var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
-    var schedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
-    var announcements by remember(organizationId) { mutableStateOf<List<ChurchAnnouncementDto>>(emptyList()) }
-    var loading by remember(organizationId) { mutableStateOf(true) }
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
     var showingCachedSnapshot by remember(organizationId, userId) { mutableStateOf(false) }
     var cachedAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
     var editOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
