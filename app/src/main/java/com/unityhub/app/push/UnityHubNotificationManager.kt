@@ -93,6 +93,7 @@ object UnityHubNotificationManager {
             putExtra(EXTRA_TEAM_MESSAGE_ID, teamMessageId)
             putExtra(EXTRA_ORGANIZATION_ID, organizationId)
             putExtra(EXTRA_CONVERSATION_ID, conversationId)
+            putExtra(EXTRA_EVENT_ID, eventId)
         }
         val identity = listOfNotNull(
             notificationId,
