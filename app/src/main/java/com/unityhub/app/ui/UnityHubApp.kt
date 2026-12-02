@@ -1264,6 +1264,7 @@ private fun WorkspaceDashboard(
             else -> when (selectedTab) {
                 HOME_TAB_INDEX -> HomeDashboardScreen(
                     organizationId = organization.id,
+                    organizationName = organization.name,
                     userId = userId,
                     role = workspace.role,
                     memberCount = workspace.members.size,
@@ -1335,6 +1336,7 @@ private fun WorkspaceDashboard(
                 )
                 else -> HomeDashboardScreen(
                     organizationId = organization.id,
+                    organizationName = organization.name,
                     userId = userId,
                     role = workspace.role,
                     memberCount = workspace.members.size,
