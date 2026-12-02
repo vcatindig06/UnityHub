@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_stable_release:
+        description: "Publish this main-branch build to the stable in-app update channel"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -272,7 +278,7 @@ jobs:
           STABLE_SIGNING_ENABLED: ${{ steps.prepare-update-signing.outputs.enabled }}
         run: bash .github/scripts/publish-test-update.sh
       - name: Publish signed update to UnityHub storage
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_stable_release == true
         shell: bash
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
