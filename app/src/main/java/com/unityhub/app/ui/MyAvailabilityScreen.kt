@@ -58,6 +58,9 @@ import com.unityhub.app.data.RehearsalDto
 import com.unityhub.app.data.ServicePlanRepository
 import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.ServiceAssignmentRepository
+import com.unityhub.app.data.TeamManagementRepository
+import com.unityhub.app.data.MemberMinistryPositionDto
+import com.unityhub.app.data.MinistryPositionDto
 import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.SupabaseClientProvider
@@ -92,6 +95,7 @@ fun MyAvailabilityScreen(
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val availabilityCache = remember(context) { CommunityAvailabilityCache(context) }
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
+    val managementRepository = remember { TeamManagementRepository(SupabaseClientProvider.client) }
     val serviceRepository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
     val canRespond = TeamAccessRules.canParticipate(role)
@@ -104,11 +108,14 @@ fun MyAvailabilityScreen(
     var exceptions by remember(organizationId, userId, displayedMonth) { mutableStateOf<List<MemberAvailabilityExceptionDto>>(emptyList()) }
     var leaveRequests by remember(organizationId, userId, leaderView) { mutableStateOf<List<MemberLeaveRequestDto>>(emptyList()) }
     var members by remember(organizationId, userId, leaderView) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
+    var ministryPositions by remember(organizationId) { mutableStateOf<List<MinistryPositionDto>>(emptyList()) }
+    var memberMinistryAssignments by remember(organizationId) { mutableStateOf<List<MemberMinistryPositionDto>>(emptyList()) }
     var servicePlans by remember(organizationId) { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var rehearsals by remember(organizationId) { mutableStateOf<List<RehearsalDto>>(emptyList()) }
     var events by remember(organizationId) { mutableStateOf<List<ChurchEventDto>>(emptyList()) }
     var calendarView by rememberSaveable(organizationId) { mutableStateOf("month") }
     var memberFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var ministryFilterId by rememberSaveable(organizationId) { mutableStateOf("all") }
     var statusFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
     var memberSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     var loading by remember(organizationId, userId, displayedMonth) { mutableStateOf(true) }
@@ -171,6 +178,8 @@ fun MyAvailabilityScreen(
                 val loadedBlocks = repository.loadAvailabilityBlocks(organizationId, start, end)
                 val loadedLeaveRequests = repository.loadLeaveRequests(organizationId, userId, leaderView)
                 val loadedMembers = teamRepository.loadTeamMembers(organizationId)
+                val loadedMinistryPositions = managementRepository.loadMinistryPositions(organizationId)
+                val loadedMemberMinistryAssignments = managementRepository.loadMemberPositions(organizationId)
                 val loadedServices = serviceRepository.loadPlans(organizationId)
                 val loadedRehearsals = rehearsalRepository.loadRehearsals(organizationId)
                 val loadedEvents = repository.loadEvents(organizationId)
@@ -182,6 +191,8 @@ fun MyAvailabilityScreen(
                 exceptions = loadedExceptions
                 leaveRequests = loadedLeaveRequests
                 members = loadedMembers
+                ministryPositions = loadedMinistryPositions
+                memberMinistryAssignments = loadedMemberMinistryAssignments
                 servicePlans = loadedServices
                 rehearsals = loadedRehearsals
                 events = loadedEvents
@@ -206,6 +217,13 @@ fun MyAvailabilityScreen(
     LaunchedEffect(organizationId, displayedMonth, userId, leaderView) { loadMonth() }
 
     val memberNames = remember(members) { members.associate { it.userId to it.displayName } }
+    val ministryMemberUserIds = remember(ministryFilterId, members, memberMinistryAssignments) {
+        if (ministryFilterId == "all") emptySet() else {
+            val assignedMemberIds = memberMinistryAssignments.filter { it.positionId == ministryFilterId }
+                .map { it.memberId }.toSet()
+            members.filter { it.memberId in assignedMemberIds }.map { it.userId }.toSet()
+        }
+    }
     val recurringBlocks = remember(blocks, exceptions, zone, displayedMonth) {
         val firstDay = displayedMonth.atDay(1)
         val lastDay = displayedMonth.atEndOfMonth()
@@ -262,10 +280,11 @@ fun MyAvailabilityScreen(
         val memberMatches = memberFilter == "all" ||
             (memberFilter == "me" && block.userId == userId) ||
             block.userId == memberFilter
+        val ministryMatches = ministryFilterId == "all" || block.userId in ministryMemberUserIds
         val statusMatches = statusFilter == "all" || block.status == statusFilter
         val nameMatches = memberSearch.isBlank() ||
             (memberNames[block.userId] ?: "You").contains(memberSearch.trim(), ignoreCase = true)
-        memberMatches && statusMatches && nameMatches
+        memberMatches && ministryMatches && statusMatches && nameMatches
     }
 
     val commitmentsForSelectedDate = remember(selectedDate, servicePlans, rehearsals, events, zone) {
@@ -681,6 +700,21 @@ fun MyAvailabilityScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = statusFilter == "unavailable", onClick = { statusFilter = "unavailable" }, label = { Text("Unavailable") })
                         FilterChip(selected = statusFilter == "tentative", onClick = { statusFilter = "tentative" }, label = { Text("Tentative") })
+                    }
+                    if (leaderView && ministryPositions.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(selected = ministryFilterId == "all", onClick = { ministryFilterId = "all" }, label = { Text("All ministries") })
+                            ministryPositions.forEach { position ->
+                                FilterChip(
+                                    selected = ministryFilterId == position.id,
+                                    onClick = { ministryFilterId = if (ministryFilterId == position.id) "all" else position.id },
+                                    label = { Text(position.name) }
+                                )
+                            }
+                        }
                     }
                     if (leaderView && members.isNotEmpty()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
