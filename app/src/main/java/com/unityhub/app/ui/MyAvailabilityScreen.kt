@@ -863,22 +863,67 @@ fun MyAvailabilityScreen(
                                 Text(requestDateLabel, style = MaterialTheme.typography.bodySmall)
                                 if (request.userId == userId || leaderView) {
                                     Text(request.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (request.handoffNotes.isNotBlank()) {
+                                        Text("Handoff: " + request.handoffNotes, style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (request.affectedCommitmentIds.isNotEmpty()) {
+                                        Text("${request.affectedCommitmentIds.size} affected commitment(s) identified",
+                                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                    }
+                                    if (request.reviewerNote.isNotBlank()) {
+                                        Text("Reviewer note: " + request.reviewerNote, style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.secondary)
+                                    }
+                                    if (request.reviewedAt != null) {
+                                        Text("Reviewed " + request.reviewedAt, style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (request.userId == userId && request.status == "draft") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = { editLeaveDraft(request) }) { Text("Edit draft") }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                runCatching { repository.deleteLeaveDraft(organizationId, request.id, userId) }
+                                                    .onSuccess { loadMonth() }
+                                                    .onFailure { error = it.message ?: "The leave draft could not be removed." }
+                                            }
+                                        }) { Text("Delete draft") }
+                                    }
+                                }
+                                if (request.userId == userId && request.status == "pending") {
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            runCatching { repository.withdrawLeaveRequest(organizationId, request.id, userId) }
+                                                .onSuccess { loadMonth() }
+                                                .onFailure { error = it.message ?: "The leave request could not be withdrawn." }
+                                        }
+                                    }) { Text("Withdraw request") }
                                 }
                                 if (leaderView && request.status == "pending") {
+                                    OutlinedTextField(
+                                        value = reviewNote,
+                                        onValueChange = { reviewNote = it.take(1_000) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Reviewer note (optional)") },
+                                        minLines = 1,
+                                        maxLines = 3
+                                    )
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TextButton(onClick = {
                                             scope.launch {
                                                 runCatching {
-                                                    repository.reviewLeaveRequest(organizationId, request.id, userId, "approved", "")
-                                                }.onSuccess { loadMonth() }
+                                                    repository.reviewLeaveRequest(organizationId, request.id, userId, "approved", reviewNote)
+                                                }.onSuccess { reviewNote = ""; loadMonth() }
                                                     .onFailure { error = it.message ?: "The request could not be approved." }
                                             }
                                         }) { Text("Approve") }
                                         TextButton(onClick = {
                                             scope.launch {
                                                 runCatching {
-                                                    repository.reviewLeaveRequest(organizationId, request.id, userId, "declined", "Please contact your leader.")
-                                                }.onSuccess { loadMonth() }
+                                                    repository.reviewLeaveRequest(organizationId, request.id, userId, "declined", reviewNote)
+                                                }.onSuccess { reviewNote = ""; loadMonth() }
                                                     .onFailure { error = it.message ?: "The request could not be declined." }
                                             }
                                         }) { Text("Decline") }
