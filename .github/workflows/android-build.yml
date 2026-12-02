@@ -54,6 +54,9 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202065337_add_community_church_availability_events.sql
 
+      - name: Apply Community workflow completion migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202100000_complete_community_workflows.sql
+
       - name: Apply Community anonymous-privilege hardening migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202065345_revoke_community_anon_table_privileges.sql
 
