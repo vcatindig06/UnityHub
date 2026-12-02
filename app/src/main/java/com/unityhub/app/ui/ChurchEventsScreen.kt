@@ -947,14 +947,18 @@ fun ChurchEventsScreen(
 
     if (createDialogOpen) {
         AlertDialog(
-            onDismissRequest = { if (!saving) createDialogOpen = false },
-            title = { Text("Create event draft") },
+            onDismissRequest = { if (!saving && !uploadingBanner) { createDialogOpen = false; resetEventEditor() } },
+            title = { Text(if (editingEventId == null) "Create event draft" else "Edit event") },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("New events are saved as drafts. Publish when the details are ready.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (editingEventId == null) "New events are saved as drafts. Publish when the details are ready."
+                        else "Update the event details. Its current publication state is preserved.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     OutlinedTextField(title, { title = it.take(180) }, label = { Text("Event title *") }, singleLine = true)
                     OutlinedTextField(category, { category = it.take(80) }, label = { Text("Category") }, singleLine = true)
                     OutlinedTextField(summary, { summary = it.take(280) }, label = { Text("Short summary") }, minLines = 2, maxLines = 3)
@@ -970,6 +974,59 @@ fun ChurchEventsScreen(
                     OutlinedTextField(venue, { venue = it.take(250) }, label = { Text("Venue") }, singleLine = true)
                     OutlinedTextField(address, { address = it.take(400) }, label = { Text("Address") }, singleLine = true)
                     OutlinedTextField(meetingUrl, { meetingUrl = it.take(500) }, label = { Text("Online meeting URL") }, singleLine = true)
+                    OutlinedTextField(capacityText, { capacityText = it.filter(Char::isDigit).take(6) },
+                        label = { Text("Capacity (optional)") }, singleLine = true)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = waitlistEnabled, onCheckedChange = { waitlistEnabled = it })
+                        Text("Enable waitlist when capacity is reached")
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = recurrenceWeekly, onCheckedChange = { recurrenceWeekly = it })
+                        Text("Repeat weekly")
+                    }
+                    if (recurrenceWeekly) {
+                        OutlinedButton(onClick = { pickDate(recurrenceUntil) { recurrenceUntil = it } },
+                            modifier = Modifier.fillMaxWidth()) {
+                            Text("Repeat until · $recurrenceUntil")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { eventBannerPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                        enabled = !uploadingBanner,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Image, contentDescription = null)
+                        Text(if (bannerPath == null) "Add event banner" else "Replace event banner")
+                    }
+                    if (uploadingBanner) CircularProgressIndicator(Modifier.size(18.dp))
+                    if (bannerPath != null) Text("Event banner stored privately for church members.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Text("Link a service", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = linkedServicePlanId.isBlank(), onClick = { linkedServicePlanId = "" }, label = { Text("None") })
+                        servicePlans.take(4).forEach { plan ->
+                            FilterChip(
+                                selected = linkedServicePlanId == plan.id,
+                                onClick = { linkedServicePlanId = if (linkedServicePlanId == plan.id) "" else plan.id },
+                                label = { Text(plan.title.take(16)) }
+                            )
+                        }
+                    }
+                    Text("Link a rehearsal", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = linkedRehearsalId.isBlank(), onClick = { linkedRehearsalId = "" }, label = { Text("None") })
+                        rehearsals.take(4).forEach { rehearsal ->
+                            FilterChip(
+                                selected = linkedRehearsalId == rehearsal.id,
+                                onClick = { linkedRehearsalId = if (linkedRehearsalId == rehearsal.id) "" else rehearsal.id },
+                                label = { Text(rehearsal.title.take(16)) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(linkedMinistryPositionId, { linkedMinistryPositionId = it.take(64) },
+                        label = { Text("Ministry position ID (optional)") }, singleLine = true)
+                    OutlinedTextField(linkedSharedFileId, { linkedSharedFileId = it.take(64) },
+                        label = { Text("Shared file ID (optional)") }, singleLine = true)
                     Text("Audience", style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = audience == "organization", onClick = { audience = "organization" }, label = { Text("Everyone") })
@@ -977,8 +1034,14 @@ fun ChurchEventsScreen(
                     }
                 }
             },
-            confirmButton = { Button(onClick = ::saveEvent, enabled = !saving && title.isNotBlank()) { Text(if (saving) "Saving…" else "Save draft") } },
-            dismissButton = { TextButton(onClick = { createDialogOpen = false }, enabled = !saving) { Text("Close") } }
+            confirmButton = {
+                Button(onClick = ::saveEvent, enabled = !saving && !uploadingBanner && title.isNotBlank()) {
+                    Text(if (saving) "Saving…" else if (editingEventId == null) "Save draft" else "Save changes")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { createDialogOpen = false; resetEventEditor() }, enabled = !saving && !uploadingBanner) { Text("Close") }
+            }
         )
     }
 }
