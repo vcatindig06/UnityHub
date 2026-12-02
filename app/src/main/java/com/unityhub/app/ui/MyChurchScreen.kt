@@ -186,7 +186,13 @@ fun MyChurchScreen(
                         organizationId, target, uri.lastPathSegment.orEmpty(), mime, bytes
                     )
                     assetRepository.updateChurchImagePath(organizationId, userId, target, path)
-                    reload()
+                    profile = repository.loadChurchProfile(organizationId)
+                    schedules = repository.loadServiceSchedules(organizationId)
+                    announcements = repository.loadAnnouncements(organizationId, includeDrafts = canManage)
+                    contacts = repository.loadChurchContacts(organizationId)
+                    members = teamRepository.loadTeamMembers(organizationId)
+                    showingCachedSnapshot = false
+                    cachedAtMillis = System.currentTimeMillis()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
