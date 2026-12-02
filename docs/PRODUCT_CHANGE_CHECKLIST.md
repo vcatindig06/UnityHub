@@ -16,7 +16,7 @@
 - [ ] Prefer task-focused screens over decorative cards, unnecessary helper copy, emoji, or duplicated actions.
 - [ ] Add loading, empty, error, success, offline, permission-denied, and retry states appropriate to each workflow.
 - [ ] Make status understandable by text and shape/icon as well as color; keep touch targets at least 48 dp wherever practical.
-- [ ] Support screen readers, 1.3x–2.0x font scale, compact phones, keyboard/IME, system back, and state restoration.
+- [~] Support screen readers, 1.3x–2.0x font scale, compact phones, keyboard/IME, system back, and state restoration. App-level font scaling now supports up to 2.0x; the full cross-screen accessibility audit remains.
 - [ ] Add unit tests for domain rules, repository tests for data boundaries, Compose UI tests for interactions, and RLS tests/SQL verification for server authorization.
 - [ ] Do not ship mock church, member, availability, calendar, or event data as if it were real.
 - [ ] Keep this checklist as the canonical product scope; record implementation PRs, migrations, and validation evidence in the milestone notes.
@@ -26,10 +26,10 @@
 ## 1. Community — My Church
 
 ### Entry points and visibility
-- [ ] Add **My Church** as a Community destination without consuming a core bottom-navigation slot.
-- [ ] Show a concise church summary on Home: church name, short description, next service day/time, and one primary open-details action.
+- [x] Add **My Church** as a Community destination without consuming a core bottom-navigation slot.
+- [~] Show a concise church summary on Home: church name, short description, next service day/time, and one primary open-details action. The current card shows the configured description/schedule but still needs the organization name in its visible summary.
 - [ ] Keep the Home summary compact and hide fields that are not configured; do not show placeholder values.
-- [ ] Allow members to view church details while restricting edits to authorized church administrators/leaders.
+- [x] Allow members to view church details while restricting edits to authorized church administrators/leaders.
 
 ### Church profile and details
 - [ ] Church name, logo/cover image, concise bio, full description, denomination/tradition (optional), and founding year (optional).
@@ -55,8 +55,8 @@
 ## 2. Community — My Availability
 
 ### Availability calendar
-- [ ] Add **My Availability** as a Community destination.
-- [ ] Provide month, week, and agenda/list views with previous/next/today controls.
+- [x] Add **My Availability** as a Community destination.
+- [~] Provide month, week, and agenda/list views with previous/next/today controls. Month view is implemented; agenda and week views remain incomplete.
 - [ ] Show the signed-in member's availability and other organization members' availability according to privacy settings and role permissions.
 - [ ] Use distinct, accessible states: Available, Busy, Unavailable, Tentative, and Not set.
 - [ ] Support all-day and time-range blocks, timezone display, recurring weekly patterns, and one-off exceptions.
@@ -71,7 +71,7 @@
 - [x] Validate Community date ranges as actual instants rather than lexicographically comparing timestamp strings with different offsets.
 
 ### Leave / absence request form
-- [ ] Build a comprehensive leave request form with leave type, start date, end date, full-day/partial-day, start/end time when partial, and timezone.
+- [~] Build a comprehensive leave request form with leave type, start date, end date, full-day/partial-day, start/end time when partial, and timezone. Full-day/partial-day and timezone-aware time ranges are now supported; attachments, affected commitments and history actions remain.
 - [ ] Require a concise reason/excuse; support optional notes, emergency contact, and attachment when genuinely needed.
 - [ ] Allow the member to identify affected services, rehearsals, or assigned ministry roles.
 - [ ] Include handoff/coverage suggestion and optional replacement recommendation.
@@ -93,8 +93,8 @@
 ## 3. Community — Events
 
 ### Event discovery and lifecycle
-- [ ] Add **Events** as a Community destination.
-- [ ] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters.
+- [x] Add **Events** as a Community destination.
+- [~] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters. Status, search and category filters are implemented; a custom date-range filter remains.
 - [ ] Add month calendar and agenda/list views; keep list as the default entry view.
 - [ ] Event details: title, summary, full description, banner/thumbnail, category, start/end date and time, timezone, venue/address, map link, online meeting URL, organizer, audience, and capacity.
 - [ ] Support RSVP states: Going, Maybe, Not going, and Not responded.
@@ -111,9 +111,9 @@
 
 ## 4. App launch and splash
 
-- [ ] Use AndroidX SplashScreen compat API for a consistent launch on Android 8.0+ and Android 12+.
-- [ ] Use a branded UnityHub animated vector icon in the forest-green / cream visual system.
-- [ ] Keep the launch animation short, purposeful, and non-blocking; do not add arbitrary delay to app startup.
+- [x] Use AndroidX SplashScreen compat API for a consistent launch on Android 8.0+ and Android 12+.
+- [x] Use a branded UnityHub animated vector icon in the forest-green / cream visual system.
+- [x] Keep the launch animation short, purposeful, and non-blocking; do not add arbitrary delay to app startup.
 - [ ] Add an in-app Compose loading transition for session restoration with subtle motion, progress semantics, and reduced-motion behavior.
 - [ ] Ensure startup continues correctly into auth, password recovery, push deep links, session restoration, and offline states.
 - [ ] Validate on Android 8, Android 12+, light/dark appearance, and cold/warm start.
@@ -147,9 +147,9 @@
 - [ ] Handle printer unavailable, print cancellation, and document generation errors without silently opening a save-file picker.
 
 ### Song bookmarks
-- [ ] Replace visible Favorites/star language and star controls with a **Bookmark** icon and Bookmarks filter.
-- [ ] Retain each member's existing saved-song records and organization/user scoping; no destructive data migration solely for a display rename.
-- [ ] Add accessible selected/unselected semantics and clear success/failure feedback.
+- [x] Replace visible Favorites/star language and star controls with a **Bookmark** icon and Bookmarks filter.
+- [x] Retain each member's existing saved-song records and organization/user scoping; no destructive data migration solely for a display rename.
+- [x] Add accessible selected/unselected semantics and clear success/failure feedback.
 
 ---
 
@@ -190,19 +190,19 @@
 ## 8. Legal & Policies
 
 ### License and repository notices
-- [ ] Adopt Apache License 2.0 for UnityHub source code, unless a dependency or ownership review identifies a conflict.
-- [ ] Add the complete canonical LICENSE text at repository root and a project NOTICE file for required attribution.
-- [ ] Clarify that UnityHub name, logo, and other trademarks are not granted for use as endorsements merely by the code license.
-- [ ] Preserve third-party dependency licenses and notices; do not claim that all dependencies are Apache-2.0.
-- [ ] Add a maintained Open Source Notices page listing first-party direct dependencies and their licenses, with a process for updating/transitive notices from the resolved dependency graph.
+- [x] Adopt Apache License 2.0 for UnityHub source code, unless a dependency or ownership review identifies a conflict.
+- [x] Add the complete canonical LICENSE text at repository root and a project NOTICE file for required attribution.
+- [x] Clarify that UnityHub name, logo, and other trademarks are not granted for use as endorsements merely by the code license.
+- [x] Preserve third-party dependency licenses and notices; do not claim that all dependencies are Apache-2.0.
+- [~] Add a maintained Open Source Notices page listing first-party direct dependencies and their licenses, with a process for updating/transitive notices from the resolved dependency graph. The direct-dependency inventory exists; the resolved/transitive inventory still requires generation and review.
 
 ### In-app Legal & Policies
-- [ ] Add a Legal & Policies section reachable from Account/Profile settings.
-- [ ] Add in-app License, Terms of Service, and Open-source Notices screens.
-- [ ] Terms must explain accounts, organization membership, user content, acceptable use, team/admin responsibility, availability/event accuracy, notifications, third-party services, suspension/termination, disclaimers, and contact/support route.
-- [ ] Make Terms distinguishable from the source-code license and avoid claiming UnityHub owns church/member content.
-- [ ] Provide a version/date for Terms and a process for users to review material changes.
-- [ ] Ensure legal copy is reviewed for the operating jurisdiction and the actual service practices before production release.
+- [x] Add a Legal & Policies section reachable from Account/Profile settings.
+- [x] Add in-app License, Terms of Service, and Open-source Notices screens.
+- [~] Terms must explain accounts, organization membership, user content, acceptable use, team/admin responsibility, availability/event accuracy, notifications, third-party services, suspension/termination, disclaimers, and contact/support route. Draft content exists; verified operator contact details are still missing.
+- [x] Make Terms distinguishable from the source-code license and avoid claiming UnityHub owns church/member content.
+- [x] Provide a version/date for Terms and a process for users to review material changes.
+- [!] Ensure legal copy is reviewed for the operating jurisdiction and the actual service practices before production release. Requires a verified operator and qualified legal review.
 
 ---
 
@@ -350,3 +350,14 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Rechecked Supabase security issues: no new findings appeared from these migrations. Existing project warnings remain for leaked-password protection being disabled and ten authenticated-callable SECURITY DEFINER functions.
 - [x] Renamed the repository migration files to the exact production migration versions so the checked-in history matches the versions recorded by Supabase.
 - [ ] Complete signed-in admin/member/viewer functional tests, end-to-end Community flows, and physical Android QA before release. Production schema deployment does not by itself verify every client workflow.
+
+
+### 2026-12-02 — Latest checklist and workflow audit
+
+- [x] Inspected `docs/PRODUCT_CHANGE_CHECKLIST.md` against the `main` branch source and the latest Android workflow, run [#825](https://github.com/vcatindig06/UnityHub/actions/runs/46829706405), commit `7d7dc4476dd6a272d00b7e20aeb18ae0a3585920`.
+- [x] Latest run #825 passed the disposable Community SQL migration, structural and multi-identity behavioral pgTAP tests, Android unit tests, debug APK assembly, workspace-navigation Compose emulator tests, and artifact upload.
+- [x] Added the missing Community entry points for My Church, My Availability and Events. Their navigation callbacks and destination screens already existed.
+- [x] Added event search and category filters without changing organization scoping, repository access or existing event-status filters.
+- [x] Added full-day and partial-day leave-request time ranges using the existing timezone-aware database fields; validation keeps the end after the start.
+- [x] Expanded app-level font scaling to 2.0x while preserving a larger Android system font scale rather than multiplying the two scales.
+- [ ] Physical Android checks, signed-in admin/member/viewer Community journeys, legal review, resolved/transitive dependency notices, event reminders/attendance, and updater installation remain open. Do not mark these complete based on CI alone.

@@ -482,18 +482,24 @@ fun AccountSettingsScreen(
                 UnityHubSectionDivider()
                 Text("Font size", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("Adjust text throughout the app.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
                         0.9f to "Small",
                         1.0f to "Default",
-                        1.1f to "Large",
-                        1.2f to "Extra large"
-                    ).forEach { (scale, label) ->
-                        UnityHubFilterChip(
-                            label = label,
-                            selected = kotlin.math.abs(fontScale - scale) < 0.01f,
-                            onClick = { onFontScaleChanged(scale) }
-                        )
+                        1.15f to "Large",
+                        1.3f to "Larger",
+                        1.6f to "Extra large",
+                        2.0f to "Maximum"
+                    ).chunked(3).forEach { scaleOptions ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            scaleOptions.forEach { (scale, label) ->
+                                UnityHubFilterChip(
+                                    label = label,
+                                    selected = kotlin.math.abs(fontScale - scale) < 0.01f,
+                                    onClick = { onFontScaleChanged(scale) }
+                                )
+                            }
+                        }
                     }
                 }
             }

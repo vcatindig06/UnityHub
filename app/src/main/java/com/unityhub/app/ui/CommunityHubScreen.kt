@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -340,6 +342,9 @@ fun CommunityHubScreen(
                 Spacer(Modifier.height(2.dp))
                 CommunityDestinationCard("Team", "Members, ministry roles, requests and team access", Icons.Default.Groups, onOpenTeam)
             }
+            item { CommunityDestinationCard("My Church", "Church profile, service schedule and announcements", Icons.Default.Home, onOpenMyChurch) }
+            item { CommunityDestinationCard("My Availability", "Share your availability and manage leave requests", Icons.Default.CalendarMonth, onOpenAvailability) }
+            item { CommunityDestinationCard("Events", "Discover church events and manage your responses", Icons.Default.Event, onOpenEvents) }
             item { CommunityDestinationCard("Team Chat", "Conversations, updates and team coordination", Icons.Default.ChatBubbleOutline, onOpenChat) }
             item { CommunityDestinationCard("Shared files", "Documents, photos and team reference materials", Icons.Default.FolderOpen, onOpenFiles) }
             item { CommunityDestinationCard("My Profile", "Your personal information, contributions and links", Icons.Default.Person, onOpenProfile) }

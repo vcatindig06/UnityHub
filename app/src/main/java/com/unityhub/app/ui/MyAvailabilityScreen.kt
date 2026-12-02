@@ -116,6 +116,9 @@ fun MyAvailabilityScreen(
     var leaveReason by rememberSaveable { mutableStateOf("") }
     var leaveNotes by rememberSaveable { mutableStateOf("") }
     var leaveHandoff by rememberSaveable { mutableStateOf("") }
+    var leaveAllDay by rememberSaveable { mutableStateOf(true) }
+    var leaveStartTime by rememberSaveable { mutableStateOf("09:00") }
+    var leaveEndTime by rememberSaveable { mutableStateOf("17:00") }
     var leaveError by rememberSaveable { mutableStateOf("") }
 
     fun pickDate(initial: LocalDate, onChosen: (LocalDate) -> Unit) {
@@ -210,6 +213,18 @@ fun MyAvailabilityScreen(
             leaveError = "The end date must be on or after the start date."
             return
         }
+        val parsedStartTime = if (leaveAllDay) LocalTime.MIDNIGHT
+            else runCatching { LocalTime.parse(leaveStartTime) }.getOrNull()
+        val parsedEndTime = if (leaveAllDay) LocalTime.MIDNIGHT
+            else runCatching { LocalTime.parse(leaveEndTime) }.getOrNull()
+        if (parsedStartTime == null || parsedEndTime == null) {
+            leaveError = "Enter valid start and end times in 24-hour HH:mm format."
+            return
+        }
+        if (!leaveAllDay && leaveStart == leaveEnd && !parsedEndTime.isAfter(parsedStartTime)) {
+            leaveError = "The end time must be later than the start time."
+            return
+        }
         if (leaveReason.trim().isEmpty()) {
             leaveError = "Enter a reason so your leader can review the request."
             return
@@ -222,9 +237,10 @@ fun MyAvailabilityScreen(
                     organizationId = organizationId,
                     userId = userId,
                     leaveType = leaveType,
-                    startsAt = leaveStart.atStartOfDay(zone).toInstant().toString(),
-                    endsAt = leaveEnd.plusDays(1).atStartOfDay(zone).toInstant().toString(),
-                    allDay = true,
+                    startsAt = leaveStart.atTime(parsedStartTime).atZone(zone).toInstant().toString(),
+                    endsAt = (if (leaveAllDay) leaveEnd.plusDays(1).atTime(LocalTime.MIDNIGHT) else leaveEnd.atTime(parsedEndTime))
+                        .atZone(zone).toInstant().toString(),
+                    allDay = leaveAllDay,
                     timeZone = zone.id,
                     reason = leaveReason,
                     notes = leaveNotes,
@@ -567,6 +583,27 @@ fun MyAvailabilityScreen(
                     }
                     OutlinedButton(onClick = { pickDate(leaveEnd) { leaveEnd = it } }, modifier = Modifier.fillMaxWidth()) {
                         Text("End date · " + leaveEnd)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = leaveAllDay,
+                            onCheckedChange = { leaveAllDay = it }
+                        )
+                        Text("Full-day leave")
+                    }
+                    if (!leaveAllDay) {
+                        OutlinedTextField(
+                            value = leaveStartTime,
+                            onValueChange = { leaveStartTime = it.take(5) },
+                            label = { Text("Start time (24-hour HH:mm)") },
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = leaveEndTime,
+                            onValueChange = { leaveEndTime = it.take(5) },
+                            label = { Text("End time (24-hour HH:mm)") },
+                            singleLine = true
+                        )
                     }
                     OutlinedTextField(value = leaveReason, onValueChange = { leaveReason = it.take(1_000) }, label = { Text("Reason / excuse *") }, minLines = 2, maxLines = 4)
                     OutlinedTextField(value = leaveNotes, onValueChange = { leaveNotes = it.take(2_000) }, label = { Text("Additional notes (optional)") }, minLines = 2, maxLines = 4)
