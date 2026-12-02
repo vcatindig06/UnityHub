@@ -73,6 +73,7 @@ object UnityHubNotificationManager {
         teamMessageId: String? = null,
         organizationId: String? = null,
         conversationId: String? = null,
+        eventId: String? = null,
         channelId: String = CHANNEL_ID,
         category: String = NotificationCompat.CATEGORY_MESSAGE
     ) {
