@@ -120,7 +120,7 @@ fun ChurchEventsScreen(
     var showingCachedEvents by remember(organizationId, userId) { mutableStateOf(false) }
     var cachedEventsAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
     var filter by rememberSaveable { mutableStateOf("upcoming") }
-    var viewMode by rememberSaveable { mutableStateOf("agenda") }
+    var viewMode by rememberSaveable { mutableStateOf("list") }
     var search by rememberSaveable { mutableStateOf("") }
     var categoryFilter by rememberSaveable { mutableStateOf("all") }
     var displayedMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
@@ -878,17 +878,24 @@ fun ChurchEventsScreen(
                             Text("$maybeCount maybe", style = MaterialTheme.typography.labelMedium)
                             Text("${detailRsvps.size} total", style = MaterialTheme.typography.labelMedium)
                         }
-                        if (selected.status == "published" && canRespond && !isFull) {
+                        if (selected.status == "published" && canRespond) {
                             Text("Your response", style = MaterialTheme.typography.labelMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 listOf("going", "maybe", "not_going").forEach { response ->
+                                    val canChoose = response != "going" || !isFull ||
+                                        myRsvps[selected.id] == "going" || activeWaitlistOffer
                                     FilterChip(
                                         selected = myRsvps[selected.id] == response,
                                         onClick = { saveRsvp(selected, response) },
-                                        enabled = !saving,
+                                        enabled = !saving && canChoose,
                                         label = { Text(response.replace("_", " ").replaceFirstChar(Char::uppercase)) }
                                     )
                                 }
+                            }
+                            if (isFull && myRsvps[selected.id] != "going" && !activeWaitlistOffer) {
+                                Text("This event is full. You can still change to Maybe or Not going, or join the waitlist.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (selected.capacity != null) {
