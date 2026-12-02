@@ -878,6 +878,128 @@ fun MyChurchScreen(
             dismissButton = { TextButton(onClick = { editOpen = false }, enabled = !saving) { Text("Cancel") } }
         )
     }
+
+    if (contactDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) contactDialogOpen = false },
+            title = { Text(if (editingContact == null) "Add church contact" else "Edit church contact") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChurchEditField("Full name", contactName, { contactName = it }, 120)
+                    ChurchEditField("Role or ministry", contactRole, { contactRole = it }, 100)
+                    ChurchEditField("Email, phone or website", contactValue, { contactValue = it }, 320)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = contactType == "email", onClick = { contactType = "email" }, label = { Text("Email") })
+                        FilterChip(selected = contactType == "phone", onClick = { contactType = "phone" }, label = { Text("Phone") })
+                        FilterChip(selected = contactType == "website", onClick = { contactType = "website" }, label = { Text("Website") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = contactVisibility == "members", onClick = { contactVisibility = "members" }, label = { Text("All members") })
+                        FilterChip(selected = contactVisibility == "leaders", onClick = { contactVisibility = "leaders" }, label = { Text("Leaders only") })
+                    }
+                    Text("Private contact details are protected by organization roles.", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(onClick = ::saveContact, enabled = !saving && contactName.trim().length >= 2 && contactValue.isNotBlank()) {
+                    if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save contact")
+                }
+            },
+            dismissButton = { TextButton(onClick = { contactDialogOpen = false }, enabled = !saving) { Text("Cancel") } }
+        )
+    }
+
+    if (scheduleDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) scheduleDialogOpen = false },
+            title = { Text(if (editingSchedule == null) "Add service schedule" else "Edit service schedule") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChurchEditField("Service name", scheduleTitle, { scheduleTitle = it }, 120)
+                    ChurchEditField("Service type", scheduleType, { scheduleType = it }, 60)
+                    ChurchEditField("Day of week · 1 Monday – 7 Sunday", scheduleDay, { scheduleDay = it.filter(Char::isDigit).take(1) }, 1)
+                    ChurchEditField("Start time · HH:mm", scheduleStart, { scheduleStart = it }, 5)
+                    ChurchEditField("End time · HH:mm (optional)", scheduleEnd, { scheduleEnd = it }, 5)
+                    ChurchEditField("Time zone", scheduleZone, { scheduleZone = it }, 80)
+                    ChurchEditField("Venue", scheduleVenue, { scheduleVenue = it }, 160)
+                    Text("Use the church's local time zone, such as Asia/Manila.", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = ::saveSchedule,
+                    enabled = !saving && scheduleTitle.trim().length >= 2 &&
+                        scheduleDay.toIntOrNull() in 1..7 && scheduleStart.matches(Regex("\\d{2}:\\d{2}")) &&
+                        (scheduleEnd.isBlank() || scheduleEnd.matches(Regex("\\d{2}:\\d{2}")))
+                ) {
+                    if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save schedule")
+                }
+            },
+            dismissButton = { TextButton(onClick = { scheduleDialogOpen = false }, enabled = !saving) { Text("Cancel") } }
+        )
+    }
+
+    if (announcementDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!saving && !uploadingMedia) announcementDialogOpen = false },
+            title = { Text(if (editingAnnouncement == null) "New announcement" else "Edit announcement") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChurchEditField("Title", announcementTitle, { announcementTitle = it }, 180)
+                    ChurchEditField("Announcement", announcementBody, { announcementBody = it }, 8_000, minLines = 4)
+                    Text("Audience", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = announcementAudience == "organization", onClick = { announcementAudience = "organization" }, label = { Text("Church") })
+                        FilterChip(selected = announcementAudience == "leaders", onClick = { announcementAudience = "leaders" }, label = { Text("Leaders") })
+                    }
+                    Text("Publication", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = announcementStatus == "draft", onClick = { announcementStatus = "draft" }, label = { Text("Save draft") })
+                        FilterChip(selected = announcementStatus == "published", onClick = { announcementStatus = "published" }, label = { Text("Publish") })
+                        FilterChip(selected = announcementStatus == "archived", onClick = { announcementStatus = "archived" }, label = { Text("Archive") })
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = announcementPinned, onCheckedChange = { announcementPinned = it })
+                        Text("Pin announcement")
+                    }
+                    OutlinedButton(
+                        onClick = { announcementAttachmentPicker.launch(arrayOf("image/jpeg","image/png","image/webp","application/pdf")) },
+                        enabled = !uploadingMedia
+                    ) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null)
+                        Text(if (announcementAttachmentPath == null) "Add attachment" else "Replace attachment")
+                    }
+                    if (announcementAttachmentPath != null) {
+                        Text("An attachment is ready to publish.", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary)
+                    }
+                    if (uploadingMedia) CircularProgressIndicator(Modifier.height(18.dp))
+                    Text("Only church leaders can publish or moderate announcements. Audience is enforced by database policies.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = ::saveAnnouncement,
+                    enabled = !saving && !uploadingMedia && announcementTitle.trim().length >= 2 && announcementBody.isNotBlank()
+                ) {
+                    if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save announcement")
+                }
+            },
+            dismissButton = { TextButton(onClick = { announcementDialogOpen = false }, enabled = !saving && !uploadingMedia) { Text("Cancel") } }
+        )
+    }
 }
 
 @Composable
