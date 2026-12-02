@@ -484,7 +484,6 @@ fun AccountSettingsScreen(
                 Text("Adjust text throughout the app.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
-                        0.9f to "Small",
                         1.0f to "Default",
                         1.15f to "Large",
                         1.3f to "Larger",
