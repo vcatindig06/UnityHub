@@ -24,6 +24,7 @@ data class ChurchProfileDto(
     @SerialName("facebook_url") val facebookUrl: String = "",
     @SerialName("instagram_url") val instagramUrl: String = "",
     @SerialName("youtube_url") val youtubeUrl: String = "",
+    @SerialName("cover_path") val coverPath: String? = null,
     @SerialName("updated_at") val updatedAt: String = ""
 )
 
@@ -52,6 +53,7 @@ data class ChurchAnnouncementDto(
     @SerialName("is_pinned") val isPinned: Boolean,
     @SerialName("publish_at") val publishAt: String? = null,
     @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("attachment_path") val attachmentPath: String? = null,
     @SerialName("created_at") val createdAt: String
 )
 
@@ -66,7 +68,8 @@ data class MemberAvailabilityBlockDto(
     @SerialName("ends_at") val endsAt: String,
     @SerialName("is_all_day") val isAllDay: Boolean,
     @SerialName("time_zone") val timeZone: String,
-    val visibility: String
+    val visibility: String,
+    @SerialName("recurrence_rule") val recurrenceRule: String? = null
 )
 
 @Serializable
@@ -85,6 +88,8 @@ data class MemberLeaveRequestDto(
     val status: String,
     @SerialName("reviewer_note") val reviewerNote: String = "",
     @SerialName("reviewed_at") val reviewedAt: String? = null,
+    @SerialName("partial_start_time") val partialStartTime: String? = null,
+    @SerialName("partial_end_time") val partialEndTime: String? = null,
     @SerialName("created_at") val createdAt: String
 )
 
@@ -104,7 +109,14 @@ data class ChurchEventDto(
     @SerialName("meeting_url") val meetingUrl: String,
     val audience: String,
     val status: String,
-    @SerialName("organizer_id") val organizerId: String
+    @SerialName("organizer_id") val organizerId: String,
+    val capacity: Int? = null,
+    @SerialName("waitlist_enabled") val waitlistEnabled: Boolean = false,
+    @SerialName("recurrence_rule") val recurrenceRule: String? = null,
+    @SerialName("banner_path") val bannerPath: String? = null,
+    @SerialName("linked_service_plan_id") val linkedServicePlanId: String? = null,
+    @SerialName("linked_rehearsal_id") val linkedRehearsalId: String? = null,
+    @SerialName("ministry_position_id") val ministryPositionId: String? = null
 )
 
 @Serializable
@@ -127,7 +139,8 @@ private data class NewAvailabilityBlock(
     @SerialName("ends_at") val endsAt: String,
     @SerialName("is_all_day") val isAllDay: Boolean,
     @SerialName("time_zone") val timeZone: String,
-    val visibility: String
+    val visibility: String,
+    @SerialName("recurrence_rule") val recurrenceRule: String? = null
 )
 
 @Serializable
@@ -141,7 +154,9 @@ private data class NewLeaveRequest(
     @SerialName("time_zone") val timeZone: String,
     val reason: String,
     val notes: String,
-    @SerialName("handoff_notes") val handoffNotes: String
+    @SerialName("handoff_notes") val handoffNotes: String,
+    @SerialName("partial_start_time") val partialStartTime: String? = null,
+    @SerialName("partial_end_time") val partialEndTime: String? = null
 )
 
 @Serializable
@@ -158,7 +173,14 @@ private data class NewChurchEvent(
     val address: String,
     @SerialName("meeting_url") val meetingUrl: String,
     val audience: String,
-    @SerialName("organizer_id") val organizerId: String
+    @SerialName("organizer_id") val organizerId: String,
+    val capacity: Int? = null,
+    @SerialName("waitlist_enabled") val waitlistEnabled: Boolean = false,
+    @SerialName("recurrence_rule") val recurrenceRule: String? = null,
+    @SerialName("banner_path") val bannerPath: String? = null,
+    @SerialName("linked_service_plan_id") val linkedServicePlanId: String? = null,
+    @SerialName("linked_rehearsal_id") val linkedRehearsalId: String? = null,
+    @SerialName("ministry_position_id") val ministryPositionId: String? = null
 )
 
 @Serializable
@@ -187,6 +209,102 @@ private data class NewChurchProfile(
     @SerialName("facebook_url") val facebookUrl: String,
     @SerialName("instagram_url") val instagramUrl: String,
     @SerialName("youtube_url") val youtubeUrl: String,
+    @SerialName("created_by") val createdBy: String,
+    @SerialName("updated_by") val updatedBy: String
+)
+
+@Serializable
+data class ChurchContactDto(
+    val id: String,
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("full_name") val fullName: String,
+    @SerialName("role_label") val roleLabel: String,
+    @SerialName("contact_type") val contactType: String,
+    @SerialName("contact_value") val contactValue: String,
+    val visibility: String,
+    @SerialName("sort_order") val sortOrder: Int,
+    @SerialName("is_active") val isActive: Boolean
+)
+
+@Serializable
+data class MemberAvailabilityExceptionDto(
+    val id: String,
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("availability_block_id") val availabilityBlockId: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("exception_date") val exceptionDate: String,
+    @SerialName("exception_type") val exceptionType: String,
+    @SerialName("replacement_starts_at") val replacementStartsAt: String? = null,
+    @SerialName("replacement_ends_at") val replacementEndsAt: String? = null,
+    val note: String = ""
+)
+
+@Serializable
+data class ChurchEventWaitlistDto(
+    val id: String,
+    @SerialName("event_id") val eventId: String,
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("user_id") val userId: String,
+    val status: String,
+    @SerialName("created_at") val createdAt: String
+)
+
+@Serializable
+data class ChurchEventAttendanceDto(
+    val id: String,
+    @SerialName("event_id") val eventId: String,
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("checked_in_by") val checkedInBy: String,
+    @SerialName("checked_in_at") val checkedInAt: String,
+    val note: String
+)
+
+@Serializable
+data class ChurchEventReminderDto(
+    val id: String,
+    @SerialName("event_id") val eventId: String,
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("minutes_before") val minutesBefore: Int
+)
+
+@Serializable
+private data class NewChurchContact(
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("full_name") val fullName: String,
+    @SerialName("role_label") val roleLabel: String,
+    @SerialName("contact_type") val contactType: String,
+    @SerialName("contact_value") val contactValue: String,
+    val visibility: String,
+    @SerialName("sort_order") val sortOrder: Int,
+    @SerialName("created_by") val createdBy: String
+)
+
+@Serializable
+private data class NewServiceSchedule(
+    @SerialName("organization_id") val organizationId: String,
+    val title: String,
+    @SerialName("service_type") val serviceType: String,
+    @SerialName("day_of_week") val dayOfWeek: Int,
+    @SerialName("start_time") val startTime: String,
+    @SerialName("end_time") val endTime: String?,
+    @SerialName("time_zone") val timeZone: String,
+    val venue: String,
+    @SerialName("created_by") val createdBy: String
+)
+
+@Serializable
+private data class NewChurchAnnouncement(
+    @SerialName("organization_id") val organizationId: String,
+    val title: String,
+    val body: String,
+    val audience: String,
+    val status: String,
+    @SerialName("is_pinned") val isPinned: Boolean,
+    @SerialName("publish_at") val publishAt: String?,
+    @SerialName("expires_at") val expiresAt: String?,
+    @SerialName("attachment_path") val attachmentPath: String?,
     @SerialName("created_by") val createdBy: String,
     @SerialName("updated_by") val updatedBy: String
 )
