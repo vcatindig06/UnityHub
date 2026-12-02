@@ -34,10 +34,11 @@ internal object CommunityCalendarRules {
     fun availabilityBlocksByDate(
         blocks: Collection<MemberAvailabilityBlockDto>,
         visibleMonth: YearMonth,
-        zone: ZoneId
+        zone: ZoneId,
+        includeAdjacentDays: Boolean = false
     ): Map<LocalDate, List<MemberAvailabilityBlockDto>> {
-        val firstVisibleDay = visibleMonth.atDay(1)
-        val lastVisibleDay = visibleMonth.atEndOfMonth()
+        val firstVisibleDay = if (includeAdjacentDays) visibleMonth.atDay(1).minusDays(7) else visibleMonth.atDay(1)
+        val lastVisibleDay = if (includeAdjacentDays) visibleMonth.atEndOfMonth().plusDays(7) else visibleMonth.atEndOfMonth()
         val grouped = linkedMapOf<LocalDate, MutableList<MemberAvailabilityBlockDto>>()
 
         blocks.forEach { block ->

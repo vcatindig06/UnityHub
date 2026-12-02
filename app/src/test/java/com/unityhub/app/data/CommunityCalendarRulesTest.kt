@@ -93,6 +93,30 @@ class CommunityCalendarRulesTest {
     }
 
     @Test
+    fun adjacentWeekDatesAreIncludedWhenRequested() {
+        val beforeMonth = availabilityBlock(
+            startsAt = "2026-11-30T01:00:00Z",
+            endsAt = "2026-11-30T16:00:00Z"
+        )
+        val afterMonth = availabilityBlock(
+            startsAt = "2026-12-31T16:00:00Z",
+            endsAt = "2027-01-01T16:00:00Z"
+        )
+
+        val result = CommunityCalendarRules.availabilityBlocksByDate(
+            listOf(beforeMonth, afterMonth),
+            YearMonth.of(2026, 12),
+            manila,
+            includeAdjacentDays = true
+        )
+
+        assertEquals(
+            setOf(LocalDate.of(2026, 11, 30), LocalDate.of(2027, 1, 1)),
+            result.keys
+        )
+    }
+
+    @Test
     fun spanningBlockHasStartContinuationAndEndDaySegments() {
         val block = availabilityBlock(
             startsAt = "2026-11-30T16:00:00Z",

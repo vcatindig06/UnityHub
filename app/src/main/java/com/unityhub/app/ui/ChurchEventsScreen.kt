@@ -1,6 +1,7 @@
 package com.unityhub.app.ui
 
 import android.app.DatePickerDialog
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,6 +47,7 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubSearchField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -77,6 +79,10 @@ fun ChurchEventsScreen(
     var showingCachedEvents by remember(organizationId, userId) { mutableStateOf(false) }
     var cachedEventsAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
     var filter by rememberSaveable { mutableStateOf("upcoming") }
+    var eventSearch by rememberSaveable(organizationId) { mutableStateOf("") }
+    var categoryFilter by rememberSaveable(organizationId) { mutableStateOf<String?>(null) }
+    var eventDateFrom by rememberSaveable(organizationId) { mutableStateOf<String?>(null) }
+    var eventDateTo by rememberSaveable(organizationId) { mutableStateOf<String?>(null) }
     var createDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     var title by rememberSaveable { mutableStateOf("") }
@@ -242,14 +248,33 @@ fun ChurchEventsScreen(
     }
 
     val today = LocalDate.now(zone)
+    val eventDateFromValue = eventDateFrom?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val eventDateToValue = eventDateTo?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val eventCategories = remember(events) {
+        events.map { it.category.trim() }.filter(String::isNotBlank).distinct().sorted()
+    }
     val filtered = events.filter { event ->
         val day = runCatching { java.time.Instant.parse(event.startsAt).atZone(zone).toLocalDate() }.getOrNull()
-        when (filter) {
+        val matchesStatus = when (filter) {
             "past" -> day != null && day.isBefore(today)
             "draft" -> canManage && event.status == "draft"
             "cancelled" -> event.status == "cancelled"
             else -> day == null || !day.isBefore(today) && event.status == "published"
         }
+        val query = eventSearch.trim().lowercase(Locale.ROOT)
+        val searchableText = listOf(event.title, event.summary, event.description, event.category, event.venue, event.address)
+            .joinToString(" ").lowercase(Locale.ROOT)
+        val matchesDateRange = if (eventDateFromValue == null && eventDateToValue == null) {
+            true
+        } else {
+            day != null &&
+                (eventDateFromValue == null || !day.isBefore(eventDateFromValue)) &&
+                (eventDateToValue == null || !day.isAfter(eventDateToValue))
+        }
+        matchesStatus &&
+            matchesDateRange &&
+            (query.isBlank() || searchableText.contains(query)) &&
+            (categoryFilter == null || event.category.equals(categoryFilter, ignoreCase = true))
     }
 
     LazyColumn(
@@ -276,6 +301,65 @@ fun ChurchEventsScreen(
                 }
                 if (canManage) {
                     FilterChip(selected = filter == "draft", onClick = { filter = "draft" }, label = { Text("Drafts") })
+                }
+            }
+        }
+        item {
+            UnityHubSearchField(
+                value = eventSearch,
+                onValueChange = { eventSearch = it },
+                label = "Search events"
+            )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(
+                    selected = categoryFilter == null,
+                    onClick = { categoryFilter = null },
+                    label = { Text("All categories") }
+                )
+                eventCategories.forEach { category ->
+                    FilterChip(
+                        selected = categoryFilter == category,
+                        onClick = { categoryFilter = if (categoryFilter == category) null else category },
+                        label = { Text(category) }
+                    )
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            pickDate(eventDateFromValue ?: today) { chosen ->
+                                eventDateFrom = chosen.toString()
+                                if (eventDateToValue?.isBefore(chosen) == true) eventDateTo = null
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(eventDateFromValue?.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) ?: "From date")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            pickDate(eventDateToValue ?: eventDateFromValue ?: today) { chosen ->
+                                eventDateTo = chosen.toString()
+                                if (eventDateFromValue?.isAfter(chosen) == true) eventDateFrom = null
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(eventDateToValue?.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) ?: "To date")
+                    }
+                }
+                if (eventDateFromValue != null || eventDateToValue != null) {
+                    TextButton(onClick = { eventDateFrom = null; eventDateTo = null }) {
+                        Text("Clear date range")
+                    }
                 }
             }
         }

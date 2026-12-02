@@ -89,11 +89,11 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(preferences.getString("theme_mode", "system") ?: "system")
             }
             var fontScale by rememberSaveable {
-                mutableFloatStateOf(preferences.getFloat("font_scale", 1.0f).coerceIn(0.9f, 1.2f))
+                mutableFloatStateOf(preferences.getFloat("font_scale", 1.0f).coerceIn(1.0f, 2.0f))
             }
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
-                LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * fontScale)
+                LocalDensity provides Density(baseDensity.density, maxOf(baseDensity.fontScale, fontScale))
             ) {
                 UnityHubTheme(themeMode = themeMode) {
                 BackHandler {
@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
                             },
                             fontScale = fontScale,
                             onFontScaleChanged = { selectedScale ->
-                                fontScale = selectedScale.coerceIn(0.9f, 1.2f)
+                                fontScale = selectedScale.coerceIn(1.0f, 2.0f)
                                 preferences.edit().putFloat("font_scale", fontScale).apply()
                             },
                             onSignOut = {

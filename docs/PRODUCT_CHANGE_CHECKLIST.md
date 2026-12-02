@@ -11,111 +11,111 @@
 
 ## Product-wide implementation rules
 
-- [ ] Preserve existing organization scoping, Supabase Row Level Security (RLS), role enforcement, offline caches, queued responses, notification delivery, deep links, and Android back behavior.
-- [ ] Reuse UnityHub's UI/UX component library, butter-cream / forest-green / terracotta / muted-gold theme, Material 3 typography, spacing, shapes, and light/dark palettes.
-- [ ] Prefer task-focused screens over decorative cards, unnecessary helper copy, emoji, or duplicated actions.
-- [ ] Add loading, empty, error, success, offline, permission-denied, and retry states appropriate to each workflow.
-- [ ] Make status understandable by text and shape/icon as well as color; keep touch targets at least 48 dp wherever practical.
-- [ ] Support screen readers, 1.3x–2.0x font scale, compact phones, keyboard/IME, system back, and state restoration.
-- [ ] Add unit tests for domain rules, repository tests for data boundaries, Compose UI tests for interactions, and RLS tests/SQL verification for server authorization.
-- [ ] Do not ship mock church, member, availability, calendar, or event data as if it were real.
-- [ ] Keep this checklist as the canonical product scope; record implementation PRs, migrations, and validation evidence in the milestone notes.
+- [~] Preserve existing organization scoping, Supabase Row Level Security (RLS), role enforcement, offline caches, queued responses, notification delivery, deep links, and Android back behavior. These patterns and authorization regression tests exist; full role-by-role end-to-end journeys remain open.
+- [~] Reuse UnityHub's UI/UX component library, butter-cream / forest-green / terracotta / muted-gold theme, Material 3 typography, spacing, shapes, and light/dark palettes. The shared components/theme are established and used across the app; the full component inventory is not yet implemented consistently.
+- [~] Prefer task-focused screens over decorative cards, unnecessary helper copy, emoji, or duplicated actions. The main screens follow this direction; a full app-wide UX review remains.
+- [~] Add loading, empty, error, success, offline, permission-denied, and retry states appropriate to each workflow. Shared loading/empty/feedback components and per-feature handling exist; coverage is not yet uniform.
+- [~] Make status understandable by text and shape/icon as well as color; keep touch targets at least 48 dp wherever practical. Calendar descriptions and 48 dp rehearsal action tests exist; a complete screen audit remains.
+- [~] Support screen readers, 1.3x–2.0x font scale, compact phones, keyboard/IME, system back, and state restoration. App-level font scaling now supports 1.0x–2.0x without reducing a larger Android system scale; the full cross-screen accessibility audit remains. PR #76 validation pending.
+- [~] Add unit tests for domain rules, repository/data-boundary rules, Compose UI tests, and RLS/SQL verification. Broad coverage exists for songs, setlists, services, rehearsals, Community privacy and navigation; new Events/Availability interactions still need dedicated UI tests.
+- [x] Do not ship mock church, member, availability, calendar, or event data as if it were real. Production views load organization-scoped data and use explicit empty/offline states.
+- [x] Keep this checklist as the canonical product scope; record implementation PRs, migrations, and validation evidence in the milestone notes.
 
 ---
 
 ## 1. Community — My Church
 
 ### Entry points and visibility
-- [ ] Add **My Church** as a Community destination without consuming a core bottom-navigation slot.
-- [ ] Show a concise church summary on Home: church name, short description, next service day/time, and one primary open-details action.
-- [ ] Keep the Home summary compact and hide fields that are not configured; do not show placeholder values.
-- [ ] Allow members to view church details while restricting edits to authorized church administrators/leaders.
+- [~] Add **My Church** as a Community destination without consuming a core bottom-navigation slot. Added in PR #76; branch validation pending.
+- [~] Show a concise church summary on Home: church name, short description, next service day/time, and one primary open-details action. The card now shows the workspace name and only configured description/service fields; PR #76 validation pending.
+- [x] Keep the Home summary compact and hide fields that are not configured; do not show placeholder values. Configured church fields are conditionally rendered; PR #76 adds the organization name.
+- [x] Allow members to view church details while restricting edits to authorized church administrators/leaders.
 
 ### Church profile and details
-- [ ] Church name, logo/cover image, concise bio, full description, denomination/tradition (optional), and founding year (optional).
-- [ ] Address, city/region, map link, primary phone, email, website, and social links.
-- [ ] Primary service schedule with day, start/end time, timezone, venue, and service type; support multiple service schedules.
-- [ ] Contact persons with name, role, and contact method; expose private contacts only to permitted roles.
-- [ ] Church vision/mission, pastoral/team leadership, ministry groups, and membership guidelines where configured.
-- [ ] Link church events, upcoming services, announcements, members, and shared resources from one details screen.
-- [ ] Add edit/create form validation, image/file limits, preview, upload progress, retry, and destructive confirmation.
-- [ ] Preserve compatibility with existing organization records; use the existing organization as the church/workspace identity unless a verified product requirement proves otherwise.
+- [~] Church name, logo/cover image, concise bio, full description, denomination/tradition (optional), and founding year (optional). The existing organization name and church bio/vision/mission fields are reused; logo/cover, denomination and founding year are not implemented.
+- [~] Address, city/region, map link, primary phone, email, website, and social links. My Church now exposes the saved address as a Google Maps search and configured Website/Facebook/Instagram/YouTube URLs as validated external actions; profile image/contact-person workflows remain incomplete.
+- [~] Primary service schedule with day, start/end time, timezone, venue, and service type; support multiple service schedules. Multiple active schedules with day/time/timezone/venue are implemented; service type is not modeled.
+- [ ] Contact persons with name, role, and contact method; expose private contacts only to permitted roles. A dedicated contact-person directory is not implemented.
+- [~] Church vision/mission, pastoral/team leadership, ministry groups, and membership guidelines where configured. Vision/mission and the existing member/ministry directory are available; dedicated leadership, ministry-group pages and membership guidelines are not.
+- [~] Link church events, upcoming services, announcements, members, and shared resources from one details screen. Services, announcements and members are linked; Events and shared files are not integrated on this screen.
+- [~] Add edit/create form validation, image/file limits, preview, upload progress, retry, and destructive confirmation. Profile text validation and role-gated editing exist; profile image upload/preview/progress is missing.
+- [x] Preserve compatibility with existing organization records; use the existing organization as the church/workspace identity unless a verified product requirement proves otherwise.
 
 ### Members and announcements
-- [ ] Show an organization-scoped member directory with search and ministry/role filters.
-- [ ] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules.
-- [ ] Link to existing member profiles; do not duplicate profile data.
-- [ ] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment.
-- [ ] Provide draft/published/archived states and read/unread state where useful.
-- [ ] Notify only the intended organization/audience through the existing in-app/push notification pipeline.
-- [ ] Keep announcement authoring and moderation behind server-enforced roles.
+- [x] Show an organization-scoped member directory with search and ministry/role filters. Team Management already scopes members by organization and supports search, team-role filters and ministry sorting/filters.
+- [x] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules.
+- [x] Link to existing member profiles; do not duplicate profile data.
+- [~] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment. Published title/body/audience/pinned/timing fields are represented; author display, expiry and attachments need completion.
+- [~] Provide draft/published/archived states and read/unread state where useful. The client currently displays published announcements; authoring, archive and read-state workflows are missing.
+- [ ] Notify only the intended organization/audience through the existing in-app/push notification pipeline. Announcement-targeted notification delivery is not wired.
+- [~] Keep announcement authoring and moderation behind server-enforced roles. Read access is scoped; an announcement authoring/moderation flow and its full role policy still need implementation.
 
 ---
 
 ## 2. Community — My Availability
 
 ### Availability calendar
-- [ ] Add **My Availability** as a Community destination.
-- [ ] Provide month, week, and agenda/list views with previous/next/today controls.
-- [ ] Show the signed-in member's availability and other organization members' availability according to privacy settings and role permissions.
-- [ ] Use distinct, accessible states: Available, Busy, Unavailable, Tentative, and Not set.
-- [ ] Support all-day and time-range blocks, timezone display, recurring weekly patterns, and one-off exceptions.
+- [~] Add **My Availability** as a Community destination. Added in PR #76; branch validation pending.
+- [~] Provide month, week, and agenda/list views with previous/next/today controls. Month, week and agenda modes are implemented with adjacent-month query coverage; PR #76 validation pending.
+- [x] Show the signed-in member's availability and other organization members' availability according to privacy settings and role permissions. The client relies on organization-scoped repository access and server RLS visibility.
+- [~] Use distinct, accessible states: Available, Busy, Unavailable, Tentative, and Not set. Shared state chips include all five labels; the visible calendar legend currently lists the four saved states.
+- [~] Support all-day and time-range blocks with timezone-aware display. Recurring weekly patterns and one-off exceptions are not implemented.
 - [ ] Support conflicts/overlaps with service assignments, rehearsals, church events, personal busy blocks, and leave requests.
-- [ ] Let a user create, edit, and remove their own availability blocks; do not permit users to alter another member's private blocks.
-- [ ] Add filters for ministry, member, availability state, and date range; show a clear legend and no-results state.
-- [ ] Allow a user to choose visibility: private to self/leaders, visible to leaders, or visible to organization members; enforce visibility in RLS, not only in Compose.
-- [ ] Respect offline read snapshots and clearly indicate when calendar data is stale or not synced.
+- [~] Let a user create, edit, and remove their own availability blocks; do not permit users to alter another member's private blocks. Creation and owner-scoped deletion are implemented; editing an existing block is not.
+- [~] Add filters for ministry, member, availability state, and date range; show a clear legend and no-results state. Date navigation, a four-state legend and no-results state exist; member/ministry/state filters are missing.
+- [x] Allow a user to choose visibility: private to self/leaders, visible to leaders, or visible to organization members; enforce visibility in RLS, not only in Compose.
+- [x] Respect offline read snapshots and clearly indicate when calendar data is stale or not synced.
 - [x] Query availability blocks by interval overlap, including blocks that began before the visible month and continue into it.
 - [x] Render multi-day blocks on every local calendar day they overlap; treat end timestamps as exclusive so midnight boundaries do not create an extra day.
 - [x] Use distinct daily labels for a block's start, continuation, and end days rather than repeating the original start time on every date.
 - [x] Validate Community date ranges as actual instants rather than lexicographically comparing timestamp strings with different offsets.
 
 ### Leave / absence request form
-- [ ] Build a comprehensive leave request form with leave type, start date, end date, full-day/partial-day, start/end time when partial, and timezone.
-- [ ] Require a concise reason/excuse; support optional notes, emergency contact, and attachment when genuinely needed.
-- [ ] Allow the member to identify affected services, rehearsals, or assigned ministry roles.
-- [ ] Include handoff/coverage suggestion and optional replacement recommendation.
-- [ ] Show an impact summary before submission: affected commitments, dates, and response/coverage status.
-- [ ] Provide Submit, Save draft, Edit, Withdraw/Cancel, and View history actions according to request state.
-- [ ] Support Pending, Approved, Declined, Withdrawn, and Cancelled states with reviewer, decision time, and optional reviewer note.
-- [ ] Notify the member and permitted leaders when the request is submitted or decided.
-- [ ] Prevent conflicting/duplicate leave requests and preserve the form after validation or network errors.
-- [ ] Define approval roles, cancellation rules, edit-after-submit rules, and offline behavior before enabling writes.
-- [ ] Never automatically decline service assignments or remove a member from a rehearsal without an explicit, authorized workflow.
+- [~] Build a comprehensive leave request form with leave type, start date, end date, full-day/partial-day, start/end time when partial, and timezone. Full-day/partial-day and timezone-aware time ranges are implemented; attachments, affected commitments and history actions remain. PR #76 validation pending.
+- [~] Require a concise reason/excuse and support optional notes. Emergency contact and attachment fields are not implemented.
+- [ ] Allow the member to identify affected services, rehearsals, or assigned ministry roles. Affected commitments are not resolved or selectable in the leave form.
+- [~] Include handoff/coverage suggestion and optional replacement recommendation. A free-text handoff note exists; suggested replacements are not available.
+- [ ] Show an impact summary before submission: affected commitments, dates, and response/coverage status. No pre-submission assignment impact summary is available.
+- [~] Provide Submit and leader review actions plus a request-status list. Save draft, requester edit, withdraw/cancel and a dedicated history timeline remain incomplete.
+- [~] Support Pending, Approved, Declined and Cancelled review states with reviewer metadata; Withdrawn is not implemented for requester-initiated cancellation.
+- [ ] Notify the member and permitted leaders when the request is submitted or decided. Leave-specific notifications are not wired.
+- [~] Preserve leave form data on validation/network errors and validate date/time intervals. Server-side duplicate/conflict detection remains unimplemented.
+- [~] Leader review is role-gated and leave writes require an online connection; requester cancellation and edit-after-submit rules remain to be defined.
+- [x] Never automatically decline service assignments or remove a member from a rehearsal without an explicit, authorized workflow.
 
 ### Availability insights
-- [ ] Show availability totals and response coverage for a selected period.
-- [ ] Help leaders identify unfilled roles and conflicts without exposing private reasons.
-- [ ] Keep private leave reasons visible only to the member and authorized reviewers.
+- [ ] Show availability totals and response coverage for a selected period. A selected-period summary is not exposed on My Availability.
+- [ ] Help leaders identify unfilled roles and conflicts without exposing private reasons. Role gaps and availability conflicts are not summarized in this screen.
+- [x] Keep private leave reasons visible only to the member and authorized reviewers.
 
 ---
 
 ## 3. Community — Events
 
 ### Event discovery and lifecycle
-- [ ] Add **Events** as a Community destination.
-- [ ] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters.
-- [ ] Add month calendar and agenda/list views; keep list as the default entry view.
-- [ ] Event details: title, summary, full description, banner/thumbnail, category, start/end date and time, timezone, venue/address, map link, online meeting URL, organizer, audience, and capacity.
-- [ ] Support RSVP states: Going, Maybe, Not going, and Not responded.
-- [ ] Show attendee list/count according to event visibility; include waitlist/capacity behavior if capacity is enabled.
-- [ ] Add reminders and in-app/push notification deep links.
-- [ ] Support event create/edit/publish/cancel/archive with role-aware controls and confirmation.
-- [ ] Support recurring events only after recurrence editing/deletion semantics are defined.
-- [ ] Link events to relevant church announcements, service plans, rehearsals, ministries, and shared files where useful.
-- [ ] Support optional attendance/check-in for events with organizer-authorized records.
-- [ ] Define who may see private, ministry-only, or organization-wide events and enforce this on the backend.
-- [ ] Include loading, empty, error, offline, permission, RSVP success, and cancelled-event states.
+- [~] Add **Events** as a Community destination. Added in PR #76; branch validation pending.
+- [~] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters. Status, search, category and date-range filters are implemented; PR #76 validation pending.
+- [ ] Add month calendar and agenda/list views; keep list as the default entry view. Events currently use a list view with status, search, category and date-range filters.
+- [~] Event title, summary, full description, category, start/end date/time, timezone, venue/address, online meeting URL and audience are represented; banner, map action, organizer display and capacity are missing.
+- [~] Going, Maybe and Not going responses are supported; Not responded is represented by the absence of an RSVP rather than a first-class state.
+- [ ] Show attendee list/count according to event visibility; include waitlist/capacity behavior if capacity is enabled. Attendee summaries and waitlists are not implemented.
+- [ ] Add reminders and in-app/push notification deep links. Event reminders/deep-linked notifications are not wired.
+- [~] Draft creation, publishing/cancellation and role-aware visibility exist; editing event details and a complete archive workflow remain.
+- [ ] Support recurring events only after recurrence editing/deletion semantics are defined. Recurrence is intentionally not enabled before those semantics exist.
+- [ ] Link events to relevant church announcements, service plans, rehearsals, ministries, and shared files where useful. Cross-module event links are not implemented.
+- [ ] Support optional attendance/check-in for events with organizer-authorized records. Event attendance/check-in is not implemented.
+- [x] Define who may see private, ministry-only, or organization-wide events and enforce this on the backend.
+- [~] Include loading, empty, error, offline/cached and RSVP feedback states; dedicated permission-denied and cancelled-event presentation still needs end-to-end verification.
 
 ---
 
 ## 4. App launch and splash
 
-- [ ] Use AndroidX SplashScreen compat API for a consistent launch on Android 8.0+ and Android 12+.
-- [ ] Use a branded UnityHub animated vector icon in the forest-green / cream visual system.
-- [ ] Keep the launch animation short, purposeful, and non-blocking; do not add arbitrary delay to app startup.
-- [ ] Add an in-app Compose loading transition for session restoration with subtle motion, progress semantics, and reduced-motion behavior.
-- [ ] Ensure startup continues correctly into auth, password recovery, push deep links, session restoration, and offline states.
+- [x] Use AndroidX SplashScreen compat API for a consistent launch on Android 8.0+ and Android 12+.
+- [x] Use a branded UnityHub animated vector icon in the forest-green / cream visual system.
+- [x] Keep the launch animation short, purposeful, and non-blocking; do not add arbitrary delay to app startup.
+- [~] In-app Compose loading/session states exist; a consistent animated transition with verified progress semantics and reduced-motion behavior remains.
+- [~] Auth, password recovery, session restoration, push deep-link routing and offline handling are implemented; full integrated startup journeys still need device QA.
 - [ ] Validate on Android 8, Android 12+, light/dark appearance, and cold/warm start.
 
 ---
@@ -123,105 +123,105 @@
 ## 5. Songs
 
 ### ChordPro chart layout
-- [ ] Fix congested Intro chord rows where chord positions overlap or are adjacent, ensuring a readable minimum gap without breaking lyric alignment for normal chord rows.
-- [ ] Preserve original ChordPro text, chord positions, transposition, bounded parsing, section handling, and offline chart rendering.
-- [ ] Add regression tests for overlapping Intro chord positions, slash chords, adjacent chords, long rows, and normal aligned rows.
+- [x] Fix congested Intro chord rows where chord positions overlap or are adjacent, ensuring a readable minimum gap without breaking lyric alignment for normal chord rows.
+- [x] Preserve original ChordPro text, chord positions, transposition, bounded parsing, section handling, and offline chart rendering.
+- [x] Add regression tests for overlapping Intro chord positions, slash chords, adjacent chords, long rows, and normal aligned rows.
 
 ### Practice Mode
-- [ ] Make Practice Mode a dedicated full-screen page/navigation destination, not a small modal dialog.
-- [ ] Retain song context and show the same song's title, artist, chords/lyrics, performance settings, section navigation, BPM, and reference song controls.
-- [ ] Keep navigation back to the exact viewed chart and preserve relevant transpose/text-size/scroll state.
-- [ ] Add a real-time metronome that ticks at the selected BPM while the mode is playing.
-- [ ] Preserve tap tempo and add start/stop, beat pulse, time signature/accent behavior, and accessible controls.
-- [ ] Schedule ticks from a stable audio clock rather than delay-based UI recomposition; handle tempo changes, lifecycle pause, and audio-focus behavior.
-- [ ] Make metronome volume/tone configurable or muted; honor silent/vibration options where supported.
-- [ ] Keep reference audio playback, seeking, A/B loop, and YouTube reference controls visible within Practice Mode.
-- [ ] Fix the YouTube embedded-player error 152-4 with verified player configuration, privacy/referrer behavior, and a clear external-open fallback.
-- [ ] Never display a fake player success state when the official embed cannot play; explain the fallback without losing the reference URL.
-- [ ] Add tests for tempo bounds, beat interval calculations, tap-tempo smoothing, start/stop lifecycle, and YouTube URL validation.
+- [~] Practice Mode opens as a full-screen Dialog with no platform width limit; it is not yet a dedicated navigation destination.
+- [x] Retain song context and show the same song's title, artist, chords/lyrics, performance settings, section navigation, BPM, and reference song controls.
+- [~] Closing full-screen Practice Mode returns to the retained chart composition; a dedicated restoration test for all transpose/text-size/scroll state is still needed.
+- [x] Add a real-time metronome that ticks at the selected BPM while the mode is playing.
+- [~] Tap tempo, start/stop and beat pulse are implemented with a 4/4 downbeat accent; configurable time signatures/accent patterns remain.
+- [~] Ticks are scheduled against SystemClock.elapsedRealtimeNanos and stop on lifecycle backgrounding/tempo changes; platform audio-focus handling remains.
+- [ ] Make metronome volume/tone configurable or muted; honor silent/vibration options where supported. The current ToneGenerator level/tone are fixed.
+- [x] Keep reference audio playback, seeking, A/B loop, and YouTube reference controls visible within Practice Mode.
+- [~] YouTube host validation, embed configuration and external-open fallback exist; error 152-4 still requires physical-device verification.
+- [x] Never display a fake player success state when the official embed cannot play; explain the fallback without losing the reference URL.
+- [~] Unit tests cover tempo bounds, beat interval calculations, tap-tempo smoothing and YouTube URL validation; a lifecycle integration test remains.
 
 ### PDF printing
-- [ ] Change Export PDF to open Android's native print flow and print preview first.
-- [ ] Let users choose print destination, printer, page range, and Save as PDF from the system UI.
-- [ ] Preserve chart metadata, chords, lyrics, page breaks, readability, and current transposition when printing.
-- [ ] Handle printer unavailable, print cancellation, and document generation errors without silently opening a save-file picker.
+- [x] Change Export PDF to open Android's native print flow and print preview first.
+- [x] Let users choose print destination, printer, page range, and Save as PDF from the system UI.
+- [x] Preserve chart metadata, chords, lyrics, page breaks, readability, and current transposition when printing.
+- [x] Handle printer unavailable, print cancellation, and document generation errors without silently opening a save-file picker.
 
 ### Song bookmarks
-- [ ] Replace visible Favorites/star language and star controls with a **Bookmark** icon and Bookmarks filter.
-- [ ] Retain each member's existing saved-song records and organization/user scoping; no destructive data migration solely for a display rename.
-- [ ] Add accessible selected/unselected semantics and clear success/failure feedback.
+- [x] Replace visible Favorites/star language and star controls with a **Bookmark** icon and Bookmarks filter.
+- [x] Retain each member's existing saved-song records and organization/user scoping; no destructive data migration solely for a display rename.
+- [x] Add accessible selected/unselected semantics and clear success/failure feedback.
 
 ---
 
 ## 6. Setlists
 
 ### Library filters and actions
-- [ ] Provide custom filters based on useful library behavior: All, Bookmarked, Recently updated, and song-count ranges (with additional filters only where useful).
-- [ ] Remove the With cover / No cover and other cover-presence filters.
-- [ ] Keep setlist search and meaningful sorting (recently updated, name, song count).
-- [ ] Move Add/Change cover, Edit, Delete, and Duplicate actions to the setlist library card/row.
-- [ ] Show those actions as labeled icon buttons with content descriptions/tooltips and minimum touch targets.
-- [ ] Keep destructive delete behind a confirmation dialog.
-- [ ] Reduce or remove management actions from the viewed setlist detail screen; keep the song-reading/playing task primary.
+- [~] All, Bookmarked and 5+/10+ song-count filters exist; Recently updated is a sort option rather than a separate filter.
+- [x] Remove the With cover / No cover and other cover-presence filters.
+- [x] Keep setlist search and meaningful sorting (recently updated, name, song count).
+- [x] Move Add/Change cover, Edit, Delete, and Duplicate actions to the setlist library card/row.
+- [~] Library actions have accessible content descriptions and standard IconButton touch targets; visible text labels/tooltips are not consistently shown.
+- [x] Keep destructive delete behind a confirmation dialog.
+- [~] Library-level management is available; arrangement notes and some setlist editing actions remain in the detail view.
 
 ### Reordering interaction
-- [ ] Remove the separate move/drag icon from the left of song name and order number.
-- [ ] Make the complete song row/bubble the long-press drag target while keeping song open and trailing actions independently usable.
-- [ ] Provide clear pressed/dragged/drop-target states and smooth spring-based placement animation; avoid constant hover motion or robotic easing.
-- [ ] Add semantic reorder actions for TalkBack/keyboard users.
-- [ ] Keep stable lazy-list keys, save order only after a valid move, and restore the previous order if persistence fails.
-- [ ] Verify drag gestures do not conflict with vertical scrolling, row click, overflow actions, or system back.
+- [x] Remove the separate move/drag icon from the left of song name and order number.
+- [x] Make the complete song row/bubble the long-press drag target while keeping song open and trailing actions independently usable.
+- [x] Provide clear dragged scale/elevation and row-placement animation without continuous hover motion.
+- [ ] Add semantic reorder actions for TalkBack/keyboard users. Drag gestures are implemented, but explicit TalkBack/keyboard reorder actions are absent.
+- [x] Keep stable lazy-list keys, save order only after a valid move, and restore the previous order if persistence fails.
+- [~] Long-press drag and row click/trailing actions coexist in Compose; physical gesture-conflict verification remains open.
 
 ---
 
 ## 7. Services and rehearsals
 
-- [ ] Make **List** the default view for Services and Rehearsals; keep Month/Week available as alternate views.
-- [ ] In month and week calendars, distinguish Draft, Published/Scheduled, Completed, and Cancelled services using compact status markers/chips or stacked semantic dots with a visible legend.
-- [ ] Apply consistent status semantics to rehearsals (Scheduled, Completed, Cancelled) with a visible legend.
-- [ ] Do not encode status by color alone; show labels in selected-day cards and accessible descriptions on date cells.
-- [ ] Use a muted amber/yellow warning token for **Awaiting** assignment/response counts and chips in summaries and lists.
-- [ ] Keep Confirmed/Available and Declined/Unavailable distinct and consistent across summary, calendar, and detail views.
-- [ ] Preserve search, status filters, date selection, offline snapshots, and navigation behavior.
-- [ ] Add UI tests for default List view, calendar status markers/legends, awaiting color semantics, and selected-day descriptions.
+- [x] Make **List** the default view for Services and Rehearsals; keep Month/Week available as alternate views.
+- [x] In month and week calendars, distinguish Draft, Published/Scheduled, Completed, and Cancelled services using compact status markers/chips or stacked semantic dots with a visible legend.
+- [x] Apply consistent status semantics to rehearsals (Scheduled, Completed, Cancelled) with a visible legend.
+- [x] Do not encode status by color alone; show labels in selected-day cards and accessible descriptions on date cells.
+- [~] Warning status tokens exist, but Awaiting count coloring is not consistently wired to the semantic warning tone in all summary/list surfaces.
+- [x] Keep Confirmed/Available and Declined/Unavailable distinct and consistent across summary, calendar, and detail views.
+- [x] Preserve search, status filters, date selection, offline snapshots, and navigation behavior.
+- [~] Calendar accessibility and roster touch-target UI tests exist; explicit default-List and Awaiting-warning-token UI assertions remain.
 
 ---
 
 ## 8. Legal & Policies
 
 ### License and repository notices
-- [ ] Adopt Apache License 2.0 for UnityHub source code, unless a dependency or ownership review identifies a conflict.
-- [ ] Add the complete canonical LICENSE text at repository root and a project NOTICE file for required attribution.
-- [ ] Clarify that UnityHub name, logo, and other trademarks are not granted for use as endorsements merely by the code license.
-- [ ] Preserve third-party dependency licenses and notices; do not claim that all dependencies are Apache-2.0.
-- [ ] Add a maintained Open Source Notices page listing first-party direct dependencies and their licenses, with a process for updating/transitive notices from the resolved dependency graph.
+- [x] Adopt Apache License 2.0 for UnityHub source code, unless a dependency or ownership review identifies a conflict.
+- [x] Add the complete canonical LICENSE text at repository root and a project NOTICE file for required attribution.
+- [x] Clarify that UnityHub name, logo, and other trademarks are not granted for use as endorsements merely by the code license.
+- [x] Preserve third-party dependency licenses and notices; do not claim that all dependencies are Apache-2.0.
+- [~] Add a maintained Open Source Notices page listing first-party direct dependencies and their licenses, with a process for updating/transitive notices from the resolved dependency graph. The direct-dependency inventory exists; the resolved/transitive inventory still requires generation and review.
 
 ### In-app Legal & Policies
-- [ ] Add a Legal & Policies section reachable from Account/Profile settings.
-- [ ] Add in-app License, Terms of Service, and Open-source Notices screens.
-- [ ] Terms must explain accounts, organization membership, user content, acceptable use, team/admin responsibility, availability/event accuracy, notifications, third-party services, suspension/termination, disclaimers, and contact/support route.
-- [ ] Make Terms distinguishable from the source-code license and avoid claiming UnityHub owns church/member content.
-- [ ] Provide a version/date for Terms and a process for users to review material changes.
-- [ ] Ensure legal copy is reviewed for the operating jurisdiction and the actual service practices before production release.
+- [x] Add a Legal & Policies section reachable from Account/Profile settings.
+- [x] Add in-app License, Terms of Service, and Open-source Notices screens.
+- [~] Terms must explain accounts, organization membership, user content, acceptable use, team/admin responsibility, availability/event accuracy, notifications, third-party services, suspension/termination, disclaimers, and contact/support route. Draft content exists; verified operator contact details are still missing.
+- [x] Make Terms distinguishable from the source-code license and avoid claiming UnityHub owns church/member content.
+- [x] Provide a version/date for Terms and a process for users to review material changes.
+- [!] Ensure legal copy is reviewed for the operating jurisdiction and the actual service practices before production release. Requires a verified operator and qualified legal review.
 
 ---
 
 ## 9. UI/UX component library additions required by this roadmap
 
-- [ ] Church header/profile card with logo, concise identity, service schedule, contacts, and optional map/link actions.
-- [ ] Home church summary card that suppresses unconfigured fields.
-- [ ] Announcement card, pinned/expired state, audience label, and attachment preview.
-- [ ] Event card, event date/time block, RSVP state selector, attendee summary, and event status chip.
-- [ ] Shared month/week/agenda calendar primitives with date selection, status marks, day overflow, legend, timezone, and accessible descriptions.
-- [ ] Availability-state chip, availability block editor, recurring schedule selector, and conflict indicator.
-- [ ] Leave request form sections, date-range/time-range inputs, reason field, attachment picker, impact summary, and approval timeline.
-- [ ] Shared warning/amber semantic token for Awaiting/Pending state, applied consistently in both themes.
-- [ ] Practice transport controls, metronome beat/pulse indicator, tap-tempo control, reference-media player, and loop range selector.
-- [ ] Print preview action state and document-generation progress/error feedback.
-- [ ] Bookmark icon button with selected/unselected semantics.
-- [ ] Setlist library overflow icon menu and long-press reorder row with drag/drop semantics.
-- [ ] Shared motion tokens for enter/exit, pressed, selection, reorder, and reduced-motion behavior.
-- [ ] Legal document viewer with clear title, version/date, readable long-form layout, and external-link handling.
+- [~] My Church screen/profile card and service summary exist, including configured map and website/social actions; logo and contact-person directory remain incomplete.
+- [~] Home church summary conditionally renders configured fields and organization name; PR #76 validation pending.
+- [~] Published announcement cards and pinned ordering exist; expired-state, full audience display and attachment preview are not implemented.
+- [~] Event cards, date/time, RSVP controls and event status are implemented; attendee summary is not.
+- [~] Shared calendar markers/legend and service/rehearsal calendar content exist; Availability adds month/week/agenda views in PR #76. A unified reusable calendar primitive and day-overflow behavior remain.
+- [~] Availability-state chip and one-off block editor exist; recurring schedule selector and conflict indicator are missing.
+- [~] Leave type/date/time/reason/handoff and leader decision controls exist; attachment, impact summary and approval timeline need completion.
+- [~] Shared warning feedback tone exists; consistent amber Awaiting/Pending application across all relevant screens/themes remains.
+- [~] Practice transport, beat indicator, tap tempo, media player and A/B loop controls exist; configurable metronome options remain.
+- [~] PrintManager action and unavailable/error feedback exist; generation progress is not exposed separately.
+- [x] Bookmark icon button with selected/unselected semantics.
+- [~] Setlist library actions and long-press reorder row exist; explicit TalkBack/keyboard drag/drop actions are missing.
+- [ ] Shared motion tokens for enter/exit, pressed, selection, reorder, and reduced-motion behavior. Some transitions use component-level animation; a shared motion-token/reduced-motion system is not implemented.
+- [x] Legal document viewer with clear title, version/date, readable long-form layout, and external-link handling.
 
 ---
 
@@ -350,3 +350,15 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Rechecked Supabase security issues: no new findings appeared from these migrations. Existing project warnings remain for leaked-password protection being disabled and ten authenticated-callable SECURITY DEFINER functions.
 - [x] Renamed the repository migration files to the exact production migration versions so the checked-in history matches the versions recorded by Supabase.
 - [ ] Complete signed-in admin/member/viewer functional tests, end-to-end Community flows, and physical Android QA before release. Production schema deployment does not by itself verify every client workflow.
+
+
+### 2026-12-02 — Latest checklist and workflow audit
+
+- [x] Inspected `docs/PRODUCT_CHANGE_CHECKLIST.md` against the `main` branch source and the latest Android workflow, run [#825](https://github.com/vcatindig06/UnityHub/actions/runs/46829706405), commit `7d7dc4476dd6a272d00b7e20aeb18ae0a3585920`.
+- [x] Latest run #825 passed the disposable Community SQL migration, structural and multi-identity behavioral pgTAP tests, Android unit tests, debug APK assembly, workspace-navigation Compose emulator tests, and artifact upload.
+- [~] Added the missing Community entry points for My Church, My Availability and Events. Their navigation callbacks and destination screens already existed; PR #76 build validation pending.
+- [~] Added event search, category and date-range filters without changing organization scoping, repository access or existing event-status filters.
+- [~] Added month/week/agenda availability views, adjacent-month query coverage and a regression test; added full-day and partial-day leave-request time ranges using existing timezone-aware fields.
+- [~] Expanded app-level font scaling to 2.0x while respecting larger Android system font settings and avoiding compounded scaling.
+- [ ] Physical Android checks, signed-in admin/member/viewer Community journeys, legal review, resolved/transitive dependency notices, event reminders/attendance, and updater installation remain open. Do not mark these complete based on CI alone.
+- [~] PR #76 also adds the Home church name, event date-range filtering, Month/Week/Agenda Availability views, and church map/social link actions; current-head workflow validation and manual Community role journeys are still required.
