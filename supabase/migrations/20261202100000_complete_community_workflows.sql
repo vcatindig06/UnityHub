@@ -18,7 +18,8 @@ alter table public.church_events
   add column if not exists waitlist_enabled boolean not null default false,
   add column if not exists linked_service_plan_id uuid,
   add column if not exists linked_rehearsal_id uuid,
-  add column if not exists ministry_position_id uuid;
+  add column if not exists ministry_position_id uuid,
+  add column if not exists linked_shared_file_id uuid;
 
 create table if not exists public.church_contacts (
   id uuid primary key default gen_random_uuid(),
@@ -496,3 +497,6 @@ with check (
   and reviewer_note = ''
   and reviewed_at is null
 );
+
+comment on column public.church_events.linked_shared_file_id is
+  'Optional reference to a shared file shown with the event. Access is still enforced by the shared-file repository and organization membership.';
