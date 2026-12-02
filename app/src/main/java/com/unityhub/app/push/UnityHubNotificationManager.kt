@@ -20,7 +20,8 @@ data class UnityHubPushNavigation(
     val rehearsalId: String?,
     val teamMessageId: String? = null,
     val organizationId: String? = null,
-    val conversationId: String? = null
+    val conversationId: String? = null,
+    val eventId: String? = null
 )
 
 object UnityHubNotificationManager {
