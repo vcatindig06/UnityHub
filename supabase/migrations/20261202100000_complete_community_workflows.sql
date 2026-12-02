@@ -10,7 +10,8 @@ alter table public.church_announcements
 
 alter table public.member_leave_requests
   add column if not exists partial_start_time time,
-  add column if not exists partial_end_time time;
+  add column if not exists partial_end_time time,
+  add column if not exists affected_commitment_ids uuid[] not null default '{}';
 
 alter table public.church_events
   add column if not exists recurrence_rule text,
