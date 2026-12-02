@@ -88,6 +88,7 @@ import java.util.Locale
 @Composable
 fun HomeDashboardScreen(
     organizationId: String,
+    organizationName: String = "",
     userId: String,
     role: String?,
     memberCount: Int,
@@ -456,7 +457,9 @@ fun HomeDashboardScreen(
         }
 
         if (!churchInformationLoading && (
-                !churchProfile?.shortDescription.isNullOrBlank() || churchSchedules.isNotEmpty()
+                organizationName.isNotBlank() ||
+                    !churchProfile?.shortDescription.isNullOrBlank() ||
+                    churchSchedules.isNotEmpty()
             )
         ) {
             item {
@@ -472,6 +475,9 @@ fun HomeDashboardScreen(
                         ) {
                             Text("My Church", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = onOpenChurch) { Text("Details") }
+                        }
+                        organizationName.takeIf(String::isNotBlank)?.let {
+                            Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         }
                         churchProfile?.shortDescription?.takeIf(String::isNotBlank)?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall)
