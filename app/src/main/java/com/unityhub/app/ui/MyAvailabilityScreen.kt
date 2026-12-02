@@ -607,6 +607,36 @@ fun MyAvailabilityScreen(
         }
         item {
             UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Commitments on this date", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    if (commitmentsForSelectedDate.isEmpty() && matchingLeaveRequests.isEmpty()) {
+                        Text("No services, rehearsals, events or leave requests are scheduled for this day.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    commitmentsForSelectedDate.forEach { (id, type, title) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                                Text(type, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            UnityHubStatusChip(label = "Scheduled", tone = UnityHubFeedbackTone.Neutral)
+                        }
+                    }
+                    matchingLeaveRequests.forEach { request ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(request.leaveType.replaceFirstChar(Char::uppercase) + " leave", style = MaterialTheme.typography.bodySmall)
+                                Text(if (request.userId == userId) "Your request" else memberNames[request.userId] ?: "Team leave",
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            UnityHubStatusChip(label = request.status.replaceFirstChar(Char::uppercase), tone = UnityHubFeedbackTone.Warning)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     UnityHubSectionHeader(
                         title = selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault())),
@@ -637,13 +667,44 @@ fun MyAvailabilityScreen(
                                 }
                                 UnityHubAvailabilityChip(block.status.toAvailabilityState())
                                 if (block.userId == userId) {
-                                    TextButton(onClick = {
-                                        scope.launch {
-                                            runCatching { repository.deleteAvailabilityBlock(organizationId, block.id, userId) }
-                                                .onSuccess { loadMonth() }
-                                                .onFailure { error = it.message ?: "Availability could not be removed." }
+                                    Row {
+                                        TextButton(onClick = {
+                                            editingBlock = block
+                                            blockTitle = block.title
+                                            blockStatus = block.status
+                                            blockStart = Instant.parse(block.startsAt).atZone(zone).toLocalTime().toString().take(5)
+                                            blockEnd = Instant.parse(block.endsAt).atZone(zone).toLocalTime().toString().take(5)
+                                            blockAllDay = block.isAllDay
+                                            blockVisibility = block.visibility
+                                            blockRepeatWeekly = block.recurrenceRule?.contains("FREQ=WEEKLY") == true
+                                            blockRepeatUntil = block.recurrenceRule?.split(';')
+                                                ?.firstOrNull { it.startsWith("UNTIL=") }
+                                                ?.substringAfter("UNTIL=")
+                                                ?.let { runCatching { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
+                                                ?: selectedDate.plusMonths(3)
+                                            availabilityDialogOpen = true
+                                        }) { Text("Edit") }
+                                        if (block.recurrenceRule?.contains("FREQ=WEEKLY") == true) {
+                                            TextButton(onClick = {
+                                                scope.launch {
+                                                    runCatching {
+                                                        repository.saveAvailabilityException(
+                                                            organizationId, userId, block.id, selectedDate.toString(), "skip",
+                                                            note = "Skipped from calendar"
+                                                        )
+                                                    }.onSuccess { loadMonth() }
+                                                        .onFailure { error = it.message ?: "This occurrence could not be skipped." }
+                                                }
+                                            }) { Text("Skip date") }
                                         }
-                                    }) { Text("Remove") }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                runCatching { repository.deleteAvailabilityBlock(organizationId, block.id, userId) }
+                                                    .onSuccess { loadMonth() }
+                                                    .onFailure { error = it.message ?: "Availability could not be removed." }
+                                            }
+                                        }) { Text("Remove") }
+                                    }
                                 }
                             }
                         }
