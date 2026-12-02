@@ -90,6 +90,7 @@ data class MemberLeaveRequestDto(
     @SerialName("reviewed_at") val reviewedAt: String? = null,
     @SerialName("partial_start_time") val partialStartTime: String? = null,
     @SerialName("partial_end_time") val partialEndTime: String? = null,
+    @SerialName("affected_commitment_ids") val affectedCommitmentIds: List<String> = emptyList(),
     @SerialName("created_at") val createdAt: String
 )
 
