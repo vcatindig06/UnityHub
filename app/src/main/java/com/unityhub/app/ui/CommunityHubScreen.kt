@@ -342,6 +342,9 @@ fun CommunityHubScreen(
             }
             item { CommunityDestinationCard("Team Chat", "Conversations, updates and team coordination", Icons.Default.ChatBubbleOutline, onOpenChat) }
             item { CommunityDestinationCard("Shared files", "Documents, photos and team reference materials", Icons.Default.FolderOpen, onOpenFiles) }
+            item { CommunityDestinationCard("My Church", "Church profile, members, contacts, service schedule and announcements", Icons.Default.Groups, onOpenMyChurch) }
+            item { CommunityDestinationCard("My Availability", "Set your availability, manage leave and review team coverage", Icons.Default.CalendarMonth, onOpenAvailability) }
+            item { CommunityDestinationCard("Events", "Browse church events, RSVP, check in and manage event reminders", Icons.Default.CalendarMonth, onOpenEvents) }
             item { CommunityDestinationCard("My Profile", "Your personal information, contributions and links", Icons.Default.Person, onOpenProfile) }
         }
     }
