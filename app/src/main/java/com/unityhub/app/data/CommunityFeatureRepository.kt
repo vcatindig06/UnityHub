@@ -156,7 +156,8 @@ private data class NewLeaveRequest(
     val notes: String,
     @SerialName("handoff_notes") val handoffNotes: String,
     @SerialName("partial_start_time") val partialStartTime: String? = null,
-    @SerialName("partial_end_time") val partialEndTime: String? = null
+    @SerialName("partial_end_time") val partialEndTime: String? = null,
+    @SerialName("affected_commitment_ids") val affectedCommitmentIds: List<String> = emptyList()
 )
 
 @Serializable
@@ -686,7 +687,8 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         notes: String,
         handoffNotes: String,
         partialStartTime: String? = null,
-        partialEndTime: String? = null
+        partialEndTime: String? = null,
+        affectedCommitmentIds: List<String> = emptyList()
     ) {
         require(leaveType in setOf("personal", "sick", "family", "travel", "emergency", "other"))
         require((partialStartTime == null) == (partialEndTime == null))
@@ -702,7 +704,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
             NewLeaveRequest(
                 organizationId, userId, leaveType, startsAt, endsAt, allDay,
                 timeZone, reason.trim(), notes.trim(), handoffNotes.trim(),
-                partialStartTime, partialEndTime
+                partialStartTime, partialEndTime, affectedCommitmentIds.distinct()
             )
         )
     }
