@@ -1198,6 +1198,16 @@ private fun WorkspaceDashboard(
                     communityFeature = null
                     navigateToTab(SERVICES_TAB_INDEX)
                 },
+                onOpenEvents = { communityFeature = "events" },
+                onOpenFiles = {
+                    communityFeature = null
+                    showSharedFiles = true
+                    communityOverlayReturn = true
+                },
+                onOpenMember = { member ->
+                    selectedMemberProfile = member
+                    showMemberProfile = true
+                },
                 modifier = Modifier.padding(innerPadding)
             )
             communityFeature == "availability" -> MyAvailabilityScreen(
