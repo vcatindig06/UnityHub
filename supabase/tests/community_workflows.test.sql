@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(28);
 
 select ok((select relrowsecurity from pg_class where oid='public.church_contacts'::regclass),
   'church contacts have row-level security enabled');
@@ -69,6 +69,10 @@ select ok(exists(select 1 from information_schema.columns where table_schema='pu
   and exists(select 1 from information_schema.columns where table_schema='public' and table_name='church_events' and column_name='banner_path')
   and exists(select 1 from information_schema.columns where table_schema='public' and table_name='church_events' and column_name='linked_service_plan_id'),
   'events support waitlist, recurrence, banner, and service linking metadata');
+select ok(exists(select 1 from pg_trigger where tgname='church_event_rsvp_waitlist_offer' and not tgisinternal),
+  'a freed event place is offered to the next attendee in the waitlist');
+select ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='church_event_waitlist' and column_name='offer_expires_at'),
+  'waitlist offers have an explicit expiry window');
 select ok(exists(select 1 from pg_trigger where tgname='church_event_rsvp_capacity_guard' and not tgisinternal),
   'event RSVPs have a database-side capacity guard');
 select ok(exists(select 1 from pg_trigger where tgname='church_event_capacity_update_guard' and not tgisinternal),
