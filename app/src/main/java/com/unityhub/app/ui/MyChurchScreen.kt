@@ -453,17 +453,61 @@ fun MyChurchScreen(
             item {
                 UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(organizationName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            if (canManage) {
-                                TextButton(onClick = ::beginEdit, enabled = !saving) {
-                                    androidx.compose.material3.Icon(Icons.Default.Edit, contentDescription = null)
-                                    Text("Edit")
+                        if (coverUrl != null) {
+                            AsyncImage(
+                                model = coverUrl,
+                                contentDescription = "Church cover image",
+                                modifier = Modifier.fillMaxWidth().height(112.dp),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                            )
+                        }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (logoUrl != null) {
+                                AsyncImage(
+                                    model = logoUrl,
+                                    contentDescription = "Church logo",
+                                    modifier = Modifier.height(64.dp),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(organizationName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                if (!profile?.shortDescription.isNullOrBlank()) {
+                                    Text(profile!!.shortDescription, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
+                            if (canManage) {
+                                IconButton(onClick = ::beginEdit, enabled = !saving) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit church profile")
+                                }
+                            }
+                        }
+                        if (canManage) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { pendingImageTarget = "logo"; churchImagePicker.launch(arrayOf("image/jpeg","image/png","image/webp")) },
+                                    enabled = !uploadingMedia
+                                ) { Icon(Icons.Default.Image, contentDescription = null); Text("Logo") }
+                                OutlinedButton(
+                                    onClick = { pendingImageTarget = "cover"; churchImagePicker.launch(arrayOf("image/jpeg","image/png","image/webp")) },
+                                    enabled = !uploadingMedia
+                                ) { Icon(Icons.Default.Image, contentDescription = null); Text("Cover") }
+                                if (uploadingMedia) CircularProgressIndicator(Modifier.height(18.dp))
+                            }
+                        }
+                        if (profile == null) {
+                            Text(
+                                "Your church profile has not been set up yet.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            if (canManage) OutlinedButton(onClick = ::beginEdit) { Text("Set up church profile") }
+                        }
+                        /* legacy profile heading removed; current summary is shown above */
+                        if (false) {
+                            Text(organizationName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         }
                         if (!profile?.shortDescription.isNullOrBlank()) {
                             Text(profile!!.shortDescription, style = MaterialTheme.typography.bodyMedium)
