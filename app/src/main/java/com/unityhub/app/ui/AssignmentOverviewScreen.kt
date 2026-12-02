@@ -146,7 +146,7 @@ fun AssignmentOverviewScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        AssignmentSummaryValue("Awaiting", awaitingCount, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                        AssignmentSummaryValue("Awaiting", awaitingCount, MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
                         AssignmentSummaryValue("Confirmed", confirmedCount, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                         AssignmentSummaryValue("Can't serve", declinedCount, MaterialTheme.colorScheme.error, Modifier.weight(1f))
                     }

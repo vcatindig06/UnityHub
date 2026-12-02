@@ -37,6 +37,9 @@ data class AppUpdateManifest(
 )
 
 internal object AppUpdateRules {
+    fun bucketForChannel(channel: String): String =
+        if (channel.equals("test", ignoreCase = true)) "unityhub-updates-test" else "unityhub-updates"
+
     fun latestRelease(manifest: AppUpdateManifest): AppUpdateRelease? =
         manifest.releases.maxByOrNull(AppUpdateRelease::versionCode)
 
@@ -343,15 +346,18 @@ class AppUpdateManager(context: Context) {
         }
         val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
         val encodedPath = relativePath.split('/').joinToString("/") { Uri.encode(it) }
+        val bucket = AppUpdateRules.bucketForChannel(BuildConfig.UPDATE_CHANNEL)
+        val cacheBust = if (relativePath == "manifest.json") "?cacheBust=${System.currentTimeMillis()}" else ""
         val url = URL(
-            "$baseUrl/storage/v1/object/public/$UPDATE_BUCKET/$encodedPath"
+            "$baseUrl/storage/v1/object/public/$bucket/$encodedPath$cacheBust"
         )
         require(url.protocol == "https") { "UnityHub updates must use a secure connection." }
         return (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = NETWORK_TIMEOUT_MILLIS
             readTimeout = NETWORK_TIMEOUT_MILLIS
             instanceFollowRedirects = false
-            setRequestProperty("Cache-Control", "no-cache")
+            setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+            setRequestProperty("Pragma", "no-cache")
         }
     }
 

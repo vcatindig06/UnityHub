@@ -810,6 +810,7 @@ private fun WorkspaceDashboard(
     var showTeamChat by rememberSaveable { mutableStateOf(false) }
     var showSharedFiles by rememberSaveable { mutableStateOf(false) }
     var showCommunityHub by rememberSaveable { mutableStateOf(false) }
+    var communityFeature by rememberSaveable { mutableStateOf<String?>(null) }
     var communityOverlayReturn by rememberSaveable { mutableStateOf(false) }
     var requestedChatConversationId by remember { mutableStateOf<String?>(null) }
     var requestedChatMessageId by remember { mutableStateOf<String?>(null) }
@@ -866,10 +867,14 @@ private fun WorkspaceDashboard(
     }
 
     BackHandler(
-        enabled = showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showCommunityHub || showPersonalProfile || showSettings ||
+        enabled = communityFeature != null || showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showCommunityHub || showPersonalProfile || showSettings ||
             tabHistory.isNotEmpty() || selectedTab != HOME_TAB_INDEX
     ) {
         when {
+            communityFeature != null -> {
+                communityFeature = null
+                showCommunityHub = true
+            }
             showMemberProfile -> showMemberProfile = false
             showTeamChat -> returnFromTeamChat()
             showSharedFiles -> {
@@ -955,10 +960,11 @@ private fun WorkspaceDashboard(
                     modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showCommunityHub || showPersonalProfile || showSettings) {
+                    if (communityFeature != null || showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showCommunityHub || showPersonalProfile || showSettings) {
                         IconButton(
                             onClick = {
                                 when {
+                                    communityFeature != null -> { communityFeature = null; showCommunityHub = true }
                                     showMemberProfile -> showMemberProfile = false
                                     showTeamChat -> returnFromTeamChat()
                                     showSharedFiles -> {
@@ -991,6 +997,9 @@ private fun WorkspaceDashboard(
                     Spacer(Modifier.size(10.dp))
                     Text(
                         when {
+                            communityFeature == "church" -> "My Church"
+                            communityFeature == "availability" -> "My Availability"
+                            communityFeature == "events" -> "Events"
                             showNotifications -> "Notifications"
                             showSettings -> "Settings"
                             showPersonalProfile -> "Profile"
@@ -1007,7 +1016,7 @@ private fun WorkspaceDashboard(
                         maxLines = 1
                     )
                     Spacer(Modifier.weight(1f))
-                    if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showCommunityHub && !showPersonalProfile && !showSettings) {
+                    if (communityFeature == null && !showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showCommunityHub && !showPersonalProfile && !showSettings) {
                         IconButton(
                             onClick = {
                                 chatReturnDestination = "home"
@@ -1050,7 +1059,7 @@ private fun WorkspaceDashboard(
             }
         },
         bottomBar = {
-            if (!showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && (!showCommunityHub || selectedTab == COMMUNITY_TAB_INDEX) && !showPersonalProfile && !showSettings) {
+            if (communityFeature == null && !showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && (!showCommunityHub || selectedTab == COMMUNITY_TAB_INDEX) && !showPersonalProfile && !showSettings) {
                 WorkspaceBottomNavigationBar(
                     selectedTab = selectedTab,
                     onTabSelected = ::navigateToTab,
@@ -1174,6 +1183,35 @@ private fun WorkspaceDashboard(
                 role = workspace.role,
                 modifier = Modifier.padding(innerPadding)
             )
+            communityFeature == "church" -> MyChurchScreen(
+                organizationId = organization.id,
+                organizationName = organization.name,
+                userId = userId,
+                role = workspace.role,
+                memberCount = workspace.members.size,
+                onOpenMembers = {
+                    communityFeature = null
+                    showTeamManagement = true
+                    communityOverlayReturn = true
+                },
+                onOpenServices = {
+                    communityFeature = null
+                    navigateToTab(SERVICES_TAB_INDEX)
+                },
+                modifier = Modifier.padding(innerPadding)
+            )
+            communityFeature == "availability" -> MyAvailabilityScreen(
+                organizationId = organization.id,
+                userId = userId,
+                role = workspace.role,
+                modifier = Modifier.padding(innerPadding)
+            )
+            communityFeature == "events" -> ChurchEventsScreen(
+                organizationId = organization.id,
+                userId = userId,
+                role = workspace.role,
+                modifier = Modifier.padding(innerPadding)
+            )
             showCommunityHub -> CommunityHubScreen(
                 organizationId = organization.id,
                 memberCount = workspace.members.size,
@@ -1209,6 +1247,18 @@ private fun WorkspaceDashboard(
                     serviceNavigationRequestId = null
                     navigateToTab(SERVICES_TAB_INDEX)
                 },
+                onOpenMyChurch = {
+                    communityFeature = "church"
+                    showCommunityHub = false
+                },
+                onOpenAvailability = {
+                    communityFeature = "availability"
+                    showCommunityHub = false
+                },
+                onOpenEvents = {
+                    communityFeature = "events"
+                    showCommunityHub = false
+                },
                 modifier = Modifier.padding(innerPadding)
             )
             else -> when (selectedTab) {
@@ -1240,6 +1290,10 @@ private fun WorkspaceDashboard(
                     onOpenTeam = {
                         showCommunityHub = false
                         showTeamManagement = true
+                    },
+                    onOpenChurch = {
+                        communityFeature = "church"
+                        showCommunityHub = false
                     },
                     onAddSong = {
                         songEditorRequestId += 1

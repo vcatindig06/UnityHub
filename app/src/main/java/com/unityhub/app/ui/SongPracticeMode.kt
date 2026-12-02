@@ -1,6 +1,17 @@
 package com.unityhub.app.ui
 
 import android.media.MediaPlayer
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.os.SystemClock
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -46,15 +57,21 @@ import androidx.compose.ui.window.Dialog
 import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongPracticeSection
 import com.unityhub.app.data.SongPracticeRules
+import com.unityhub.app.data.TapTempoRules
+import com.unityhub.app.data.MetronomeTimingRules
+import com.unityhub.app.domain.chordpro.ChordProDocument
+import com.unityhub.app.domain.chordpro.ChordTransposer
 import com.unityhub.app.data.SongRepository
 import com.unityhub.app.data.SupabaseClientProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.Locale
+import kotlin.math.roundToInt
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
@@ -70,6 +87,11 @@ fun SongPracticeModeDialog(
     userId: String,
     canManage: Boolean,
     sections: List<SongPracticeSection>,
+    chartDocument: ChordProDocument?,
+    transpose: Int,
+    displayKey: String?,
+    displayTimeSignature: String,
+    chartScale: Float,
     onDismiss: () -> Unit,
     onSongUpdated: (SongDto) -> Unit,
     onTempoSaved: (Int) -> Unit,
@@ -85,7 +107,60 @@ fun SongPracticeModeDialog(
     var busy by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     var tapTimes by remember { mutableStateOf<List<Long>>(emptyList()) }
-    var tappedBpm by remember { mutableIntStateOf(song.tempo ?: 0) }
+    var tappedBpm by rememberSaveable(song.id) { mutableIntStateOf(song.tempo ?: chartDocument?.tempo ?: 0) }
+    var practiceTranspose by rememberSaveable(song.id) { mutableIntStateOf(transpose) }
+    var practiceChartScale by rememberSaveable(song.id) { mutableFloatStateOf(chartScale) }
+    // Audio playback is transient and must never be restored after process recreation.
+    var metronomeRunning by remember(song.id) { mutableStateOf(false) }
+    var metronomeBeat by remember { mutableIntStateOf(0) }
+    val toneGenerator = remember(song.id) {
+        runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 75) }.getOrNull()
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(toneGenerator, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                metronomeRunning = false
+                metronomeBeat = 0
+                toneGenerator?.stopTone()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            toneGenerator?.stopTone()
+            toneGenerator?.release()
+        }
+    }
+
+    LaunchedEffect(metronomeRunning, tappedBpm, toneGenerator) {
+        val generator = toneGenerator ?: return@LaunchedEffect
+        if (!metronomeRunning) return@LaunchedEffect
+        val intervalNanos = MetronomeTimingRules.intervalNanos(tappedBpm)
+            ?: return@LaunchedEffect
+        var beat = 0
+        var nextTickNanos = SystemClock.elapsedRealtimeNanos()
+        while (isActive) {
+            val now = SystemClock.elapsedRealtimeNanos()
+            if (now >= nextTickNanos) {
+                val isDownbeat = beat % 4 == 0
+                generator.startTone(
+                    if (isDownbeat) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_BEEP,
+                    65
+                )
+                metronomeBeat = (beat % 4) + 1
+                beat += 1
+                nextTickNanos += intervalNanos
+                if (now - nextTickNanos > intervalNanos) {
+                    nextTickNanos = now + intervalNanos
+                }
+            } else {
+                val waitMillis = ((nextTickNanos - now) / 1_000_000L).coerceIn(1L, 25L)
+                delay(waitMillis)
+            }
+        }
+    }
 
     LaunchedEffect(audioPath) {
         signedAudioUrl = null
@@ -158,10 +233,16 @@ fun SongPracticeModeDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = {
+            metronomeRunning = false
+            onDismiss()
+        },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 760.dp),
-            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(0.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
@@ -174,10 +255,115 @@ fun SongPracticeModeDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Practice Mode", style = MaterialTheme.typography.titleLarge)
-                        Text(song.title, style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            listOf(song.title, song.artist.takeIf(String::isNotBlank))
+                                .filterNotNull().joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    TextButton(onClick = onDismiss) { Text("Done") }
+                    TextButton(onClick = {
+                        metronomeRunning = false
+                        onDismiss()
+                    }) { Text("Back to chart") }
+                }
+
+                UnityHubSurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(14.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Performance settings", style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Key", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    ChordTransposer.transposeKey(
+                                        displayKey ?: song.keySignature,
+                                        practiceTranspose - transpose
+                                    ) ?: "—",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("Time signature", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(displayTimeSignature.ifBlank { "—" }, style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Transpose", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                            OutlinedButton(
+                                onClick = { practiceTranspose = (practiceTranspose - 1).coerceAtLeast(-11) },
+                                enabled = practiceTranspose > -11
+                            ) { Text("−") }
+                            Text(
+                                if (practiceTranspose > 0) "+$practiceTranspose" else practiceTranspose.toString(),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            OutlinedButton(
+                                onClick = { practiceTranspose = (practiceTranspose + 1).coerceAtMost(11) },
+                                enabled = practiceTranspose < 11
+                            ) { Text("+") }
+                        }
+                        Text("Chart text size · " + (practiceChartScale * 100).toInt() + "%", style = MaterialTheme.typography.labelMedium)
+                        Slider(
+                            value = practiceChartScale,
+                            onValueChange = { practiceChartScale = it.coerceIn(0.8f, 1.5f) },
+                            valueRange = 0.8f..1.5f
+                        )
+                    }
+                }
+
+                if (sections.isNotEmpty()) {
+                    Text("Song sections", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        sections.forEach { section ->
+                            val tone = when (section.label.substringBefore(' ').lowercase()) {
+                                "verse", "intro", "outro" -> UnityHubSectionTone.Primary
+                                "chorus", "pre-chorus" -> UnityHubSectionTone.Secondary
+                                else -> UnityHubSectionTone.Tertiary
+                            }
+                            UnityHubSectionChip(
+                                label = section.label,
+                                tone = tone,
+                                onClick = {
+                                    metronomeRunning = false
+                                    onDismiss()
+                                    onJumpToSection(section.firstLineIndex)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                UnityHubSurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(14.dp),
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Song chart", style = MaterialTheme.typography.titleMedium)
+                        if (chartDocument?.lines.isNullOrEmpty()) {
+                            Text(
+                                "The chart is not available yet. Return to the song chart and try again.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            chartDocument!!.lines.forEachIndexed { index, line ->
+                                key("practice-chart-line-$index") {
+                                    ChordProChartLine(
+                                        line = line,
+                                        transpose = practiceTranspose,
+                                        scale = practiceChartScale
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 UnityHubSurfaceCard(
@@ -207,13 +393,13 @@ fun SongPracticeModeDialog(
                                     (tapTimes + now).takeLast(7)
                                 }
                                 tapTimes = updated
-                                com.unityhub.app.data.TapTempoRules.calculateBpm(updated)?.let { tappedBpm = it }
+                                TapTempoRules.calculateBpm(updated)?.let { tappedBpm = it }
                             }) { Text("Tap") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton(onClick = {
                                 tapTimes = emptyList()
-                                tappedBpm = song.tempo ?: 0
+                                tappedBpm = song.tempo ?: chartDocument?.tempo ?: 0
                             }) { Text("Reset taps") }
                             Button(
                                 onClick = {
@@ -233,6 +419,40 @@ fun SongPracticeModeDialog(
                                 },
                                 enabled = canManage && tappedBpm in 20..300 && tappedBpm != song.tempo && !busy
                             ) { Text("Save BPM") }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Metronome", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    when {
+                                        toneGenerator == null -> "Audio is unavailable on this device"
+                                        metronomeRunning -> "Playing · Beat $metronomeBeat of 4"
+                                        tappedBpm !in 20..300 -> "Set a tempo from 20 to 300 BPM"
+                                        else -> "Ready · $tappedBpm BPM"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    if (metronomeRunning) {
+                                        metronomeRunning = false
+                                        metronomeBeat = 0
+                                        toneGenerator?.stopTone()
+                                    } else if (tappedBpm in 20..300 && toneGenerator != null) {
+                                        metronomeBeat = 0
+                                        metronomeRunning = true
+                                    }
+                                },
+                                enabled = metronomeRunning || (toneGenerator != null && tappedBpm in 20..300)
+                            ) {
+                                Text(if (metronomeRunning) "Stop" else "Start")
+                            }
                         }
                     }
                 }
@@ -306,34 +526,6 @@ fun SongPracticeModeDialog(
                 }
                 SongPracticeYouTubePlayer(url = youtubeUrl)
 
-                if (sections.isNotEmpty()) {
-                    Text("Song sections", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Jump straight to a verse, chorus, bridge, or other marked section.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        sections.forEach { section ->
-                            val tone = when (section.label.substringBefore(' ').lowercase()) {
-                                "verse", "intro", "outro" -> UnityHubSectionTone.Primary
-                                "chorus", "pre-chorus" -> UnityHubSectionTone.Secondary
-                                else -> UnityHubSectionTone.Tertiary
-                            }
-                            UnityHubSectionChip(
-                                label = section.label,
-                                tone = tone,
-                                onClick = {
-                                    onDismiss()
-                                    onJumpToSection(section.firstLineIndex)
-                                }
-                            )
-                        }
-                    }
-                }
                 if (busy) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CircularProgressIndicator()
@@ -495,14 +687,19 @@ private fun ReferenceAudioPlayer(url: String, modifier: Modifier = Modifier) {
 @Composable
 private fun SongPracticeYouTubePlayer(url: String) {
     val videoId = remember(url) { SongPracticeRules.youtubeVideoId(url) }
+    val context = LocalContext.current
     if (videoId != null) {
-        val html = remember(videoId) {
+        // YouTube requires an HTTPS Referer containing the app ID. Supplying
+        // YouTube's own host here does not identify UnityHub to the player.
+        val appOrigin = remember(context.packageName) { "https://${context.packageName}" }
+        val appReferer = remember(appOrigin) { "$appOrigin/" }
+        val html = remember(videoId, appOrigin) {
             """
             <!doctype html>
             <html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
             <body style="margin:0;background:#000;">
             <iframe width="100%" height="220"
-              src="https://www.youtube.com/embed/$videoId?playsinline=1&loop=1&playlist=$videoId"
+              src="https://www.youtube.com/embed/$videoId?playsinline=1&loop=1&playlist=$videoId&enablejsapi=1&origin=${Uri.encode(appOrigin)}"
               title="YouTube reference recording" frameborder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
@@ -518,16 +715,24 @@ private fun SongPracticeYouTubePlayer(url: String) {
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = true
                     tag = videoId
-                    loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null)
+                    loadDataWithBaseURL(appReferer, html, "text/html", "UTF-8", null)
                 }
             },
             update = { webView ->
                 if (webView.tag != videoId) {
                     webView.tag = videoId
-                    webView.loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null)
+                    webView.loadDataWithBaseURL(appReferer, html, "text/html", "UTF-8", null)
                 }
             }
         )
+        TextButton(
+            onClick = {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$videoId"))
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Open in YouTube") }
     } else if (url.isNotBlank()) {
         Text("The saved YouTube link is not valid.", color = MaterialTheme.colorScheme.error)
     }

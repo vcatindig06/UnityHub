@@ -1,0 +1,515 @@
+package com.unityhub.app.data
+
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.from
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.time.Instant
+
+@Serializable
+data class ChurchProfileDto(
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("short_description") val shortDescription: String = "",
+    val bio: String = "",
+    val vision: String = "",
+    val mission: String = "",
+    @SerialName("logo_path") val logoPath: String? = null,
+    val address: String = "",
+    val city: String = "",
+    val region: String = "",
+    val country: String = "",
+    val phone: String = "",
+    @SerialName("public_email") val publicEmail: String = "",
+    @SerialName("website_url") val websiteUrl: String = "",
+    @SerialName("facebook_url") val facebookUrl: String = "",
+    @SerialName("instagram_url") val instagramUrl: String = "",
+    @SerialName("youtube_url") val youtubeUrl: String = "",
+    @SerialName("updated_at") val updatedAt: String = ""
+)
+
+@Serializable
+data class ChurchServiceScheduleDto(
+    val id: String,
+    @SerialName("organization_id") val organizationId: String,
+    val title: String,
+    @SerialName("service_type") val serviceType: String,
+    @SerialName("day_of_week") val dayOfWeek: Int,
+    @SerialName("start_time") val startTime: String,
+    @SerialName("end_time") val endTime: String? = null,
+    @SerialName("time_zone") val timeZone: String,
+    val venue: String,
+    @SerialName("is_active") val isActive: Boolean
+)
+
+@Serializable
+data class ChurchAnnouncementDto(
+    val id: String,
+    @SerialName("organization_id") val organizationId: String,
+    val title: String,
+    val body: String,
+    val audience: String,
+    val status: String,
+    @SerialName("is_pinned") val isPinned: Boolean,
+    @SerialName("publish_at") val publishAt: String? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("created_at") val createdAt: String
+)
+
+@Serializable
+data class MemberAvailabilityBlockDto(
+    val id: String,
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("user_id") val userId: String,
+    val title: String,
+    val status: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+    @SerialName("is_all_day") val isAllDay: Boolean,
+    @SerialName("time_zone") val timeZone: String,
+    val visibility: String
+)
+
+@Serializable
+data class MemberLeaveRequestDto(
+    val id: String,
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("leave_type") val leaveType: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+    @SerialName("is_all_day") val isAllDay: Boolean,
+    @SerialName("time_zone") val timeZone: String,
+    val reason: String,
+    val notes: String,
+    @SerialName("handoff_notes") val handoffNotes: String,
+    val status: String,
+    @SerialName("reviewer_note") val reviewerNote: String = "",
+    @SerialName("reviewed_at") val reviewedAt: String? = null,
+    @SerialName("created_at") val createdAt: String
+)
+
+@Serializable
+data class ChurchEventDto(
+    val id: String,
+    @SerialName("organization_id") val organizationId: String,
+    val title: String,
+    val summary: String,
+    val description: String,
+    val category: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+    @SerialName("time_zone") val timeZone: String,
+    val venue: String,
+    val address: String,
+    @SerialName("meeting_url") val meetingUrl: String,
+    val audience: String,
+    val status: String,
+    @SerialName("organizer_id") val organizerId: String
+)
+
+@Serializable
+data class ChurchEventRsvpDto(
+    val id: String,
+    @SerialName("event_id") val eventId: String,
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("user_id") val userId: String,
+    val response: String,
+    val note: String = ""
+)
+
+@Serializable
+private data class NewAvailabilityBlock(
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("user_id") val userId: String,
+    val title: String,
+    val status: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+    @SerialName("is_all_day") val isAllDay: Boolean,
+    @SerialName("time_zone") val timeZone: String,
+    val visibility: String
+)
+
+@Serializable
+private data class NewLeaveRequest(
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("leave_type") val leaveType: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+    @SerialName("is_all_day") val isAllDay: Boolean,
+    @SerialName("time_zone") val timeZone: String,
+    val reason: String,
+    val notes: String,
+    @SerialName("handoff_notes") val handoffNotes: String
+)
+
+@Serializable
+private data class NewChurchEvent(
+    @SerialName("organization_id") val organizationId: String,
+    val title: String,
+    val summary: String,
+    val description: String,
+    val category: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+    @SerialName("time_zone") val timeZone: String,
+    val venue: String,
+    val address: String,
+    @SerialName("meeting_url") val meetingUrl: String,
+    val audience: String,
+    @SerialName("organizer_id") val organizerId: String
+)
+
+@Serializable
+private data class NewChurchEventRsvp(
+    @SerialName("event_id") val eventId: String,
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("user_id") val userId: String,
+    val response: String,
+    val note: String
+)
+
+@Serializable
+private data class NewChurchProfile(
+    @SerialName("organization_id") val organizationId: String,
+    @SerialName("short_description") val shortDescription: String,
+    val bio: String,
+    val vision: String,
+    val mission: String,
+    val address: String,
+    val city: String,
+    val region: String,
+    val country: String,
+    val phone: String,
+    @SerialName("public_email") val publicEmail: String,
+    @SerialName("website_url") val websiteUrl: String,
+    @SerialName("facebook_url") val facebookUrl: String,
+    @SerialName("instagram_url") val instagramUrl: String,
+    @SerialName("youtube_url") val youtubeUrl: String,
+    @SerialName("created_by") val createdBy: String,
+    @SerialName("updated_by") val updatedBy: String
+)
+
+class CommunityFeatureRepository(private val client: SupabaseClient) {
+    suspend fun loadChurchProfile(organizationId: String): ChurchProfileDto? {
+        require(organizationId.isNotBlank())
+        return client.from("church_profiles").select {
+            filter { eq("organization_id", organizationId) }
+        }.decodeList<ChurchProfileDto>().firstOrNull()
+    }
+
+    suspend fun saveChurchProfile(
+        current: ChurchProfileDto?,
+        organizationId: String,
+        userId: String,
+        shortDescription: String,
+        bio: String,
+        vision: String,
+        mission: String,
+        address: String,
+        city: String,
+        region: String,
+        country: String,
+        phone: String,
+        email: String,
+        website: String,
+        facebook: String,
+        instagram: String,
+        youtube: String
+    ) {
+        require(shortDescription.length <= 280 && bio.length <= 3_000)
+        require(userId.isNotBlank() && organizationId.isNotBlank())
+        val normalizedShort = shortDescription.trim()
+        val normalizedBio = bio.trim()
+        val normalizedAddress = address.trim()
+        val normalizedCity = city.trim()
+        val normalizedRegion = region.trim()
+        val normalizedCountry = country.trim()
+        val normalizedPhone = phone.trim()
+        val normalizedEmail = email.trim()
+        val normalizedWebsite = website.trim()
+        val normalizedFacebook = facebook.trim()
+        val normalizedInstagram = instagram.trim()
+        val normalizedYoutube = youtube.trim()
+
+        if (current == null) {
+            client.from("church_profiles").insert(
+                NewChurchProfile(
+                    organizationId = organizationId,
+                    shortDescription = normalizedShort,
+                    bio = normalizedBio,
+                    vision = vision.trim(),
+                    mission = mission.trim(),
+                    address = normalizedAddress,
+                    city = normalizedCity,
+                    region = normalizedRegion,
+                    country = normalizedCountry,
+                    phone = normalizedPhone,
+                    publicEmail = normalizedEmail,
+                    websiteUrl = normalizedWebsite,
+                    facebookUrl = normalizedFacebook,
+                    instagramUrl = normalizedInstagram,
+                    youtubeUrl = normalizedYoutube,
+                    createdBy = userId,
+                    updatedBy = userId
+                )
+            )
+        } else {
+            client.from("church_profiles").update({
+                set("short_description", normalizedShort)
+                set("bio", normalizedBio)
+                set("vision", vision.trim())
+                set("mission", mission.trim())
+                set("address", normalizedAddress)
+                set("city", normalizedCity)
+                set("region", normalizedRegion)
+                set("country", normalizedCountry)
+                set("phone", normalizedPhone)
+                set("public_email", normalizedEmail)
+                set("website_url", normalizedWebsite)
+                set("facebook_url", normalizedFacebook)
+                set("instagram_url", normalizedInstagram)
+                set("youtube_url", normalizedYoutube)
+                set("updated_by", userId)
+                set("updated_at", Instant.now().toString())
+            }) {
+                filter { eq("organization_id", organizationId) }
+            }
+        }
+    }
+
+    suspend fun loadServiceSchedules(organizationId: String): List<ChurchServiceScheduleDto> =
+        client.from("church_service_schedules").select {
+            filter { eq("organization_id", organizationId); eq("is_active", true) }
+        }.decodeList<ChurchServiceScheduleDto>()
+            .sortedWith(compareBy<ChurchServiceScheduleDto> { it.dayOfWeek }.thenBy { it.startTime })
+
+    suspend fun loadAnnouncements(organizationId: String): List<ChurchAnnouncementDto> =
+        client.from("church_announcements").select {
+            filter { eq("organization_id", organizationId); eq("status", "published") }
+        }.decodeList<ChurchAnnouncementDto>()
+            .sortedWith(compareByDescending<ChurchAnnouncementDto> { it.isPinned }
+                .thenByDescending { it.publishAt ?: it.createdAt })
+
+    suspend fun loadAvailabilityBlocks(
+        organizationId: String,
+        startInclusive: String,
+        endExclusive: String
+    ): List<MemberAvailabilityBlockDto> =
+        client.from("member_availability_blocks").select {
+            filter {
+                eq("organization_id", organizationId)
+                // An interval overlaps the visible month when it starts before
+                // the month ends and ends after the month starts.
+                lt("starts_at", endExclusive)
+                gt("ends_at", startInclusive)
+            }
+        }.decodeList<MemberAvailabilityBlockDto>()
+            .sortedBy { it.startsAt }
+
+    suspend fun createAvailabilityBlock(
+        organizationId: String,
+        userId: String,
+        title: String,
+        status: String,
+        startsAt: String,
+        endsAt: String,
+        allDay: Boolean,
+        timeZone: String,
+        visibility: String
+    ) {
+        require(status in setOf("available", "busy", "unavailable", "tentative"))
+        require(visibility in setOf("private", "leaders", "organization"))
+        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
+            "Enter valid start and end times. The end must be after the start."
+        }
+        require(title.trim().length <= 120)
+        client.from("member_availability_blocks").insert(
+            NewAvailabilityBlock(
+                organizationId, userId, title.trim(), status, startsAt, endsAt,
+                allDay, timeZone, visibility
+            )
+        )
+    }
+
+    suspend fun deleteAvailabilityBlock(organizationId: String, blockId: String, userId: String) {
+        client.from("member_availability_blocks").delete {
+            filter {
+                eq("id", blockId)
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+            }
+        }
+    }
+
+    suspend fun createLeaveRequest(
+        organizationId: String,
+        userId: String,
+        leaveType: String,
+        startsAt: String,
+        endsAt: String,
+        allDay: Boolean,
+        timeZone: String,
+        reason: String,
+        notes: String,
+        handoffNotes: String
+    ) {
+        require(leaveType in setOf("personal", "sick", "family", "travel", "emergency", "other"))
+        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
+            "Enter valid start and end dates. The end must be after the start."
+        }
+        require(reason.trim().isNotEmpty() && reason.trim().length <= 1_000)
+        require(notes.length <= 2_000 && handoffNotes.length <= 1_000)
+        client.from("member_leave_requests").insert(
+            NewLeaveRequest(
+                organizationId, userId, leaveType, startsAt, endsAt, allDay,
+                timeZone, reason.trim(), notes.trim(), handoffNotes.trim()
+            )
+        )
+    }
+
+    suspend fun loadLeaveRequests(organizationId: String, userId: String, leaderView: Boolean): List<MemberLeaveRequestDto> =
+        client.from("member_leave_requests").select {
+            filter {
+                eq("organization_id", organizationId)
+                if (!leaderView) eq("user_id", userId)
+            }
+        }.decodeList<MemberLeaveRequestDto>()
+            .sortedByDescending { it.createdAt }
+
+    suspend fun reviewLeaveRequest(
+        organizationId: String,
+        requestId: String,
+        reviewerId: String,
+        status: String,
+        reviewerNote: String
+    ) {
+        require(status in setOf("approved", "declined", "cancelled"))
+        require(reviewerNote.length <= 1_000)
+        client.from("member_leave_requests").update({
+            set("status", status)
+            set("reviewer_id", reviewerId)
+            set("reviewer_note", reviewerNote.trim())
+            set("reviewed_at", Instant.now().toString())
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("id", requestId)
+                eq("organization_id", organizationId)
+            }
+        }
+    }
+
+    suspend fun loadMyEventRsvps(organizationId: String, userId: String): List<ChurchEventRsvpDto> =
+        client.from("church_event_rsvps").select {
+            filter {
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+            }
+        }.decodeList<ChurchEventRsvpDto>()
+
+    suspend fun createEvent(
+        organizationId: String,
+        userId: String,
+        title: String,
+        summary: String,
+        description: String,
+        category: String,
+        startsAt: String,
+        endsAt: String,
+        timeZone: String,
+        venue: String,
+        address: String,
+        meetingUrl: String,
+        audience: String
+    ) {
+        require(title.trim().isNotEmpty() && title.length <= 180)
+        require(summary.length <= 280 && description.length <= 8_000)
+        require(category.length <= 80)
+        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
+            "Enter valid event times. The end must be after the start."
+        }
+        require(audience in setOf("organization", "leaders"))
+        client.from("church_events").insert(
+            NewChurchEvent(
+                organizationId = organizationId,
+                title = title.trim(),
+                summary = summary.trim(),
+                description = description.trim(),
+                category = category.trim(),
+                startsAt = startsAt,
+                endsAt = endsAt,
+                timeZone = timeZone,
+                venue = venue.trim(),
+                address = address.trim(),
+                meetingUrl = meetingUrl.trim(),
+                audience = audience,
+                organizerId = userId
+            )
+        )
+    }
+
+    suspend fun updateEventStatus(organizationId: String, eventId: String, status: String) {
+        require(status in setOf("draft", "published", "completed", "cancelled", "archived"))
+        client.from("church_events").update({
+            set("status", status)
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("id", eventId)
+                eq("organization_id", organizationId)
+            }
+        }
+    }
+
+    suspend fun loadEvents(organizationId: String): List<ChurchEventDto> =
+        client.from("church_events").select {
+            filter { eq("organization_id", organizationId) }
+        }.decodeList<ChurchEventDto>()
+            .sortedBy { it.startsAt }
+
+    suspend fun loadEventRsvps(organizationId: String, eventId: String): List<ChurchEventRsvpDto> =
+        client.from("church_event_rsvps").select {
+            filter {
+                eq("organization_id", organizationId)
+                eq("event_id", eventId)
+            }
+        }.decodeList<ChurchEventRsvpDto>()
+
+    suspend fun saveEventRsvp(
+        organizationId: String,
+        eventId: String,
+        userId: String,
+        response: String,
+        note: String = ""
+    ) {
+        require(response in setOf("going", "maybe", "not_going"))
+        require(note.length <= 300)
+        val existing = client.from("church_event_rsvps").select {
+            filter {
+                eq("event_id", eventId)
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+            }
+        }.decodeList<ChurchEventRsvpDto>().firstOrNull()
+
+        if (existing == null) {
+            client.from("church_event_rsvps").insert(
+                NewChurchEventRsvp(eventId, organizationId, userId, response, note.trim())
+            )
+        } else {
+            client.from("church_event_rsvps").update({
+                set("response", response)
+                set("note", note.trim())
+                set("updated_at", Instant.now().toString())
+            }) {
+                filter {
+                    eq("id", existing.id)
+                    eq("organization_id", organizationId)
+                    eq("user_id", userId)
+                }
+            }
+        }
+    }
+}

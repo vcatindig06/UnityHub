@@ -1,0 +1,340 @@
+# UnityHub Product Change Checklist
+
+> Canonical backlog for the product changes requested on 2026-12-01. Keep this file updated across milestones and PRs. Check an item only after implementation, automated validation, and any required database/security verification are complete. Physical-device checks remain open until performed on a real device.
+
+## Status key
+
+- [ ] Not started
+- [~] In progress / implemented but awaiting validation
+- [x] Complete and validated
+- [!] Blocked or needs a decision
+
+## Product-wide implementation rules
+
+- [ ] Preserve existing organization scoping, Supabase Row Level Security (RLS), role enforcement, offline caches, queued responses, notification delivery, deep links, and Android back behavior.
+- [ ] Reuse UnityHub's UI/UX component library, butter-cream / forest-green / terracotta / muted-gold theme, Material 3 typography, spacing, shapes, and light/dark palettes.
+- [ ] Prefer task-focused screens over decorative cards, unnecessary helper copy, emoji, or duplicated actions.
+- [ ] Add loading, empty, error, success, offline, permission-denied, and retry states appropriate to each workflow.
+- [ ] Make status understandable by text and shape/icon as well as color; keep touch targets at least 48 dp wherever practical.
+- [ ] Support screen readers, 1.3x–2.0x font scale, compact phones, keyboard/IME, system back, and state restoration.
+- [ ] Add unit tests for domain rules, repository tests for data boundaries, Compose UI tests for interactions, and RLS tests/SQL verification for server authorization.
+- [ ] Do not ship mock church, member, availability, calendar, or event data as if it were real.
+- [ ] Keep this checklist as the canonical product scope; record implementation PRs, migrations, and validation evidence in the milestone notes.
+
+---
+
+## 1. Community — My Church
+
+### Entry points and visibility
+- [ ] Add **My Church** as a Community destination without consuming a core bottom-navigation slot.
+- [ ] Show a concise church summary on Home: church name, short description, next service day/time, and one primary open-details action.
+- [ ] Keep the Home summary compact and hide fields that are not configured; do not show placeholder values.
+- [ ] Allow members to view church details while restricting edits to authorized church administrators/leaders.
+
+### Church profile and details
+- [ ] Church name, logo/cover image, concise bio, full description, denomination/tradition (optional), and founding year (optional).
+- [ ] Address, city/region, map link, primary phone, email, website, and social links.
+- [ ] Primary service schedule with day, start/end time, timezone, venue, and service type; support multiple service schedules.
+- [ ] Contact persons with name, role, and contact method; expose private contacts only to permitted roles.
+- [ ] Church vision/mission, pastoral/team leadership, ministry groups, and membership guidelines where configured.
+- [ ] Link church events, upcoming services, announcements, members, and shared resources from one details screen.
+- [ ] Add edit/create form validation, image/file limits, preview, upload progress, retry, and destructive confirmation.
+- [ ] Preserve compatibility with existing organization records; use the existing organization as the church/workspace identity unless a verified product requirement proves otherwise.
+
+### Members and announcements
+- [ ] Show an organization-scoped member directory with search and ministry/role filters.
+- [ ] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules.
+- [ ] Link to existing member profiles; do not duplicate profile data.
+- [ ] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment.
+- [ ] Provide draft/published/archived states and read/unread state where useful.
+- [ ] Notify only the intended organization/audience through the existing in-app/push notification pipeline.
+- [ ] Keep announcement authoring and moderation behind server-enforced roles.
+
+---
+
+## 2. Community — My Availability
+
+### Availability calendar
+- [ ] Add **My Availability** as a Community destination.
+- [ ] Provide month, week, and agenda/list views with previous/next/today controls.
+- [ ] Show the signed-in member's availability and other organization members' availability according to privacy settings and role permissions.
+- [ ] Use distinct, accessible states: Available, Busy, Unavailable, Tentative, and Not set.
+- [ ] Support all-day and time-range blocks, timezone display, recurring weekly patterns, and one-off exceptions.
+- [ ] Support conflicts/overlaps with service assignments, rehearsals, church events, personal busy blocks, and leave requests.
+- [ ] Let a user create, edit, and remove their own availability blocks; do not permit users to alter another member's private blocks.
+- [ ] Add filters for ministry, member, availability state, and date range; show a clear legend and no-results state.
+- [ ] Allow a user to choose visibility: private to self/leaders, visible to leaders, or visible to organization members; enforce visibility in RLS, not only in Compose.
+- [ ] Respect offline read snapshots and clearly indicate when calendar data is stale or not synced.
+- [x] Query availability blocks by interval overlap, including blocks that began before the visible month and continue into it.
+- [x] Render multi-day blocks on every local calendar day they overlap; treat end timestamps as exclusive so midnight boundaries do not create an extra day.
+- [x] Use distinct daily labels for a block's start, continuation, and end days rather than repeating the original start time on every date.
+- [x] Validate Community date ranges as actual instants rather than lexicographically comparing timestamp strings with different offsets.
+
+### Leave / absence request form
+- [ ] Build a comprehensive leave request form with leave type, start date, end date, full-day/partial-day, start/end time when partial, and timezone.
+- [ ] Require a concise reason/excuse; support optional notes, emergency contact, and attachment when genuinely needed.
+- [ ] Allow the member to identify affected services, rehearsals, or assigned ministry roles.
+- [ ] Include handoff/coverage suggestion and optional replacement recommendation.
+- [ ] Show an impact summary before submission: affected commitments, dates, and response/coverage status.
+- [ ] Provide Submit, Save draft, Edit, Withdraw/Cancel, and View history actions according to request state.
+- [ ] Support Pending, Approved, Declined, Withdrawn, and Cancelled states with reviewer, decision time, and optional reviewer note.
+- [ ] Notify the member and permitted leaders when the request is submitted or decided.
+- [ ] Prevent conflicting/duplicate leave requests and preserve the form after validation or network errors.
+- [ ] Define approval roles, cancellation rules, edit-after-submit rules, and offline behavior before enabling writes.
+- [ ] Never automatically decline service assignments or remove a member from a rehearsal without an explicit, authorized workflow.
+
+### Availability insights
+- [ ] Show availability totals and response coverage for a selected period.
+- [ ] Help leaders identify unfilled roles and conflicts without exposing private reasons.
+- [ ] Keep private leave reasons visible only to the member and authorized reviewers.
+
+---
+
+## 3. Community — Events
+
+### Event discovery and lifecycle
+- [ ] Add **Events** as a Community destination.
+- [ ] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters.
+- [ ] Add month calendar and agenda/list views; keep list as the default entry view.
+- [ ] Event details: title, summary, full description, banner/thumbnail, category, start/end date and time, timezone, venue/address, map link, online meeting URL, organizer, audience, and capacity.
+- [ ] Support RSVP states: Going, Maybe, Not going, and Not responded.
+- [ ] Show attendee list/count according to event visibility; include waitlist/capacity behavior if capacity is enabled.
+- [ ] Add reminders and in-app/push notification deep links.
+- [ ] Support event create/edit/publish/cancel/archive with role-aware controls and confirmation.
+- [ ] Support recurring events only after recurrence editing/deletion semantics are defined.
+- [ ] Link events to relevant church announcements, service plans, rehearsals, ministries, and shared files where useful.
+- [ ] Support optional attendance/check-in for events with organizer-authorized records.
+- [ ] Define who may see private, ministry-only, or organization-wide events and enforce this on the backend.
+- [ ] Include loading, empty, error, offline, permission, RSVP success, and cancelled-event states.
+
+---
+
+## 4. App launch and splash
+
+- [ ] Use AndroidX SplashScreen compat API for a consistent launch on Android 8.0+ and Android 12+.
+- [ ] Use a branded UnityHub animated vector icon in the forest-green / cream visual system.
+- [ ] Keep the launch animation short, purposeful, and non-blocking; do not add arbitrary delay to app startup.
+- [ ] Add an in-app Compose loading transition for session restoration with subtle motion, progress semantics, and reduced-motion behavior.
+- [ ] Ensure startup continues correctly into auth, password recovery, push deep links, session restoration, and offline states.
+- [ ] Validate on Android 8, Android 12+, light/dark appearance, and cold/warm start.
+
+---
+
+## 5. Songs
+
+### ChordPro chart layout
+- [ ] Fix congested Intro chord rows where chord positions overlap or are adjacent, ensuring a readable minimum gap without breaking lyric alignment for normal chord rows.
+- [ ] Preserve original ChordPro text, chord positions, transposition, bounded parsing, section handling, and offline chart rendering.
+- [ ] Add regression tests for overlapping Intro chord positions, slash chords, adjacent chords, long rows, and normal aligned rows.
+
+### Practice Mode
+- [ ] Make Practice Mode a dedicated full-screen page/navigation destination, not a small modal dialog.
+- [ ] Retain song context and show the same song's title, artist, chords/lyrics, performance settings, section navigation, BPM, and reference song controls.
+- [ ] Keep navigation back to the exact viewed chart and preserve relevant transpose/text-size/scroll state.
+- [ ] Add a real-time metronome that ticks at the selected BPM while the mode is playing.
+- [ ] Preserve tap tempo and add start/stop, beat pulse, time signature/accent behavior, and accessible controls.
+- [ ] Schedule ticks from a stable audio clock rather than delay-based UI recomposition; handle tempo changes, lifecycle pause, and audio-focus behavior.
+- [ ] Make metronome volume/tone configurable or muted; honor silent/vibration options where supported.
+- [ ] Keep reference audio playback, seeking, A/B loop, and YouTube reference controls visible within Practice Mode.
+- [ ] Fix the YouTube embedded-player error 152-4 with verified player configuration, privacy/referrer behavior, and a clear external-open fallback.
+- [ ] Never display a fake player success state when the official embed cannot play; explain the fallback without losing the reference URL.
+- [ ] Add tests for tempo bounds, beat interval calculations, tap-tempo smoothing, start/stop lifecycle, and YouTube URL validation.
+
+### PDF printing
+- [ ] Change Export PDF to open Android's native print flow and print preview first.
+- [ ] Let users choose print destination, printer, page range, and Save as PDF from the system UI.
+- [ ] Preserve chart metadata, chords, lyrics, page breaks, readability, and current transposition when printing.
+- [ ] Handle printer unavailable, print cancellation, and document generation errors without silently opening a save-file picker.
+
+### Song bookmarks
+- [ ] Replace visible Favorites/star language and star controls with a **Bookmark** icon and Bookmarks filter.
+- [ ] Retain each member's existing saved-song records and organization/user scoping; no destructive data migration solely for a display rename.
+- [ ] Add accessible selected/unselected semantics and clear success/failure feedback.
+
+---
+
+## 6. Setlists
+
+### Library filters and actions
+- [ ] Provide custom filters based on useful library behavior: All, Bookmarked, Recently updated, and song-count ranges (with additional filters only where useful).
+- [ ] Remove the With cover / No cover and other cover-presence filters.
+- [ ] Keep setlist search and meaningful sorting (recently updated, name, song count).
+- [ ] Move Add/Change cover, Edit, Delete, and Duplicate actions to the setlist library card/row.
+- [ ] Show those actions as labeled icon buttons with content descriptions/tooltips and minimum touch targets.
+- [ ] Keep destructive delete behind a confirmation dialog.
+- [ ] Reduce or remove management actions from the viewed setlist detail screen; keep the song-reading/playing task primary.
+
+### Reordering interaction
+- [ ] Remove the separate move/drag icon from the left of song name and order number.
+- [ ] Make the complete song row/bubble the long-press drag target while keeping song open and trailing actions independently usable.
+- [ ] Provide clear pressed/dragged/drop-target states and smooth spring-based placement animation; avoid constant hover motion or robotic easing.
+- [ ] Add semantic reorder actions for TalkBack/keyboard users.
+- [ ] Keep stable lazy-list keys, save order only after a valid move, and restore the previous order if persistence fails.
+- [ ] Verify drag gestures do not conflict with vertical scrolling, row click, overflow actions, or system back.
+
+---
+
+## 7. Services and rehearsals
+
+- [ ] Make **List** the default view for Services and Rehearsals; keep Month/Week available as alternate views.
+- [ ] In month and week calendars, distinguish Draft, Published/Scheduled, Completed, and Cancelled services using compact status markers/chips or stacked semantic dots with a visible legend.
+- [ ] Apply consistent status semantics to rehearsals (Scheduled, Completed, Cancelled) with a visible legend.
+- [ ] Do not encode status by color alone; show labels in selected-day cards and accessible descriptions on date cells.
+- [ ] Use a muted amber/yellow warning token for **Awaiting** assignment/response counts and chips in summaries and lists.
+- [ ] Keep Confirmed/Available and Declined/Unavailable distinct and consistent across summary, calendar, and detail views.
+- [ ] Preserve search, status filters, date selection, offline snapshots, and navigation behavior.
+- [ ] Add UI tests for default List view, calendar status markers/legends, awaiting color semantics, and selected-day descriptions.
+
+---
+
+## 8. Legal & Policies
+
+### License and repository notices
+- [ ] Adopt Apache License 2.0 for UnityHub source code, unless a dependency or ownership review identifies a conflict.
+- [ ] Add the complete canonical LICENSE text at repository root and a project NOTICE file for required attribution.
+- [ ] Clarify that UnityHub name, logo, and other trademarks are not granted for use as endorsements merely by the code license.
+- [ ] Preserve third-party dependency licenses and notices; do not claim that all dependencies are Apache-2.0.
+- [ ] Add a maintained Open Source Notices page listing first-party direct dependencies and their licenses, with a process for updating/transitive notices from the resolved dependency graph.
+
+### In-app Legal & Policies
+- [ ] Add a Legal & Policies section reachable from Account/Profile settings.
+- [ ] Add in-app License, Terms of Service, and Open-source Notices screens.
+- [ ] Terms must explain accounts, organization membership, user content, acceptable use, team/admin responsibility, availability/event accuracy, notifications, third-party services, suspension/termination, disclaimers, and contact/support route.
+- [ ] Make Terms distinguishable from the source-code license and avoid claiming UnityHub owns church/member content.
+- [ ] Provide a version/date for Terms and a process for users to review material changes.
+- [ ] Ensure legal copy is reviewed for the operating jurisdiction and the actual service practices before production release.
+
+---
+
+## 9. UI/UX component library additions required by this roadmap
+
+- [ ] Church header/profile card with logo, concise identity, service schedule, contacts, and optional map/link actions.
+- [ ] Home church summary card that suppresses unconfigured fields.
+- [ ] Announcement card, pinned/expired state, audience label, and attachment preview.
+- [ ] Event card, event date/time block, RSVP state selector, attendee summary, and event status chip.
+- [ ] Shared month/week/agenda calendar primitives with date selection, status marks, day overflow, legend, timezone, and accessible descriptions.
+- [ ] Availability-state chip, availability block editor, recurring schedule selector, and conflict indicator.
+- [ ] Leave request form sections, date-range/time-range inputs, reason field, attachment picker, impact summary, and approval timeline.
+- [ ] Shared warning/amber semantic token for Awaiting/Pending state, applied consistently in both themes.
+- [ ] Practice transport controls, metronome beat/pulse indicator, tap-tempo control, reference-media player, and loop range selector.
+- [ ] Print preview action state and document-generation progress/error feedback.
+- [ ] Bookmark icon button with selected/unselected semantics.
+- [ ] Setlist library overflow icon menu and long-press reorder row with drag/drop semantics.
+- [ ] Shared motion tokens for enter/exit, pressed, selection, reorder, and reduced-motion behavior.
+- [ ] Legal document viewer with clear title, version/date, readable long-form layout, and external-link handling.
+
+---
+
+## 10. Delivery milestones and evidence
+
+| Milestone | Scope | Status | PR / evidence |
+|---|---|---|---|
+| M0 — Request baseline | Canonical product checklist and UI/UX library mapping | Complete in PR #74 | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M1 — UI foundation + launch | Reusable roadmap components, amber Awaiting semantic, native animated splash | Implemented; combined Android CI passed; device motion/accessibility QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M2 — Service/calendar polish | List-first default and status-coded service/rehearsal calendars | Implemented; combined Android CI passed; physical-device calendar QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M3 — Song chart & bookmarks | Intro chord spacing, bookmark UI, Android print preview | Implemented; combined Android CI passed; physical print-preview QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M4 — Dedicated Practice Mode | Full-screen practice, stable metronome, reference audio/YouTube fix | Implemented; combined Android CI passed; physical audio/YouTube QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M5 — Setlist interaction | Library action placement, custom filters, long-press reorder, whole-row open | Implemented; combined Android CI passed; physical drag/tap QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M6 — My Church | Church profile, Home summary, members, services, announcements | UI/repository implementation complete; migration not deployed; staging RLS validation pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M7 — My Availability | Calendar blocks, privacy, leave requests, approvals | UI/repository implementation complete; migration not deployed; staging RLS validation pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M8 — Events | Event lifecycle, calendar/list, RSVP, reminders, attendance | Core event and RSVP flow implemented in PR #74; reminder/attendance enhancements remain follow-up QA | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M9 — Legal & Policies | Apache-2.0, Terms, Notice, in-app legal viewer | Implemented in PR #74; Terms remain a legal-review draft | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M10 — Release QA | RLS review, migration verification, accessibility, physical-device QA, debug artifact, legal review | **Release held by product owner.** Staging RLS and physical-device QA remain blocked; no production migration | [QA notes](RELEASE_QA_NOTES.md) |
+| M11 — Community calendar correctness | Multi-day availability, month-edge overlap, exclusive-end date semantics, timezone-safe validation | Implemented with automated regression tests; Android CI passed | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M12 — Community offline read reliability | Account-scoped church, public-event and personal-availability snapshots; cache expiry; stale-data labels; safe online-only writes and RSVP reconciliation | Implemented; combined Android CI run #777 passed; physical-device offline/reconnect QA pending | [Offline behavior](OFFLINE_RESPONSES.md) |
+
+### Milestone notes
+
+- 2026-12-01 — Request recorded from the product owner. Existing UnityHub features and data must be preserved. Splash implementation follows AndroidX SplashScreen guidance and uses the existing brand mark/palette. My Church, Availability, and Events require organization-scoped data contracts and RLS review before production writes are enabled.
+- 2026-12-01 — PR #74 (`feat/community-roadmap-ui-library-splash`) fixes the initial Compose compiler errors and passes GitHub Actions run [46629950390](https://github.com/vcatindig06/UnityHub/actions/runs/46629950390), including unit tests, debug APK assembly, and workspace navigation Compose emulator tests. PR #74 remains open and the SQL migration is not deployed to production.
+- 2026-12-01 — Full-screen Practice, BPM metronome, Android native print adapter, app-ID YouTube Referer configuration, and whole-row setlist tap behavior have been consolidated into PR #74. The next workflow run must validate the combined branch; test YouTube embeds on a physical device with both embeddable and restricted videos.
+- Status rule: implementation in a review branch is not the same as production release. Keep release QA open until PR #74 is merged, database migration/RLS are applied and verified in the intended environment, and a physical-device regression pass is complete. Terms remain a review draft until counsel confirms the final operating-jurisdiction copy.
+
+- 2026-12-01 — YouTube WebView identity was refined using the official app-ID Referer guidance: the WebView base URL now uses `https://{applicationId}/` (from `Context.packageName`), and the IFrame API `origin` uses that same app origin. An `origin` query parameter alone is not a substitute for the HTTP Referer.
+- 2026-12-01 — The app's splash implementation was informed by open-source AndroidX/Compose samples: [kibotu/androidx-splashscreen-compose](https://github.com/kibotu/androidx-splashscreen-compose) and [js-bhavyansh/SplashScreen](https://github.com/js-bhavyansh/SplashScreen). These are implementation/design references, not copied runtime dependencies.
+- 2026-12-01 — M11 fixes Community availability interval overlap so blocks crossing the visible month's boundary are returned and rendered on every local date they cover. Daily summaries distinguish start/continuation/end segments. Leave-request summaries convert exclusive database end timestamps to inclusive displayed dates in the request's stored timezone. Availability, leave, and event date validation compares parsed instants, not timestamp text. Regression tests cover timezone offsets, multi-day blocks, month edges, midnight boundaries, segment labels, and malformed ranges. Production release and migration remain on hold.
+- 2026-12-01 — M12 adds a seven-day, account-and-organization-scoped My Church read snapshot for church profile, active service schedules and published announcements. Cached content is labeled with its last refresh time and retained if the network refresh fails. Personal leave requests, member availability and RSVP notes are excluded; cached content does not enable offline writes.
+
+
+### 2026-12-01 — Combined Android CI and staging gate
+- [x] Combined PR #74 Android workflow passed: [run 46631580812](https://github.com/vcatindig06/UnityHub/actions/runs/46631580812).
+- [x] Unit tests and debug APK assembly passed.
+- [x] Workspace navigation Compose UI tests passed on the Android emulator.
+- [x] Debug APK artifact `unityhub-debug-apk` uploaded to the workflow run.
+- [ ] Run behavioral pgTAP tests for community RLS on an isolated Supabase development branch (awaiting owner approval for branch compute cost).
+- [ ] Run the new community migration in staging; do not apply it to production as part of this milestone.
+- [ ] Verify splash, YouTube 152-4 behavior, audible metronome timing, PrintManager preview, availability, event RSVP, and setlist drag/tap on a physical Android device.
+- [ ] Complete final legal review and the resolved/transitive open-source notice inventory.
+
+See [docs/RELEASE_QA_NOTES.md](RELEASE_QA_NOTES.md) for the production database snapshot, advisor findings, and staging approval requirement.
+
+
+- 2026-12-01 — M12 Events slice: added a seven-day user-and-organization-scoped read snapshot for published organization-wide events only. Drafts, leader-only events, cancelled/archived events, and RSVP records are excluded. Events remain visible from cache while refreshing and are labeled with the last successful refresh time. RSVP writes remain online-only; after an interrupted write, the app re-reads the user's RSVP to reconcile whether the server committed it before reporting failure. Added cache-boundary unit tests; the combined Android CI run #777 passed. Release remains held.
+
+
+- 2026-12-01 — M12 Availability slice: added a seven-day snapshot scoped to the signed-in user, organization, and displayed month. The cache stores only blocks owned by the signed-in user; team-member availability, member names, leave requests, reasons, handoff notes, and reviewer notes are excluded. Offline UI labels the copy and explains which information requires a connection. Availability changes and leave actions remain online-only. Automated cache privacy tests added; combined Android CI run #777 passed.
+
+
+| M13 — Community authorization regression guardrails | pgTAP assertions for RLS enablement, grants, membership scoping, audience/lifecycle checks, owner-only writes, reviewer identity, and cross-organization row movement | 17 policy-expression assertions added (44 total); requires isolated staging execution; no production migration | [Community RLS tests](../supabase/tests/community_rls.test.sql) |
+
+### M13 — Community authorization regression guardrails
+
+- 2026-12-01 — Added 17 pgTAP policy-expression regression assertions on top of the existing schema/RLS/grant checks. Coverage now checks that the actual catalog predicates retain authenticated membership and organization scope; visibility and lifecycle rules for announcements/events; self-owned availability and RSVP writes; pending-only leave creation/withdrawal; reviewer identity checks; and leader-only management of church profiles and schedules. These are policy-definition guards, not proof of live row-level behavior. They must be executed against the migration in an isolated staging database with multiple authenticated identities before release. No production schema was changed.
+- 2026-12-01 — M12 combined Android CI validated on run [46640505314](https://github.com/vcatindig06/UnityHub/actions/runs/46640505314) at PR head `5778448bfe8be579cf1d9fb71e5742456e5aa3c4`; unit tests, debug APK assembly, workspace navigation Compose emulator tests, and artifact upload passed. Debug artifact: [unityhub-debug-apk](https://api.github.com/repos/vcatindig06/UnityHub/actions/artifacts/15484498713/zip). Release remains held.
+
+
+| M14 — Test-build provenance | Embed source branch, commit, workflow run, and build channel in debug APKs; show provenance in Account → About; document safe PR artifact installation | Implemented in PR #74; Android CI run #777 passed | [Build workflow](../.github/workflows/android-build.yml) |
+
+### M14 — Test-build provenance
+
+- 2026-12-01 — Added non-secret build provenance fields to debug APKs. GitHub Actions passes the PR source SHA/ref and run number into Gradle; Account → About exposes them only in debug builds. The screen explicitly explains that PR artifacts are not published to the normal in-app update channel. Added a documented artifact-install and signing-mismatch safety procedure. No app version bump, update publication, production migration, or PR merge was performed.
+
+
+| M15 — Isolated in-app test update channel | Separate Supabase Storage bucket for PR builds, monotonic test version codes, build-channel-aware manifest lookup, cache-busted manifest checks, and verified in-app updates between PR commits | Implemented in PR #74; isolated test-channel publication verified by Android CI run #777; on-device update test pending | [Update workflow](../.github/workflows/android-build.yml) |
+
+### M15 — Isolated in-app test update channel
+
+- 2026-12-01 — Added a test-only update channel using `unityhub-updates-test`; stable installations continue to read only `unityhub-updates`. PR builds use version codes derived from the CI run number (100000 + run number) and version names suffixed with the run number, ensuring each test build is newer than the prior test build without changing the production version. The test publisher uploads the signed APK first and the cache-limited manifest last, then fetches the manifest back and verifies its version. The Android client selects the bucket from a non-secret BuildConfig channel and cache-busts manifest reads. The persistent signing key is present in the latest PR build; the Supabase publisher secret and isolated test-bucket upload were verified by Android CI run #777. On-device update discovery/installation remains pending. No production manifest or SQL migration is changed.
+
+
+### 2026-12-01 — PR #74 combined validation refresh (head 907d64e)
+
+- [x] Latest PR head: `907d64ebe14d67f6a2a1d20e2c7c41331eaecd58` (115 commits ahead of `main`, 0 behind at validation time).
+- [x] GitHub Actions Android workflow run [46648387519](https://github.com/vcatindig06/UnityHub/actions/runs/46648387519) completed successfully.
+- [x] `testDebugUnitTest`, `assembleDebug`, workspace navigation Compose UI emulator tests, and debug artifact upload passed.
+- [x] Isolated PR test update published successfully as `0.71.0-test.777` to the `unityhub-updates-test` bucket; stable `unityhub-updates` publication was skipped as intended.
+- [x] Debug APK artifact `unityhub-debug-apk` uploaded (28,341,850 bytes; ZIP SHA-256 `7c2e491ad3b08ce2eedcc92bc308f18ec89965b9d142466e4f86982419e690d5`).
+- [ ] Run Community migration and pgTAP against an isolated staging branch. Supabase quoted branch compute at US$0.01344/hour; branch creation requires explicit owner cost approval. Production migration remains prohibited in this validation milestone.
+- [ ] Run multi-identity behavioral RLS tests and staging advisors.
+- [ ] Complete physical Android device checks (splash, metronome, YouTube, print preview, Community flows, offline/reconnect, accessibility, and setlist gestures).
+- [ ] Complete resolved/transitive dependency license inventory and jurisdiction-specific Terms review.
+- [ ] Exercise the in-app test updater on a physical device after installing the signed PR bootstrap APK.
+
+The Android workflow run cited above validates the earlier head only. The zero-cost SQL harness and follow-up Practice Mode fixes are newer changes and still require a fresh passing CI run. PR #74 remains a draft and release QA remains open until the outstanding database, physical-device, license, legal, and updater checks are complete. No production database migration or stable update publication was performed.
+
+
+| M16 — Zero-cost Community database validation | Run the Community migration and pgTAP suite in an ephemeral Supabase-compatible PostgreSQL service inside the existing Android PR workflow; do not create a paid Supabase branch or touch production | Implemented in PR #74; first harness attempt exposed an unrelated historical push-notification migration dependency and was corrected to apply only the Community migration; integrated workflow result pending | [Android workflow](../.github/workflows/android-build.yml) |
+
+### M16 — Zero-cost Community database validation
+
+- 2026-12-01 — Supabase development branches would incur hourly compute charges, so the staging approach was replaced with an ephemeral PostgreSQL service in GitHub Actions. The first run correctly failed before Community migration execution because the harness replayed an unrelated historical FCM migration that expects the existing `public.notifications` table. The workflow now applies only the Community migration to a clean, explicitly bootstrapped baseline and runs the Community pgTAP suite. The SQL job was consolidated into the already-existing Android PR workflow to avoid duplicate CI jobs and unnecessary Actions minutes. This remains a disposable PostgreSQL compatibility test, not a hosted Supabase advisor run or proof of production-equivalent auth behavior. Latest execution is still pending; do not mark database validation complete until that job passes.
+
+| M17 — Song & Practice Mode QA | Strengthen tempo and YouTube URL tests; ensure metronome has visible start/stop controls, beat feedback, and never auto-resumes after process restoration | Code review found and fixed missing metronome UI; added edge-case unit tests and a device QA checklist; latest PR CI/device validation pending | [Song Practice QA](SONG_PRACTICE_QA.md) |
+
+### M17 — Song & Practice Mode QA
+
+- 2026-12-01 — Practice Mode contained a BPM timing engine and lifecycle stop logic but exposed no user-facing metronome transport. Added Start/Stop controls and a beat counter, preserved an always-available Stop action, displayed a clear unavailable-audio state, and changed playback state from saveable to transient so Android process restoration cannot unexpectedly restart audio. Expanded tests for supported YouTube URL variants/lookalike hosts, tap-tempo interval boundaries, and BPM clamping. Added a physical-device QA checklist for metronome timing, audio loop, YouTube playback, and PrintManager. The latest code changes still require a fresh passing Android CI run and physical-device checks. Release remains held.
+
+
+| M18 — Setlist & Services QA | Validate drag/drop rollback, setlist filters/actions, service status consistency, calendar navigation, rehearsal role behavior, and offline safety | Found and fixed optimistic reorder rollback and Completed status-tone inconsistency; added device QA checklist; latest Android CI and physical-device checks pending | [Setlist & Services QA](SETLIST_SERVICES_QA.md) |
+
+### M18 — Setlist & Services QA
+
+- 2026-12-01 — Code review found that setlist drag reorder updated the visible list optimistically but left the reordered list on screen if the repository write failed. The row now restores the pre-drag, server-confirmed order before reporting the error. Completed service status previously used Success in list cards but Warning in the calendar card/marker; these semantics are now consistent. Added a dedicated setlist/services device QA checklist covering drag/drop, role access, filters, status colors, calendar navigation, offline safety, rehearsal linking, Back behavior, and accessibility. Latest Android build validation and physical-device checks remain pending.
+
+
+| M19 — Community behavioral authorization | Exercise Community RLS as authenticated admin, team member, and non-member identities in the zero-cost disposable PostgreSQL job | Added 19 behavioral assertions; corrected pgTAP dollar quoting and added a follow-up migration revoking PUBLIC/anon table privileges after CI exposed inherited anonymous grants; rerun pending | [Community Authorization QA](COMMUNITY_AUTHORIZATION_QA.md) |
+
+### M19 — Community behavioral authorization
+
+- 2026-12-01 — The original 44 pgTAP checks verified RLS enablement, grants, and key policy expressions, but did not execute requests as different authenticated users. Added a separate 19-assertion behavioral suite. It seeds two organizations and multiple identities, switches to the actual `authenticated` database role with distinct JWT subject claims, and checks both allowed and denied reads/writes for members, administrators, and a non-member. The existing disposable PostgreSQL workflow now applies a follow-up grant-hardening migration, then runs the structural and behavioral suites. The first execution exposed an SQL dollar-quoting defect in the new test and three real anonymous table-grant leaks in the structural checks; both are addressed in the PR branch and require a fresh passing CI run before Community authorization is considered validated. It still does not replace hosted Supabase advisors, Storage policy checks, or real-device/session tests.

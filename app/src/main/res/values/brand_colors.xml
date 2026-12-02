@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="unityhub_icon_background">#193B2B</color>
+    <color name="unityhub_splash_background">#FFF9EF</color>
 </resources>

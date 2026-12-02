@@ -39,3 +39,28 @@ Signing out clears the current user's queued service and rehearsal responses, ca
 WorkManager requires a validated network connection and retries temporary upload or download failures. The worker submits queued service and rehearsal responses before refreshing songs, service plans, setlists, assignments, rehearsals, and rehearsal rosters.
 
 Offline response status is local until the server accepts it. If access or the underlying assignment changes before synchronization, UnityHub discards the stale response rather than replaying it later. Offline song editing, service-plan editing, assignment creation/removal, rehearsal management, attendance recording, member administration, and other writes are not enabled.
+
+
+## Community church read-only snapshot
+
+The My Church screen keeps a local snapshot of the church profile, active service schedules, and published announcements after a successful online load. The snapshot is scoped to both the authenticated user ID and organization ID, and is accepted for offline display for up to seven days. A snapshot older than that, with a missing timestamp, implausible future timestamp, mismatched account, or mismatched organization is rejected.
+
+When a valid snapshot is available, the screen can render it immediately while attempting a fresh Supabase read. If refresh fails, the screen keeps the saved content visible and labels it as an offline copy with its last-updated time. A successful refresh replaces the snapshot and clears the offline-copy state.
+
+This first Community cache deliberately excludes leave requests, member availability blocks, and RSVP notes because those can contain sensitive personal information. Offline editing, event RSVP submission, church-profile changes, and administrative actions remain online-only; cached data is never treated as authorization to write.
+
+
+## Community events read-only snapshot and RSVP recovery
+
+The Events screen stores a read-only snapshot of events that are both **Published** and **organization-wide**. The snapshot is scoped to the signed-in user and organization, expires after seven days, and is labeled with its last successful refresh time. It can be displayed immediately while the screen attempts to refresh from Supabase.
+
+The cache deliberately excludes drafts, leader-only/restricted-audience events, cancelled or archived events, and all RSVP rows. This prevents a previously authorized leader-only event or draft from being exposed later through a member's offline cache. Event creation, publication, cancellation, archive actions, and RSVP changes remain online-only.
+
+An RSVP selection is reflected in the UI only after Supabase confirms the write. If the write request fails or its response is interrupted, the app re-reads the signed-in user's RSVP rows for that organization and checks whether the requested response actually reached the server. If confirmed, the UI displays a success state; otherwise, the previous selection remains and the user receives a retryable error. No RSVP is queued or replayed offline, and RSVP notes are never stored in the events snapshot.
+
+
+## Community availability privacy-safe offline view
+
+The My Availability screen stores a seven-day, user-, organization-, and month-scoped snapshot of the signed-in member's own availability blocks. The cache filters every record by the authenticated user ID before saving, including blocks marked private. It never caches other members' availability, member names, leave requests, leave reasons, handoff notes, or reviewer notes.
+
+When the network is unavailable, the screen can show the user's own saved availability with an explicit offline-copy timestamp. It explains that team availability and leave requests require a connection. Creating/removing availability, submitting/reviewing leave, and viewing other members' schedules remain online-only. A cached record is display-only and never grants permission to write.

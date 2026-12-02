@@ -23,6 +23,13 @@ class AppUpdateRulesTest {
     )
 
     @Test
+    fun updateBucketIsIsolatedByBuildChannel() {
+        assertEquals("unityhub-updates", AppUpdateRules.bucketForChannel("stable"))
+        assertEquals("unityhub-updates-test", AppUpdateRules.bucketForChannel("test"))
+        assertEquals("unityhub-updates", AppUpdateRules.bucketForChannel("unknown"))
+    }
+
+    @Test
     fun latestReleaseUsesHighestVersionCode() {
         val manifest = AppUpdateManifest(31, "0.31.0", 30, listOf(release(29), release(31), release(30)))
         assertEquals(31, AppUpdateRules.latestRelease(manifest)?.versionCode)

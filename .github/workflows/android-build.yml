@@ -6,13 +6,74 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_stable_release:
+        description: "Publish this main-branch build to the stable in-app update channel"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  community-sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: supabase/postgres:15.8.1.060
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Bootstrap disposable Supabase-compatible schema
+        run: psql -v ON_ERROR_STOP=1 -f .github/scripts/community-sql-bootstrap.sql
+
+      - name: Apply Community migration to disposable database
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201090000_add_community_church_availability_events.sql
+
+      - name: Apply Community anonymous-privilege hardening migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201150000_revoke_community_anon_table_privileges.sql
+
+      - name: Run Community pgTAP regression suite
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/community_rls.test.sql
+
+      - name: Run Community multi-identity RLS behavior tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/community_rls_behavior.test.sql
+
+      - name: Confirm validation database is disposable
+        if: always()
+        run: echo "This PostgreSQL service exists only for this workflow job and is discarded when the runner exits."
+
   assemble-debug:
     runs-on: ubuntu-latest
+    env:
+      UNITYHUB_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      UNITYHUB_SOURCE_REF: ${{ github.head_ref || github.ref_name }}
+      UNITYHUB_BUILD_RUN_NUMBER: ${{ github.run_number }}
+      UNITYHUB_BUILD_EVENT: ${{ github.event_name }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -111,6 +172,7 @@ jobs:
         run: ./gradlew --version
 
       - name: Verify app version matches update manifest
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
@@ -204,8 +266,19 @@ jobs:
             gradle/wrapper/gradle-wrapper.properties
           if-no-files-found: error
 
+      - name: Test isolated update publisher with a mocked Storage API
+        run: bash .github/scripts/test-publish-test-update.sh
+
+      - name: Publish pull-request test update to isolated storage
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY || secrets.SUPABASE_SECRET_API_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          STABLE_SIGNING_ENABLED: ${{ steps.prepare-update-signing.outputs.enabled }}
+        run: bash .github/scripts/publish-test-update.sh
       - name: Publish signed update to UnityHub storage
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_stable_release == true
         shell: bash
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}

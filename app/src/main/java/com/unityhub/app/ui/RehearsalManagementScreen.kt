@@ -183,7 +183,7 @@ fun RehearsalManagementScreen(
         mutableStateOf(RehearsalStatusFilter.ALL)
     }
     var rehearsalSearch by rememberSaveable(organizationId) { mutableStateOf("") }
-    var calendarViewMode by rememberSaveable(organizationId) { mutableStateOf("calendar") }
+    var calendarViewMode by rememberSaveable(organizationId) { mutableStateOf("list") }
     var selectedCalendarDate by rememberSaveable(organizationId) {
         mutableStateOf(LocalDate.now().toString())
     }
@@ -1224,7 +1224,7 @@ private fun RehearsalDetailContent(
                         listOf(
                             RehearsalRosterMetric("Available", rosterSummary.available, MaterialTheme.colorScheme.primary),
                             RehearsalRosterMetric("Can't attend", rosterSummary.unavailable, MaterialTheme.colorScheme.error),
-                            RehearsalRosterMetric("Awaiting", rosterSummary.awaiting, MaterialTheme.colorScheme.tertiary)
+                            RehearsalRosterMetric("Awaiting", rosterSummary.awaiting, MaterialTheme.colorScheme.secondary)
                         )
                     }
                 )

@@ -283,3 +283,151 @@ core/
 - [ ] Confirm existing features, data flows, and navigation remain intact.
 
 **Guiding principle:** Build each component once, establish its visual and behavioral standards, and reuse it throughout UnityHub. This inventory is the master checklist for future UI/UX milestones; it should evolve alongside the app rather than trigger a risky, all-at-once redesign.
+
+
+---
+
+## 26. Product-roadmap components (requested 2026-12-01)
+
+These components extend the existing library for My Church, My Availability, Events, practice, setlist, calendar, and legal workflows. Keep domain data and authorization outside composables; components receive already-authorized display models and callbacks.
+
+### Community / My Church
+- **Church profile header:** church logo, name, short bio, verified contact links, and edit action only when permitted.
+- **Home church summary:** concise name/description/next-service line with an open-details action; suppress missing fields instead of showing placeholders.
+- **Church contact row:** label/value/link with accessible action description.
+- **Service schedule row:** day, start/end time, timezone, location, and service category.
+- **Member list row:** member identity, ministry positions, app role, and profile navigation using existing member profile components.
+- **Announcement card:** author, publish/expiry state, audience, pin status, body preview, and attachment preview.
+
+### Community / Availability
+- **Availability chip:** Available, Busy, Unavailable, Tentative, Not set. Reuse `UnityHubAvailabilityChip`.
+- **Availability calendar block:** all-day/time-range visualization with timezone and privacy-aware rendering. Multi-day blocks appear on every local day they overlap; the database interval uses an exclusive end, so a block ending at midnight does not occupy the following date. Daily rows distinguish start, continuation, and end segments instead of repeating the original start time.
+- **Calendar interval query:** retrieve every block overlapping the visible range, including blocks that began before the month; do not filter only by the block's start timestamp.
+- **Calendar status markers / legend:** color-coded date markers with a textual legend and accessible state description. Reuse `UnityHubCalendarStatusMarkers` and `UnityHubCalendarStatusLegend`.
+- **Recurring availability editor:** repeat days, start/end, effective date range, exceptions, and clear recurrence summary.
+- **Conflict row:** overlapping service, rehearsal, event, assignment, or leave range with the action needed to resolve it.
+- **Leave request form sections:** leave type, date/time range, excuse, affected commitments, handoff/coverage, attachment, and review status.
+- **Leave decision timeline:** submitted, reviewed, approved/declined, withdrawn/cancelled, reviewer, and optional note. Keep the excuse private to authorized reviewers.
+- **Leave date summary:** convert the exclusive database end timestamp to the last covered local date in the request's stored timezone before presenting an inclusive human-readable range; fall back to the device timezone only if the stored zone is invalid.
+
+### Community / Events
+- **Event summary card:** title, date/time/timezone, location/meeting link, category, organizer, and event status.
+- **RSVP selector:** Going, Maybe, Not going, and Not responded with clear selected semantics.
+- **Attendee summary:** count/capacity/waitlist without exposing members outside the event audience.
+- **Event status chip:** Draft, Published, Completed, Cancelled, Archived.
+- **Event reminder row:** reminder schedule, permission state, and notification status.
+
+### Songs / Practice / Print
+- **Dedicated Practice page:** reuse the song chart content and performance controls without duplicating parser or chord rendering logic.
+- **Metronome transport:** play/pause, BPM, beat pulse, meter/accent, tap tempo, mute/tone, and lifecycle state.
+- **Reference media panel:** reference audio, waveform/progress/seek, A/B loop, YouTube embed, and external-open fallback.
+- **Print entry point:** launch Android PrintManager preview and expose document-generation progress/error states.
+- **Bookmark icon button:** use `UnityHubBookmarkIconButton`; preserve the existing per-user saved-song database records during the visual rename.
+
+### Setlists
+- **Library overflow actions:** cover, edit, duplicate, delete with permission-aware icon actions and descriptive labels.
+- **Long-press reorder row:** complete row as drag target, stable lazy key, drag/drop state, smooth placement animation, and TalkBack move-before/move-after actions.
+- **Custom filter bar:** useful data filters such as Bookmarked, Recently updated, and song-count ranges; avoid cover-presence filters.
+
+### Shared status and motion rules
+- Awaiting/Pending uses the muted-gold warning token in both light and dark palettes; never use the existing red/terrracotta destructive tone for Awaiting.
+- A calendar date cell must provide an accessible description containing the date, item count, and the statuses represented by its markers.
+- Use text labels/legends in addition to date dots; color is supplementary.
+- Prefer spring-based reorder placement and short purposeful enter/exit transitions; do not add idle animation to static content.
+- Respect Android animation scale / reduced-motion preferences; preserve a usable non-animated state.
+- New long-form Legal & Policies screens use a readable document layout, version/date metadata, headings, external-link handling, and no dense stacked cards.
+
+### Adoption rules for this roadmap
+- Reuse the existing `UnityHubSurfaceCard`, `UnityHubSectionHeader`, `UnityHubStatusChip`, `UnityHubInlineFeedback`, `UnityHubEmptyState`, `UnityHubLoadingState`, and `UnityHubConfirmationDialog` where their behavior matches.
+- Use `UnityHubAvailabilityChip`, `UnityHubCalendarStatusMarkers`, `UnityHubCalendarStatusLegend`, and `UnityHubBookmarkIconButton` for their defined semantics rather than recreating local variants.
+- Keep components presentation-only. Supabase reads/writes, role decisions, availability privacy, RSVP authorization, leave approval, and event permissions belong in repositories/domain rules/RLS.
+- Add preview states and Compose/domain tests before applying a new component to all screens.
+
+
+---
+
+## 27. Practice, metronome, print, and whole-row interaction refinements
+
+### Practice workspace
+- **Full-screen practice page:** the reusable chart renderer must display the same parsed ChordPro content as the song detail chart; never maintain a second parser or manually copy lyrics/chords.
+- **Performance summary:** key, time signature, BPM, transpose, text scale, and section navigation stay visible or quickly reachable.
+- **Metronome transport:** BPM range validation, monotonic-clock interval, audible downbeat accent, tap-tempo preservation, explicit start/stop, and automatic stop on background/disposal. Never keep ticking after the user leaves practice.
+- **Reference media:** keep uploaded reference audio, A/B loop, and YouTube reference controls. When using YouTube in Android WebView, pass the app's actual reverse-DNS package ID as an HTTPS Referer via `loadDataWithBaseURL`; the IFrame API `origin` parameter is separate and must use that same app origin. Keep an external-open fallback for videos that cannot be embedded.
+- **Reduced motion/audio:** don't force animation or sound. Respect device lifecycle and expose direct stop controls.
+
+### Print preview
+- **Native print pipeline:** call Android `PrintManager.print` with a `PrintDocumentAdapter`; show the system printer/preview UI before the user chooses a printer or Save as PDF. Do not invoke `CreateDocument` directly from the Export PDF action.
+- **Print document:** include title/artist/metadata, transposed chords, readable line wrapping, page numbering, cancellation, and actionable errors.
+
+### Interactive setlist row
+- The entire song bubble is a chart-open target with a screen-reader action label.
+- A long press initiates reorder; the drag target covers the full row, not a separate handle.
+- Keep note/remove icon actions independently tappable and don't let their taps open the chart.
+- Animate only while dragging/placing; support reduced-motion preferences and avoid a persistent wobble/pulse.
+
+
+---
+
+## 28. Splash-screen design and implementation references
+
+The roadmap splash is based on the AndroidX SplashScreen API, with restrained brand motion and a static fallback. Open-source examples reviewed for implementation patterns:
+
+- [kibotu/androidx-splashscreen-compose](https://github.com/kibotu/androidx-splashscreen-compose) — AndroidX SplashScreen with a Compose transition example.
+- [js-bhavyansh/SplashScreen](https://github.com/js-bhavyansh/SplashScreen) — a Jetpack Compose and Android SplashScreen API sample.
+- Keep app startup deterministic: native system splash first, then a short branded in-app loading state only while authentication/session restoration is genuinely pending.
+- Use the app's established forest-green/cream/gold palette, avoid blocking animation loops, and honor system animation scale/reduced-motion preferences.
+- Do not add third-party animation dependencies solely for the splash unless a future design genuinely requires one.
+
+
+### Community offline read state
+
+- **My Church offline snapshot:** show the last saved church profile, active service schedule and published announcements when the network is unavailable.
+- **Stale-data label:** visibly identify cached content as an offline copy and show its last successful refresh time; never present cached data as live.
+- **Cache identity and expiry:** scope each snapshot to both signed-in user and organization; reject snapshots older than seven days or with invalid/future timestamps.
+- **Sensitive-data boundary:** do not include leave reasons, member availability details or RSVP notes in this first shared Community snapshot.
+- **Write safety:** keep profile edits, event management and RSVP submission online-only. A local snapshot is display data, not permission to mutate server records.
+
+
+### Community / Events offline and RSVP states
+
+- **Published event offline snapshot:** cache only published events whose audience is organization-wide; do not cache drafts, leader-only/restricted events, cancelled/archived events, or RSVP rows.
+- **Account/org cache boundary:** bind event snapshots to both the signed-in user ID and organization ID; reject invalid, future, expired (seven-day TTL), or mismatched snapshots.
+- **Stale event state:** show an offline-copy label and last successful refresh timestamp; render cached events immediately while a refresh is running.
+- **RSVP confirmation recovery:** reflect a changed selection only after server confirmation. If the request result is interrupted, re-read the current user's RSVP and reconcile the server value before showing success or failure.
+- **No offline RSVP queue:** do not store RSVP notes or replay event responses later; event administration and RSVP writes remain online-only.
+
+
+### Community / My Availability offline and privacy states
+
+- **Personal availability snapshot:** cache only blocks whose user ID equals the active signed-in user; include private blocks only for that same user.
+- **Month and identity scope:** key snapshots by user ID, organization ID, and YearMonth; reject mismatched identity/month, invalid/future timestamps, and snapshots older than seven days.
+- **No shared/private-request cache:** never persist other members' availability, member names, leave requests, leave reasons, handoff notes, or reviewer notes.
+- **Offline disclosure:** label the snapshot with its last successful refresh time and explicitly state that team availability and leave requests need a connection.
+- **Write boundary:** adding/removing availability and submitting/reviewing leave remain online-only; local display data is not authorization.
+
+
+### Community authorization regression states (M13)
+
+- **RLS catalog regression tests:** pgTAP checks that the actual policy expressions continue to include identity, membership, role, visibility, audience, lifecycle, and organization constraints. A policy-name-only test is insufficient.
+- **Requester/reviewer separation:** leave-request policy guards verify pending-only owner creation/withdrawal and authenticated reviewer identity for decisions.
+- **Self-owned writes:** availability and RSVP policy guards verify authenticated user ownership and prevent user reassignment.
+- **Security validation status:** policy-expression tests are guardrails, not live multi-user authorization tests. Staging execution and role-based behavior tests remain mandatory before release.
+
+
+### Build provenance / test installation (M14)
+
+- **Debug-only test identity:** show a compact TEST BUILD section in Account → About; never expose this section in a release build.
+- **Traceable artifact:** display build channel, source branch, 12-character source commit, and CI run number supplied by GitHub Actions. Local builds use an explicit local label.
+- **Review-channel disclosure:** state that PR artifacts are downloaded from GitHub Actions and are not published to the normal in-app update service.
+- **No secret metadata:** build provenance must contain only public branch/ref, commit SHA, event type, and workflow run number; never embed signing credentials or Supabase secret keys.
+- **Install safety:** warn testers not to uninstall an existing app until synced data and pending offline responses are safe when APK signing identities differ.
+
+
+### In-app update channel separation (M15)
+
+- **Stable channel:** ordinary/main-branch builds read only the `unityhub-updates` public manifest and APKs.
+- **Preview channel:** pull-request builds read only the `unityhub-updates-test` bucket. Never point a test build at the stable bucket or publish preview manifests to the stable path.
+- **Traceable test versions:** assign a monotonically increasing test version code from the workflow run number and display source branch/commit/run in Account → About.
+- **Fresh manifest check:** bypass stale manifest cache on each explicit check and on app-start check; immutable versioned APK paths may remain CDN-cached.
+- **Safe install:** validate size, SHA-256, package, version, and signing certificate before handing the APK to Android. Keep the standard Android install confirmation.
+- **First install boundary:** users on the stable channel must sideload one signed test APK before the installed app can check the separate test bucket; subsequent preview updates install through the in-app flow.

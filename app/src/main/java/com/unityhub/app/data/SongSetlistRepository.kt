@@ -72,7 +72,7 @@ private data class NewSongSetlistItem(
     val notes: String = ""
 )
 
-internal enum class SongSetlistFilter { ALL, WITH_COVER, WITHOUT_COVER, FIVE_OR_MORE_SONGS, BOOKMARKED }
+internal enum class SongSetlistFilter { ALL, BOOKMARKED, FIVE_OR_MORE_SONGS, TEN_OR_MORE_SONGS }
 internal enum class SongSetlistSort { RECENTLY_UPDATED, NAME, MOST_SONGS }
 
 internal object SongSetlistRules {
@@ -92,10 +92,9 @@ internal object SongSetlistRules {
         val filtered = setlists.filter { setlist ->
             when (filter) {
                 SongSetlistFilter.ALL -> true
-                SongSetlistFilter.WITH_COVER -> !setlist.artworkPath.isNullOrBlank()
-                SongSetlistFilter.WITHOUT_COVER -> setlist.artworkPath.isNullOrBlank()
-                SongSetlistFilter.FIVE_OR_MORE_SONGS -> (songCounts[setlist.id] ?: 0) >= 5
                 SongSetlistFilter.BOOKMARKED -> setlist.id in bookmarkedSetlistIds
+                SongSetlistFilter.FIVE_OR_MORE_SONGS -> (songCounts[setlist.id] ?: 0) >= 5
+                SongSetlistFilter.TEN_OR_MORE_SONGS -> (songCounts[setlist.id] ?: 0) >= 10
             }
         }
         return when (sort) {

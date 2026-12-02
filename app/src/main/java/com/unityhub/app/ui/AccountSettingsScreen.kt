@@ -19,6 +19,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,6 +82,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.unityhub.app.R
 import com.unityhub.app.BuildConfig
 import io.github.jan.supabase.auth.auth
 import com.unityhub.app.data.AccountProfile
@@ -254,6 +257,7 @@ fun AccountSettingsScreen(
     var showPasswordDialog by rememberSaveable { mutableStateOf(false) }
     var showFaqDialog by rememberSaveable { mutableStateOf(false) }
     var showLegalDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedLegalDocument by rememberSaveable { mutableStateOf("terms") }
     var currentPassword by rememberSaveable { mutableStateOf("") }
     var newPassword by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
@@ -576,6 +580,24 @@ fun AccountSettingsScreen(
                 Text("UnityHub helps worship teams manage songs, services, schedules and team communication.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SettingsValueRow(label = "App version", value = BuildConfig.VERSION_NAME)
                 SettingsValueRow(label = "Build number", value = BuildConfig.VERSION_CODE.toString())
+                if (BuildConfig.DEBUG) {
+                    UnityHubSectionDivider()
+                    Text(
+                        "TEST BUILD",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    SettingsValueRow(label = "Build channel", value = BuildConfig.BUILD_CHANNEL)
+                    SettingsValueRow(label = "Source branch", value = BuildConfig.BUILD_REF)
+                    SettingsValueRow(label = "Source commit", value = BuildConfig.BUILD_COMMIT)
+                    SettingsValueRow(label = "CI run", value = BuildConfig.BUILD_RUN_NUMBER)
+                    Text(
+                        "This debug APK uses the isolated preview update channel. It can receive later pull-request builds without changing updates offered to normal UnityHub installations.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Text("App updates", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 SettingsValueRow(label = "Installed version", value = BuildConfig.VERSION_NAME)
                 val latestRelease = updateManifest?.let(AppUpdateRules::latestRelease)
@@ -608,8 +630,23 @@ fun AccountSettingsScreen(
 
                 UnityHubSectionDivider()
                 Text("Legal & Policies", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                OutlinedButton(onClick = { showLegalDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Terms, privacy & open-source notices")
+                OutlinedButton(
+                    onClick = { selectedLegalDocument = "terms"; showLegalDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Terms of Service (Draft)")
+                }
+                OutlinedButton(
+                    onClick = { selectedLegalDocument = "license"; showLegalDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Open-source license · Apache-2.0")
+                }
+                OutlinedButton(
+                    onClick = { selectedLegalDocument = "notices"; showLegalDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Open-source notices")
                 }
                 Row(
                     modifier = Modifier
@@ -942,23 +979,52 @@ fun AccountSettingsScreen(
     }
 
     if (showLegalDialog) {
+        val legalResource = when (selectedLegalDocument) {
+            "license" -> R.raw.apache_license
+            "notices" -> R.raw.open_source_notices
+            else -> R.raw.terms_of_service
+        }
+        val legalDocumentText = remember(legalResource) {
+            runCatching {
+                context.resources.openRawResource(legalResource)
+                    .bufferedReader()
+                    .use { it.readText() }
+            }.getOrDefault("This legal document could not be loaded.")
+        }
+        val legalTitle = when (selectedLegalDocument) {
+            "license" -> "Apache License 2.0"
+            "notices" -> "Open-source notices"
+            else -> "Terms of Service · Draft"
+        }
         AlertDialog(
             onDismissRequest = { showLegalDialog = false },
-            title = { Text("Legal & open-source notices") },
+            title = { Text(legalTitle) },
             text = {
-                Text("Terms of service and privacy policy documents have not yet been published in this app. Third-party dependency license notices are not bundled in this build. The project source and published notices can be reviewed in the UnityHub repository.")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        when (selectedLegalDocument) {
+                            "terms" -> "Draft 0.1 · 1 December 2026 · Not yet approved for production use"
+                            "license" -> "Applies to first-party UnityHub source code. UnityHub brand assets are reserved separately."
+                            else -> "Direct dependency summary. The resolved Gradle dependency graph must be checked before every public release."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    Text(
+                        legalDocumentText,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        showLegalDialog = false
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/vcatindig06/UnityHub")))
-                        }
-                    }
-                ) { Text("Open repository") }
-            },
-            dismissButton = { TextButton(onClick = { showLegalDialog = false }) { Text("Close") } }
+                TextButton(onClick = { showLegalDialog = false }) { Text("Close") }
+            }
         )
     }
 

@@ -61,6 +61,20 @@ class ChordProPreviewRulesTest {
     }
 
     @Test
+    fun overlappingIntroChordsHaveReadableSeparatingSpace() {
+        val intro = ChordProLine(
+            lyrics = "",
+            chords = listOf(
+                ChordPosition(0, "G"),
+                ChordPosition(0, "D/F#"),
+                ChordPosition(0, "C")
+            )
+        )
+
+        assertEquals("G D/F# C", buildChordRow(intro, transpose = 0))
+    }
+
+    @Test
     fun previewParsingUsesTheLatestEditorTextImmediately() {
         val first = ChordProPreviewRules.parse("[G]First lyric")
         val second = ChordProPreviewRules.parse("[D]Second lyric")

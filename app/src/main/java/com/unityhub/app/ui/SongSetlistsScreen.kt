@@ -11,6 +11,7 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubBookmarkIconButton
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -28,6 +29,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,10 +45,10 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.AlertDialog
@@ -81,6 +84,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -157,6 +161,10 @@ fun SongSetlistsScreen(
     var instructionsDialogOpen by rememberSaveable { mutableStateOf(false) }
     var duplicateDialogOpen by rememberSaveable { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<SongSetlistDto?>(null) }
+    var editingSetlist by remember { mutableStateOf<SongSetlistDto?>(null) }
+    var duplicateCandidate by remember { mutableStateOf<SongSetlistDto?>(null) }
+    var openDuplicatedSetlistAfterCreate by remember { mutableStateOf(false) }
+    var artworkTargetSetlistId by remember { mutableStateOf<String?>(null) }
     var setlistNameDraft by rememberSaveable { mutableStateOf("") }
     var setlistDescriptionDraft by rememberSaveable { mutableStateOf("") }
     var instructionsDraft by rememberSaveable { mutableStateOf("") }
@@ -259,7 +267,9 @@ fun SongSetlistsScreen(
     val setlistArtworkPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        val targetSetlist = selectedSetlist
+        val targetId = artworkTargetSetlistId
+        val targetSetlist = targetId?.let { id -> setlists.firstOrNull { it.id == id } }
+        artworkTargetSetlistId = null
         if (uri != null && targetSetlist != null && canManage) {
             scope.launch {
                 saving = true
@@ -290,7 +300,7 @@ fun SongSetlistsScreen(
                         bytes = bytes
                     )
                     artworkRepository.updateSetlistArtwork(organizationId, targetSetlist.id, path)
-                    reloadData(selectedId = targetSetlist.id)
+                    reloadData(selectedId = selectedSetlist?.id)
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
@@ -403,7 +413,7 @@ fun SongSetlistsScreen(
                     item(key = "setlist-filters") {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 FilterChip(
@@ -412,30 +422,25 @@ fun SongSetlistsScreen(
                                     label = { Text("All") }
                                 )
                                 FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.WITH_COVER,
-                                    onClick = { setlistFilter = SongSetlistFilter.WITH_COVER },
-                                    label = { Text("With cover") }
+                                    selected = setlistFilter == SongSetlistFilter.BOOKMARKED,
+                                    onClick = { setlistFilter = SongSetlistFilter.BOOKMARKED },
+                                    label = { Text("Bookmarked") }
                                 )
-                                FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.WITHOUT_COVER,
-                                    onClick = { setlistFilter = SongSetlistFilter.WITHOUT_COVER },
-                                    label = { Text("No cover") }
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
                                 FilterChip(
                                     selected = setlistFilter == SongSetlistFilter.FIVE_OR_MORE_SONGS,
                                     onClick = { setlistFilter = SongSetlistFilter.FIVE_OR_MORE_SONGS },
                                     label = { Text("5+ songs") }
                                 )
                                 FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.BOOKMARKED,
-                                    onClick = { setlistFilter = SongSetlistFilter.BOOKMARKED },
-                                    label = { Text("Bookmarked") }
+                                    selected = setlistFilter == SongSetlistFilter.TEN_OR_MORE_SONGS,
+                                    onClick = { setlistFilter = SongSetlistFilter.TEN_OR_MORE_SONGS },
+                                    label = { Text("10+ songs") }
                                 )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Spacer(Modifier.weight(1f))
                                 Box {
                                     TextButton(onClick = { setlistSortMenuExpanded = true }) {
@@ -545,27 +550,77 @@ fun SongSetlistsScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
-                                    IconButton(
+                                    UnityHubBookmarkIconButton(
+                                        bookmarked = setlist.id in bookmarkedSetlistIds,
                                         onClick = { toggleBookmark(setlist) },
-                                        enabled = setlist.id !in bookmarkingSetlistIds
-                                    ) {
-                                        Icon(
-                                            imageVector = if (setlist.id in bookmarkedSetlistIds) {
-                                                Icons.Default.Bookmark
-                                            } else {
-                                                Icons.Default.BookmarkBorder
+                                        enabled = setlist.id !in bookmarkingSetlistIds,
+                                        contentDescription = if (setlist.id in bookmarkedSetlistIds) {
+                                            "Remove bookmark from " + setlist.name
+                                        } else {
+                                            "Bookmark " + setlist.name
+                                        }
+                                    )
+                                    if (canManage) {
+                                        IconButton(
+                                            onClick = {
+                                                artworkTargetSetlistId = setlist.id
+                                                setlistArtworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
                                             },
-                                            contentDescription = if (setlist.id in bookmarkedSetlistIds) {
-                                                "Remove bookmark"
-                                            } else {
-                                                "Bookmark setlist"
+                                            enabled = !saving
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Image,
+                                                contentDescription = if (setlist.artworkPath.isNullOrBlank()) {
+                                                    "Add cover image to " + setlist.name
+                                                } else {
+                                                    "Change cover image for " + setlist.name
+                                                }
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                editingSetlist = setlist
+                                                setlistNameDraft = setlist.name
+                                                setlistDescriptionDraft = setlist.description
+                                                renameDialogOpen = true
                                             },
-                                            tint = if (setlist.id in bookmarkedSetlistIds) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                        )
+                                            enabled = !saving
+                                        ) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit " + setlist.name)
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                duplicateCandidate = setlist
+                                                openDuplicatedSetlistAfterCreate = false
+                                                duplicateNameDraft = setlist.name + " (copy)"
+                                                duplicateDialogOpen = true
+                                            },
+                                            enabled = !saving
+                                        ) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate " + setlist.name)
+                                        }
+                                        IconButton(
+                                            onClick = { deleteCandidate = setlist },
+                                            enabled = !saving
+                                        ) {
+                                            Icon(
+                                                Icons.Default.DeleteOutline,
+                                                contentDescription = "Delete " + setlist.name,
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    } else {
+                                        IconButton(
+                                            onClick = {
+                                                duplicateCandidate = setlist
+                                                openDuplicatedSetlistAfterCreate = false
+                                                duplicateNameDraft = setlist.name + " (copy)"
+                                                duplicateDialogOpen = true
+                                            },
+                                            enabled = !saving
+                                        ) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate " + setlist.name)
+                                        }
                                     }
                                 }
                             }
@@ -585,71 +640,13 @@ fun SongSetlistsScreen(
                 )
             }
             if (canManage) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { setlistArtworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
-                        enabled = !saving,
-                        modifier = Modifier.weight(1f)
-                    ) { Text(if (currentSetlist.artworkPath.isNullOrBlank()) "Add cover image" else "Change cover image") }
-                    if (!currentSetlist.artworkPath.isNullOrBlank()) {
-                        TextButton(
-                            onClick = { performAction({ artworkRepository.updateSetlistArtwork(organizationId, currentSetlist.id, null) }, selectIdAfter = currentSetlist.id) },
-                            enabled = !saving
-                        ) { Text("Remove") }
-                    }
-                }
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (canManage) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = ::openAddSongsDialog, enabled = !saving, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.PlaylistAdd, contentDescription = null)
-                            Text("Add songs", maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                setlistNameDraft = currentSetlist.name
-                                setlistDescriptionDraft = currentSetlist.description
-                                renameDialogOpen = true
-                            },
-                            enabled = !saving,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null)
-                            Text("Edit")
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                duplicateNameDraft = currentSetlist.name + " (copy)"
-                                duplicateDialogOpen = true
-                            },
-                            enabled = !saving,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null)
-                            Text("Duplicate", maxLines = 1)
-                        }
-                        IconButton(onClick = { deleteCandidate = currentSetlist }, enabled = !saving) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete setlist", tint = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = {
-                            duplicateNameDraft = currentSetlist.name + " (copy)"
-                            duplicateDialogOpen = true
-                        },
-                        enabled = !saving,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = null)
-                        Text("Duplicate")
-                    }
+                Button(
+                    onClick = ::openAddSongsDialog,
+                    enabled = !saving,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+                ) {
+                    Icon(Icons.Default.PlaylistAdd, contentDescription = null)
+                    Text("Add songs", maxLines = 1)
                 }
             }
 
@@ -744,6 +741,10 @@ fun SongSetlistsScreen(
                             targetValue = if (isDragged) 16.dp else 1.dp,
                             label = "setlistDraggedElevation"
                         )
+                        var dragOrder by remember(item.id) { mutableStateOf(selectedItems.toList()) }
+                        var originalItems by remember(item.id) { mutableStateOf(selectedItems.toList()) }
+                        var originalOrder by remember(item.id) { mutableStateOf(selectedItems.map { it.id }) }
+                        var draggedCenterY by remember(item.id) { mutableStateOf(0f) }
                         Card(
                             modifier = Modifier
                                 .animateItem()
@@ -756,66 +757,71 @@ fun SongSetlistsScreen(
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        enabled = linkedSong != null || item.chordproSnapshot.isNotBlank(),
+                                        role = Role.Button,
+                                        onClickLabel = "Open song chart ${item.title}"
+                                    ) { onOpenSong(chartSong) }
+                                    .then(
+                                        if (canManage) Modifier.pointerInput(item.id) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = { touchOffset ->
+                                                    draggedItemId = item.id
+                                                    dragOrder = selectedItems.toList()
+                                                    originalItems = dragOrder
+                                                    originalOrder = dragOrder.map { it.id }
+                                                    val info = setlistListState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.id }
+                                                    draggedCenterY = (info?.offset ?: 0) + touchOffset.y
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    draggedCenterY += dragAmount.y
+                                                    val targetInfo = setlistListState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                                                        draggedCenterY >= info.offset && draggedCenterY <= info.offset + info.size
+                                                    }
+                                                    val targetId = targetInfo?.key as? String
+                                                    val fromIndex = dragOrder.indexOfFirst { it.id == item.id }
+                                                    val targetIndex = dragOrder.indexOfFirst { it.id == targetId }
+                                                    if (fromIndex >= 0 && targetIndex >= 0 && fromIndex != targetIndex) {
+                                                        val reordered = dragOrder.toMutableList()
+                                                        val moved = reordered.removeAt(fromIndex)
+                                                        reordered.add(targetIndex, moved)
+                                                        dragOrder = reordered
+                                                        selectedItems = reordered
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    draggedItemId = null
+                                                    if (dragOrder.map { it.id } != originalOrder) {
+                                                        performAction({
+                                                            try {
+                                                                repository.reorderItems(
+                                                                    currentSetlist.id,
+                                                                    organizationId,
+                                                                    dragOrder.map { it.id }
+                                                                )
+                                                            } catch (failure: Exception) {
+                                                                // The UI reorders optimistically while dragging. Restore the
+                                                                // server-confirmed order if persistence fails.
+                                                                selectedItems = originalItems
+                                                                throw failure
+                                                            }
+                                                        })
+                                                    }
+                                                },
+                                                onDragCancel = {
+                                                    selectedItems = originalItems
+                                                    draggedItemId = null
+                                                }
+                                            )
+                                        } else Modifier
+                                    )
+                                    .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                if (canManage) {
-                                    var dragOrder by remember(item.id) {
-                                        mutableStateOf(selectedItems.toMutableList())
-                                    }
-                                    var originalItems by remember(item.id) {
-                                        mutableStateOf(selectedItems.toList())
-                                    }
-                                    var originalOrder by remember(item.id) {
-                                        mutableStateOf(selectedItems.map { it.id })
-                                    }
-                                    var draggedCenterY by remember(item.id) {
-                                        mutableStateOf(0f)
-                                    }
-                                    Icon(
-                                        Icons.Default.DragHandle,
-                                        contentDescription = "Hold and drag to reorder",
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .pointerInput(item.id) {
-                                                detectDragGesturesAfterLongPress(
-                                                    onDragStart = { touchOffset ->
-                                                        draggedItemId = item.id
-                                                        dragOrder = selectedItems.toMutableList()
-                                                        originalItems = dragOrder.toList()
-                                                        originalOrder = dragOrder.map { it.id }
-                                                        val info = setlistListState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.id }
-                                                        draggedCenterY = (info?.offset ?: 0) + touchOffset.y
-                                                    },
-                                                    onDrag = { change, dragAmount ->
-                                                        change.consume()
-                                                        draggedCenterY += dragAmount.y
-                                                        val targetInfo = setlistListState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
-                                                            draggedCenterY >= info.offset && draggedCenterY <= info.offset + info.size
-                                                        }
-                                                        val targetId = targetInfo?.key as? String
-                                                        val fromIndex = dragOrder.indexOfFirst { it.id == item.id }
-                                                        val targetIndex = dragOrder.indexOfFirst { it.id == targetId }
-                                                        if (fromIndex >= 0 && targetIndex >= 0 && fromIndex != targetIndex) {
-                                                            val moved = dragOrder.removeAt(fromIndex)
-                                                            dragOrder.add(targetIndex, moved)
-                                                            selectedItems = dragOrder.toList()
-                                                        }
-                                                    },
-                                                    onDragEnd = {
-                                                        draggedItemId = null
-                                                        if (dragOrder.map { it.id } != originalOrder) {
-                                                            performAction({
-                                                                repository.reorderItems(currentSetlist.id, organizationId, dragOrder.map { it.id })
-                                                            })
-                                                        }
-                                                    },
-                                                    onDragCancel = { selectedItems = originalItems; draggedItemId = null }
-                                                )
-                                            }
-                                    )
-                                }
                                 Text(
                                     (index + 1).toString().padStart(2, '0'),
                                     color = MaterialTheme.colorScheme.primary,
@@ -823,11 +829,7 @@ fun SongSetlistsScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Column(
-                                    modifier = Modifier.weight(1f).clickable(
-                                        enabled = linkedSong != null || item.chordproSnapshot.isNotBlank()
-                                    ) {
-                                        onOpenSong(chartSong)
-                                    },
+                                    modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(item.title, fontWeight = FontWeight.SemiBold)
@@ -1066,7 +1068,7 @@ fun SongSetlistsScreen(
         )
     }
 
-    if (renameDialogOpen && selectedSetlist != null) {
+    if (renameDialogOpen && editingSetlist != null) {
         AlertDialog(
             onDismissRequest = { if (!saving) renameDialogOpen = false },
             title = { Text("Edit setlist") },
@@ -1093,7 +1095,7 @@ fun SongSetlistsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val current = selectedSetlist ?: return@Button
+                        val current = editingSetlist ?: return@Button
                         performAction({
                             repository.renameSetlist(
                                 current.id,
@@ -1101,7 +1103,8 @@ fun SongSetlistsScreen(
                                 setlistNameDraft,
                                 setlistDescriptionDraft
                             )
-                        })
+                        }, selectIdAfter = selectedSetlist?.id)
+                        editingSetlist = null
                         renameDialogOpen = false
                     },
                     enabled = !saving && setlistNameDraft.trim().length in 2..100 &&
@@ -1109,14 +1112,14 @@ fun SongSetlistsScreen(
                 ) { Text("Save changes") }
             },
             dismissButton = {
-                TextButton(onClick = { renameDialogOpen = false }, enabled = !saving) {
+                TextButton(onClick = { renameDialogOpen = false; editingSetlist = null }, enabled = !saving) {
                     Text("Cancel")
                 }
             }
         )
     }
 
-    if (duplicateDialogOpen && selectedSetlist != null) {
+    if (duplicateDialogOpen && duplicateCandidate != null) {
         AlertDialog(
             onDismissRequest = { if (!saving) duplicateDialogOpen = false },
             title = { Text("Duplicate setlist") },
@@ -1134,7 +1137,8 @@ fun SongSetlistsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val current = selectedSetlist ?: return@Button
+                        val current = duplicateCandidate ?: return@Button
+                        val shouldOpenDuplicatedSetlist = openDuplicatedSetlistAfterCreate
                         performAction(
                             action = {
                                 val duplicated = repository.duplicateSetlist(
@@ -1143,18 +1147,19 @@ fun SongSetlistsScreen(
                                     userId,
                                     duplicateNameDraft
                                 )
-                                selectedSetlist = duplicated
+                                if (shouldOpenDuplicatedSetlist) selectedSetlist = duplicated
                             },
-                            selectIdAfter = null,
-                            useUpdatedSelection = true
+                            selectIdAfter = if (shouldOpenDuplicatedSetlist) null else selectedSetlist?.id,
+                            useUpdatedSelection = shouldOpenDuplicatedSetlist
                         )
+                        duplicateCandidate = null
                         duplicateDialogOpen = false
                     },
                     enabled = !saving && duplicateNameDraft.trim().length in 2..100
                 ) { Text("Duplicate") }
             },
             dismissButton = {
-                TextButton(onClick = { duplicateDialogOpen = false }, enabled = !saving) {
+                TextButton(onClick = { duplicateDialogOpen = false; duplicateCandidate = null }, enabled = !saving) {
                     Text("Cancel")
                 }
             }

@@ -47,7 +47,7 @@ The in-app updater requires a persistent signing key. Android rejects an update 
 
    The public `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` may be configured as Actions secrets or variables; when those are absent, the build reads the public values from `supabase-config.properties`. The publisher uses the same URL sources. The privileged publishing key is injected only into the publisher step and is never compiled into the APK. Supabase recommends secret API keys for backend use; the legacy `service_role` JWT is being deprecated by the end of 2026.
 
-4. After all five update secrets are saved, open **GitHub → Actions → Android build → Run workflow**, select the `main` branch, and start the workflow. A manual run from `main` publishes the checked-in app version (currently 0.69.0 / version code 69), so the initial publication does not require an artificial version bump. A normal push to `main` also publishes. The Android workflow runs unit tests and builds the APK first; only after a successful build does it create or update the public `unityhub-updates` bucket, upload the signed APK, then publish `manifest.json` last. Pull-request builds and manual runs from other branches never publish updates.
+4. After all five update secrets are saved, open **GitHub → Actions → Android build → Run workflow** and select the `main` branch. Stable publication is an explicit opt-in: leave **Publish this main-branch build to the stable in-app update channel** unchecked for a build-only test, or check it only when you intend to publish to existing installations. Normal pushes/merges to `main`, pull-request builds, and manual runs with the input unchecked only build and upload a debug artifact; they do not write to `unityhub-updates`. When explicitly enabled, the Android workflow runs unit tests and builds the APK first, then creates or updates the public `unityhub-updates` bucket, uploads the signed APK, and publishes `manifest.json` last. Manual runs from other branches never publish stable updates.
 
 For future releases, increase both `versionCode` and `versionName` and add the matching release-notes entry before merging to `main`.
 
@@ -62,6 +62,20 @@ If the signer differs, UnityHub will not attempt an in-place install. It offers 
 UnityHub can only check for new releases after CI has successfully published the initial manifest and APK to the `unityhub-updates` bucket. If publishing is skipped, inspect the Android build's **In-app update publication** step summary and configure the missing signing or Supabase publisher secrets.
 
 Android may require the user to allow **Install unknown apps** for UnityHub. This is an OS-level approval, followed by Android's normal confirmation screen. The auto-download option does not bypass either step.
+
+## Testing a pull-request build with in-app updates
+
+Pull-request test builds publish to a **separate public read-only bucket**, `unityhub-updates-test`. The stable `unityhub-updates` bucket and the version offered to ordinary installations are not changed.
+
+1. Wait for the PR's Android workflow. It runs unit tests, builds the APK, runs emulator UI tests, uploads the artifact, then publishes the signed APK and test manifest to the isolated test bucket.
+2. Download the `unityhub-debug-apk` artifact once and extract it.
+3. Install this first test-channel APK manually. Existing stable-channel installations cannot discover a different test bucket until they have installed an app build configured for the test channel.
+4. Open **Account → About** and confirm the TEST BUILD section says Pull request test. The app checks the isolated test manifest at launch; **Check for updates** also performs a fresh check.
+5. Subsequent successful PR builds receive a higher test version code based on the GitHub Actions run number. The already-installed test build can discover, download, verify, and install those updates through the normal in-app update UI.
+
+Test APKs use the persistent UnityHub signing key so Android can update the same package in place. The test publisher requires the signing keystore and a server-only Supabase secret API key in GitHub Actions. It never compiles that secret into the Android app. If the secret is missing or upload/verification fails, the workflow reports a publication failure instead of silently claiming the updater is ready.
+
+Community features that depend on new database tables remain limited until the migration is tested and applied to an approved non-production environment. A successful test-channel APK publication does not deploy SQL migrations or change the production update manifest.
 
 ## Publishing a release
 

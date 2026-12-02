@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.messaging.FirebaseMessaging
 import com.unityhub.app.data.DevicePushTokenRepository
@@ -66,7 +67,17 @@ class MainActivity : ComponentActivity() {
     private var passwordRecoveryFailed by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        splashScreen.setOnExitAnimationListener { splashView ->
+            splashView.iconView.animate()
+                .alpha(0f)
+                .scaleX(0.92f)
+                .scaleY(0.92f)
+                .setDuration(180L)
+                .withEndAction { splashView.remove() }
+                .start()
+        }
         capturePushNavigation(intent)
         capturePasswordRecovery(intent)
         handleAuthenticationDeepLink(intent)
