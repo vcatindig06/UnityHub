@@ -155,6 +155,7 @@ private data class NewLeaveRequest(
     val reason: String,
     val notes: String,
     @SerialName("handoff_notes") val handoffNotes: String,
+    val status: String = "pending",
     @SerialName("partial_start_time") val partialStartTime: String? = null,
     @SerialName("partial_end_time") val partialEndTime: String? = null,
     @SerialName("affected_commitment_ids") val affectedCommitmentIds: List<String> = emptyList()
@@ -699,8 +700,10 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         handoffNotes: String,
         partialStartTime: String? = null,
         partialEndTime: String? = null,
-        affectedCommitmentIds: List<String> = emptyList()
+        affectedCommitmentIds: List<String> = emptyList(),
+        status: String = "pending"
     ) {
+        require(status in setOf("draft", "pending"))
         require(leaveType in setOf("personal", "sick", "family", "travel", "emergency", "other"))
         require((partialStartTime == null) == (partialEndTime == null))
         if (partialStartTime != null && partialEndTime != null) {
@@ -715,7 +718,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
             NewLeaveRequest(
                 organizationId, userId, leaveType, startsAt, endsAt, allDay,
                 timeZone, reason.trim(), notes.trim(), handoffNotes.trim(),
-                partialStartTime, partialEndTime, affectedCommitmentIds.distinct()
+                status, partialStartTime, partialEndTime, affectedCommitmentIds.distinct()
             )
         )
     }
@@ -728,6 +731,77 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
             }
         }.decodeList<MemberLeaveRequestDto>()
             .sortedByDescending { it.createdAt }
+
+    suspend fun updateLeaveDraft(
+        organizationId: String,
+        requestId: String,
+        userId: String,
+        leaveType: String,
+        startsAt: String,
+        endsAt: String,
+        allDay: Boolean,
+        timeZone: String,
+        reason: String,
+        notes: String,
+        handoffNotes: String,
+        partialStartTime: String? = null,
+        partialEndTime: String? = null,
+        affectedCommitmentIds: List<String> = emptyList()
+    ) {
+        require(leaveType in setOf("personal", "sick", "family", "travel", "emergency", "other"))
+        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt))
+        require((partialStartTime == null) == (partialEndTime == null))
+        if (partialStartTime != null && partialEndTime != null) {
+            require(java.time.LocalTime.parse(partialEndTime).isAfter(java.time.LocalTime.parse(partialStartTime)))
+        }
+        require(reason.length <= 1_000 && notes.length <= 2_000 && handoffNotes.length <= 1_000)
+        client.from("member_leave_requests").update({
+            set("leave_type", leaveType)
+            set("starts_at", startsAt)
+            set("ends_at", endsAt)
+            set("is_all_day", allDay)
+            set("time_zone", timeZone)
+            set("reason", reason.trim())
+            set("notes", notes.trim())
+            set("handoff_notes", handoffNotes.trim())
+            set("partial_start_time", partialStartTime)
+            set("partial_end_time", partialEndTime)
+            set("affected_commitment_ids", affectedCommitmentIds.distinct())
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("id", requestId)
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+                eq("status", "draft")
+            }
+        }
+    }
+
+    suspend fun submitLeaveDraft(organizationId: String, requestId: String, userId: String) {
+        client.from("member_leave_requests").update({
+            set("status", "pending")
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("id", requestId)
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+                eq("status", "draft")
+            }
+        }
+    }
+
+    suspend fun deleteLeaveDraft(organizationId: String, requestId: String, userId: String) {
+        client.from("member_leave_requests").delete {
+            filter {
+                eq("id", requestId)
+                eq("organization_id", organizationId)
+                eq("user_id", userId)
+                eq("status", "draft")
+            }
+        }
+    }
 
     suspend fun withdrawLeaveRequest(organizationId: String, requestId: String, userId: String) {
         client.from("member_leave_requests").update({
