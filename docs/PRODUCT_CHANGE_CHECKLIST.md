@@ -235,11 +235,11 @@
 | M3 — Song chart & bookmarks | Intro chord spacing, bookmark UI, Android print preview | Implemented; combined Android CI passed; physical print-preview QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M4 — Dedicated Practice Mode | Full-screen practice, stable metronome, reference audio/YouTube fix | Implemented; combined Android CI passed; physical audio/YouTube QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M5 — Setlist interaction | Library action placement, custom filters, long-press reorder, whole-row open | Implemented; combined Android CI passed; physical drag/tap QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
-| M6 — My Church | Church profile, Home summary, members, services, announcements | UI/repository implementation complete; migration not deployed; staging RLS validation pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
-| M7 — My Availability | Calendar blocks, privacy, leave requests, approvals | UI/repository implementation complete; migration not deployed; staging RLS validation pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
-| M8 — Events | Event lifecycle, calendar/list, RSVP, reminders, attendance | Core event and RSVP flow implemented in PR #74; reminder/attendance enhancements remain follow-up QA | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M6 — My Church | Church profile, Home summary, members, services, announcements | UI/repository implementation complete; production migration applied 2026-12-02; RLS/grant presence verified; physical-device and signed-in role-flow QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M7 — My Availability | Calendar blocks, privacy, leave requests, approvals | UI/repository implementation complete; production migration applied 2026-12-02; RLS/grant presence verified; physical-device and signed-in role-flow QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
+| M8 — Events | Event lifecycle, calendar/list, RSVP, reminders, attendance | Core event and RSVP flow implemented; production migration applied 2026-12-02; RLS/grants verified; reminder/attendance enhancements and physical-device QA remain follow-up work | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M9 — Legal & Policies | Apache-2.0, Terms, Notice, in-app legal viewer | Implemented in PR #74; Terms remain a legal-review draft | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
-| M10 — Release QA | RLS review, migration verification, accessibility, physical-device QA, debug artifact, legal review | **Release held by product owner.** Staging RLS and physical-device QA remain blocked; no production migration | [QA notes](RELEASE_QA_NOTES.md) |
+| M10 — Release QA | RLS review, migration verification, accessibility, physical-device QA, debug artifact, legal review | **Release held by product owner.** Production migration applied and database checks passed; signed-in role-flow/physical-device QA, accessibility, dependency notices, and legal review remain open | [QA notes](RELEASE_QA_NOTES.md) |
 | M11 — Community calendar correctness | Multi-day availability, month-edge overlap, exclusive-end date semantics, timezone-safe validation | Implemented with automated regression tests; Android CI passed | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M12 — Community offline read reliability | Account-scoped church, public-event and personal-availability snapshots; cache expiry; stale-data labels; safe online-only writes and RSVP reconciliation | Implemented; combined Android CI run #777 passed; physical-device offline/reconnect QA pending | [Offline behavior](OFFLINE_RESPONSES.md) |
 
@@ -338,3 +338,15 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 ### M19 — Community behavioral authorization
 
 - 2026-12-01 — The original 44 pgTAP checks verified RLS enablement, grants, and key policy expressions, but did not execute requests as different authenticated users. Added a separate 19-assertion behavioral suite. It seeds two organizations and multiple identities, switches to the actual `authenticated` database role with distinct JWT subject claims, and checks both allowed and denied reads/writes for members, administrators, and a non-member. The existing disposable PostgreSQL workflow now applies a follow-up grant-hardening migration, then runs the structural and behavioral suites. The first execution exposed an SQL dollar-quoting defect in the new test and three real anonymous table-grant leaks in the structural checks; both are addressed in the PR branch and require a fresh passing CI run before Community authorization is considered validated. It still does not replace hosted Supabase advisors, Storage policy checks, or real-device/session tests.
+
+
+### 2026-12-02 — Production Community database migrations
+
+- [x] Applied `20261202065337_add_community_church_availability_events` to the UnityHub production project.
+- [x] Applied `20261202065345_revoke_community_anon_table_privileges` immediately after the schema migration.
+- [x] Verified all seven Community tables exist and have row-level security enabled.
+- [x] Verified `anon` has no SELECT / INSERT / UPDATE / DELETE table privileges on the Community tables.
+- [x] Verified authenticated grants on the seven tables and the column-scoped UPDATE grants on `member_leave_requests`.
+- [x] Rechecked Supabase security issues: no new findings appeared from these migrations. Existing project warnings remain for leaked-password protection being disabled and ten authenticated-callable SECURITY DEFINER functions.
+- [x] Renamed the repository migration files to the exact production migration versions so the checked-in history matches the versions recorded by Supabase.
+- [ ] Complete signed-in admin/member/viewer functional tests, end-to-end Community flows, and physical Android QA before release. Production schema deployment does not by itself verify every client workflow.
