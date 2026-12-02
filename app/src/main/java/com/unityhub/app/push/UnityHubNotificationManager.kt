@@ -100,7 +100,8 @@ object UnityHubNotificationManager {
             teamMessageId,
             conversationId,
             servicePlanId,
-            rehearsalId
+            rehearsalId,
+            eventId
         ).joinToString(":").ifBlank { "$title:$message" }
         val requestCode = identity.hashCode()
         val pendingIntent = PendingIntent.getActivity(
