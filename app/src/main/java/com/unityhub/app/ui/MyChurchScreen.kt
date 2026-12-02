@@ -292,7 +292,7 @@ fun MyChurchScreen(
                 churchCache.saveScoped(
                     userId,
                     organizationId,
-                    CommunityChurchSnapshot(freshProfile, freshSchedules, freshAnnouncements, savedAt)
+                    CommunityChurchSnapshot(freshProfile, freshSchedules.filter { it.isActive }, freshAnnouncements.filter { it.status == "published" && it.audience == "organization" }, savedAt)
                 )
                 cachedAtMillis = savedAt
                 showingCachedSnapshot = false
