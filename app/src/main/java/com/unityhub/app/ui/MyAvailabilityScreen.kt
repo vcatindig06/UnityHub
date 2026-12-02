@@ -51,6 +51,11 @@ import com.unityhub.app.data.CommunityAvailabilityCache
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.MemberAvailabilityBlockDto
 import com.unityhub.app.data.MemberLeaveRequestDto
+import com.unityhub.app.data.ChurchEventDto
+import com.unityhub.app.data.ServicePlanDto
+import com.unityhub.app.data.RehearsalDto
+import com.unityhub.app.data.ServicePlanRepository
+import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.ServiceAssignmentRepository
 import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.TeamAccessRules
@@ -86,6 +91,8 @@ fun MyAvailabilityScreen(
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val availabilityCache = remember(context) { CommunityAvailabilityCache(context) }
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
+    val serviceRepository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
+    val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
     val canRespond = TeamAccessRules.canParticipate(role)
     val zone = remember { ZoneId.systemDefault() }
     val leaderView = role == "admin" || role == "worship_leader"
@@ -95,12 +102,21 @@ fun MyAvailabilityScreen(
     var blocks by remember(organizationId, userId, displayedMonth) { mutableStateOf<List<MemberAvailabilityBlockDto>>(emptyList()) }
     var leaveRequests by remember(organizationId, userId, leaderView) { mutableStateOf<List<MemberLeaveRequestDto>>(emptyList()) }
     var members by remember(organizationId, userId, leaderView) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
+    var servicePlans by remember(organizationId) { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
+    var rehearsals by remember(organizationId) { mutableStateOf<List<RehearsalDto>>(emptyList()) }
+    var events by remember(organizationId) { mutableStateOf<List<ChurchEventDto>>(emptyList()) }
+    var calendarView by rememberSaveable(organizationId) { mutableStateOf("month") }
+    var memberFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var statusFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
     var loading by remember(organizationId, userId, displayedMonth) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var showingCachedAvailability by remember(organizationId, userId, displayedMonth) { mutableStateOf(false) }
     var cachedAvailabilityAtMillis by remember(organizationId, userId, displayedMonth) { mutableStateOf<Long?>(null) }
     var availabilityDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var editingBlock by remember { mutableStateOf<MemberAvailabilityBlockDto?>(null) }
+    var blockRepeatWeekly by rememberSaveable { mutableStateOf(false) }
+    var blockRepeatUntil by rememberSaveable { mutableStateOf(LocalDate.now().plusMonths(3)) }
     var leaveDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     var blockTitle by rememberSaveable { mutableStateOf("") }
@@ -110,6 +126,10 @@ fun MyAvailabilityScreen(
     var blockAllDay by rememberSaveable { mutableStateOf(false) }
     var blockVisibility by rememberSaveable { mutableStateOf("leaders") }
 
+    var leaveAllDay by rememberSaveable { mutableStateOf(true) }
+    var leaveStartTime by rememberSaveable { mutableStateOf("09:00") }
+    var leaveEndTime by rememberSaveable { mutableStateOf("17:00") }
+    var affectedCommitmentIds by rememberSaveable { mutableStateOf<Set<String>>(emptySet()) }
     var leaveType by rememberSaveable { mutableStateOf("personal") }
     var leaveStart by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var leaveEnd by rememberSaveable { mutableStateOf(LocalDate.now()) }
@@ -146,9 +166,15 @@ fun MyAvailabilityScreen(
                 val loadedBlocks = repository.loadAvailabilityBlocks(organizationId, start, end)
                 val loadedLeaveRequests = repository.loadLeaveRequests(organizationId, userId, leaderView)
                 val loadedMembers = teamRepository.loadTeamMembers(organizationId)
+                val loadedServices = serviceRepository.loadPlans(organizationId)
+                val loadedRehearsals = rehearsalRepository.loadRehearsals(organizationId)
+                val loadedEvents = repository.loadEvents(organizationId)
                 blocks = loadedBlocks
                 leaveRequests = loadedLeaveRequests
                 members = loadedMembers
+                servicePlans = loadedServices
+                rehearsals = loadedRehearsals
+                events = loadedEvents
                 val savedAt = System.currentTimeMillis()
                 availabilityCache.saveScoped(userId, organizationId, monthKey, loadedBlocks, savedAt)
                 cachedAvailabilityAtMillis = savedAt
@@ -172,7 +198,14 @@ fun MyAvailabilityScreen(
     val blocksByDate = remember(blocks, zone, displayedMonth) {
         CommunityCalendarRules.availabilityBlocksByDate(blocks, displayedMonth, zone)
     }
-    val selectedBlocks = blocksByDate[selectedDate].orEmpty()
+    val allSelectedBlocks = blocksByDate[selectedDate].orEmpty()
+    val selectedBlocks = allSelectedBlocks.filter { block ->
+        val memberMatches = memberFilter == "all" ||
+            (memberFilter == "me" && block.userId == userId) ||
+            block.userId == memberFilter
+        val statusMatches = statusFilter == "all" || block.status == statusFilter
+        memberMatches && statusMatches
+    }
     val memberNames = remember(members) { members.associate { it.userId to it.displayName } }
 
     fun saveBlock() {
