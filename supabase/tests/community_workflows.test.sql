@@ -1,5 +1,5 @@
 begin;
-select plan(22);
+select plan(24);
 
 select ok((select relrowsecurity from pg_class where oid='public.church_contacts'::regclass),
   'church contacts have row-level security enabled');
