@@ -81,6 +81,8 @@ fun ChurchEventsScreen(
     var filter by rememberSaveable { mutableStateOf("upcoming") }
     var eventSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     var categoryFilter by rememberSaveable(organizationId) { mutableStateOf<String?>(null) }
+    var eventDateFrom by rememberSaveable(organizationId) { mutableStateOf<String?>(null) }
+    var eventDateTo by rememberSaveable(organizationId) { mutableStateOf<String?>(null) }
     var createDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     var title by rememberSaveable { mutableStateOf("") }
@@ -246,6 +248,8 @@ fun ChurchEventsScreen(
     }
 
     val today = LocalDate.now(zone)
+    val eventDateFromValue = eventDateFrom?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val eventDateToValue = eventDateTo?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val eventCategories = remember(events) {
         events.map { it.category.trim() }.filter(String::isNotBlank).distinct().sorted()
     }
@@ -260,7 +264,15 @@ fun ChurchEventsScreen(
         val query = eventSearch.trim().lowercase(Locale.ROOT)
         val searchableText = listOf(event.title, event.summary, event.description, event.category, event.venue, event.address)
             .joinToString(" ").lowercase(Locale.ROOT)
+        val matchesDateRange = if (eventDateFromValue == null && eventDateToValue == null) {
+            true
+        } else {
+            day != null &&
+                (eventDateFromValue == null || !day.isBefore(eventDateFromValue)) &&
+                (eventDateToValue == null || !day.isAfter(eventDateToValue))
+        }
         matchesStatus &&
+            matchesDateRange &&
             (query.isBlank() || searchableText.contains(query)) &&
             (categoryFilter == null || event.category.equals(categoryFilter, ignoreCase = true))
     }
@@ -315,6 +327,39 @@ fun ChurchEventsScreen(
                         onClick = { categoryFilter = if (categoryFilter == category) null else category },
                         label = { Text(category) }
                     )
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            pickDate(eventDateFromValue ?: today) { chosen ->
+                                eventDateFrom = chosen.toString()
+                                if (eventDateToValue?.isBefore(chosen) == true) eventDateTo = null
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(eventDateFromValue?.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) ?: "From date")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            pickDate(eventDateToValue ?: eventDateFromValue ?: today) { chosen ->
+                                eventDateTo = chosen.toString()
+                                if (eventDateFromValue?.isAfter(chosen) == true) eventDateFrom = null
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(eventDateToValue?.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) ?: "To date")
+                    }
+                }
+                if (eventDateFromValue != null || eventDateToValue != null) {
+                    TextButton(onClick = { eventDateFrom = null; eventDateTo = null }) {
+                        Text("Clear date range")
+                    }
                 }
             }
         }
