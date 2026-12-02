@@ -96,6 +96,7 @@ fun ChurchEventsScreen(
     role: String?,
     openEventId: String? = null,
     onEventOpened: () -> Unit = {},
+    onOpenSharedFiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -808,6 +809,140 @@ fun ChurchEventsScreen(
                 }
             }
         }
+    }
+
+    if (eventDetail != null) {
+        val selected = eventDetail!!
+        val goingCount = detailRsvps.count { it.response == "going" }
+        val maybeCount = detailRsvps.count { it.response == "maybe" }
+        val checkedInUsers = detailAttendance.map { it.userId }.toSet()
+        val myWaitlistEntry = detailWaitlist.firstOrNull { it.userId == userId && it.status == "waiting" }
+        val isFull = selected.capacity != null && goingCount >= selected.capacity
+        AlertDialog(
+            onDismissRequest = { eventDetail = null },
+            title = { Text(selected.title) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    if (bannerUrl != null) {
+                        AsyncImage(
+                            model = bannerUrl,
+                            contentDescription = "Event banner",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                        )
+                    }
+                    Text(formatEventDate(selected.startsAt, zone, selected.timeZone), style = MaterialTheme.typography.bodySmall)
+                    if (selected.venue.isNotBlank()) Text(selected.venue, style = MaterialTheme.typography.bodySmall)
+                    if (selected.address.isNotBlank()) Text(selected.address, style = MaterialTheme.typography.bodySmall)
+                    if (selected.summary.isNotBlank()) Text(selected.summary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                    if (selected.description.isNotBlank()) Text(selected.description, style = MaterialTheme.typography.bodySmall)
+                    if (selected.meetingUrl.isNotBlank()) Text("Meeting: " + selected.meetingUrl, style = MaterialTheme.typography.labelSmall)
+                    selected.linkedServicePlanId?.let { id ->
+                        servicePlans.firstOrNull { it.id == id }?.let { Text("Linked service · ${it.title}", style = MaterialTheme.typography.labelSmall) }
+                    }
+                    selected.linkedRehearsalId?.let { id ->
+                        rehearsals.firstOrNull { it.id == id }?.let { Text("Linked rehearsal · ${it.title}", style = MaterialTheme.typography.labelSmall) }
+                    }
+                    selected.linkedMinistryPositionId?.let {
+                        Text("Linked ministry position · $it", style = MaterialTheme.typography.labelSmall)
+                    }
+                    selected.linkedSharedFileId?.let {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("Shared resource linked", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                            TextButton(onClick = onOpenSharedFiles) { Text("Open files") }
+                        }
+                    }
+                    if (detailLoading) {
+                        CircularProgressIndicator(Modifier.size(20.dp))
+                    } else {
+                        Text("Responses", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("$goingCount going", style = MaterialTheme.typography.labelMedium)
+                            Text("$maybeCount maybe", style = MaterialTheme.typography.labelMedium)
+                            Text("${detailRsvps.size} total", style = MaterialTheme.typography.labelMedium)
+                        }
+                        if (selected.capacity != null) {
+                            Text("Capacity · $goingCount / ${selected.capacity}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isFull) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (canManage || selected.audience == "organization") {
+                            detailRsvps.forEach { rsvp ->
+                                val member = eventMembers.firstOrNull { it.userId == rsvp.userId }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(member?.displayName ?: if (rsvp.userId == userId) "You" else "Member",
+                                            style = MaterialTheme.typography.bodySmall)
+                                        Text(rsvp.response.replace("_", " ").replaceFirstChar(Char::uppercase),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (canManage && rsvp.response == "going") {
+                                        if (rsvp.userId in checkedInUsers) {
+                                            TextButton(onClick = { undoCheckIn(selected, rsvp.userId) }, enabled = !saving) { Text("Undo check-in") }
+                                        } else {
+                                            TextButton(onClick = { checkInAttendee(selected, rsvp.userId) }, enabled = !saving) { Text("Check in") }
+                                        }
+                                    } else if (rsvp.userId in checkedInUsers) {
+                                        UnityHubStatusChip(label = "Checked in", tone = UnityHubFeedbackTone.Success)
+                                    }
+                                }
+                            }
+                        }
+                        if (detailWaitlist.isNotEmpty()) {
+                            Divider()
+                            Text("Waitlist · ${detailWaitlist.count { it.status == "waiting" }} waiting",
+                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            detailWaitlist.forEach { row ->
+                                val member = eventMembers.firstOrNull { it.userId == row.userId }
+                                Text((member?.displayName ?: if (row.userId == userId) "You" else "Member") +
+                                    " · " + row.status.replaceFirstChar(Char::uppercase),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        if (selected.status == "published" && canRespond && selected.waitlistEnabled) {
+                            if (isFull && myWaitlistEntry == null) {
+                                Button(onClick = { joinWaitlist(selected) }, enabled = !saving) { Text("Join waitlist") }
+                            } else if (myWaitlistEntry != null) {
+                                Text("You are on the waitlist.", style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = { leaveWaitlist(selected) }, enabled = !saving) { Text("Leave waitlist") }
+                            }
+                        }
+                        if (selected.status == "published" && canRespond) {
+                            Divider()
+                            Text("Reminder", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf(15, 60, 1440).forEach { minutes ->
+                                    FilterChip(
+                                        selected = minutes in detailReminders,
+                                        onClick = { setReminder(minutes) },
+                                        enabled = !saving,
+                                        label = { Text(ChurchEventReminderScheduler.labelFor(minutes)) }
+                                    )
+                                }
+                            }
+                            if (detailReminders.isNotEmpty()) {
+                                TextButton(onClick = ::clearReminder, enabled = !saving) { Text("Remove reminder") }
+                            }
+                        }
+                        Text("${detailAttendance.size} attendee check-ins recorded.",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (canManage) TextButton(onClick = { editEvent(selected) }) { Text("Edit event") }
+                    TextButton(onClick = { eventDetail = null }) { Text("Close") }
+                }
+            }
+        )
     }
 
     if (createDialogOpen) {
