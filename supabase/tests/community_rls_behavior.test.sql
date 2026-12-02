@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(25);
 
 -- Deterministic fixtures are created by the migration owner before switching
 -- to the authenticated role, so the assertions exercise actual RLS policies.
@@ -62,6 +62,10 @@ select id,organization_id,'00000000-0000-0000-0000-000000000001','going'
 from public.church_events where title='Public event';
 insert into public.church_event_rsvps(event_id,organization_id,user_id,response)
 select id,organization_id,'00000000-0000-0000-0000-000000000002','maybe'
+from public.church_events where title='Public event';
+
+insert into public.church_event_waitlist(event_id,organization_id,user_id,status)
+select id,organization_id,'00000000-0000-0000-0000-000000000002','waiting'
 from public.church_events where title='Public event';
 
 set local role authenticated;
@@ -144,6 +148,37 @@ select lives_ok(
 );
 select is((select count(*) from public.member_leave_requests where status='draft'),0::bigint,
  'leaders do not see another member''s private leave drafts');
+
+select lives_ok(
+ $update public.church_event_rsvps set response='maybe'
+   where event_id='20000000-0000-0000-0000-000000000001'
+     and user_id='00000000-0000-0000-0000-000000000001'$,
+ 'releasing a Going RSVP succeeds and triggers waitlist promotion'
+);
+select is(
+ (select status from public.church_event_waitlist
+  where event_id='20000000-0000-0000-0000-000000000001'
+    and user_id='00000000-0000-0000-0000-000000000002'),
+ 'offered',
+ 'the oldest waiting member receives the freed place'
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select lives_ok(
+ $update public.church_event_rsvps set response='going'
+   where event_id='20000000-0000-0000-0000-000000000001'
+     and user_id='00000000-0000-0000-0000-000000000002'$,
+ 'the member can accept the reserved waitlist place'
+);
+select lives_ok(
+ $update public.church_event_waitlist set status='accepted'
+   where event_id='20000000-0000-0000-0000-000000000001'
+     and user_id='00000000-0000-0000-0000-000000000002'
+     and status='offered'$,
+ 'the member can mark their waitlist offer accepted'
+);
 
 reset role;
 set local role authenticated;
