@@ -81,8 +81,9 @@ select ok(exists(select 1 from pg_trigger where tgname='church_event_capacity_up
 select ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='church_announcements' and column_name='attachment_path'),
   'announcements support attachment metadata');
 select ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='member_leave_requests' and column_name='partial_start_time')
-  and exists(select 1 from information_schema.columns where table_schema='public' and table_name='member_leave_requests' and column_name='partial_end_time'),
-  'leave requests support partial-day time boundaries');
+  and exists(select 1 from information_schema.columns where table_schema='public' and table_name='member_leave_requests' and column_name='partial_end_time')
+  and exists(select 1 from information_schema.columns where table_schema='public' and table_name='member_leave_requests' and column_name='affected_commitment_ids'),
+  'leave requests support partial-day time boundaries and affected commitment links');
 
 select ok(exists(select 1 from storage.buckets where id='community-assets' and public=false and file_size_limit=10485760),
   'community assets use a private, size-limited Storage bucket');
