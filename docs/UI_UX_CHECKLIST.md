@@ -81,6 +81,7 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Parse saved song charts and Live Stage snapshots away from the UI thread; cancel obsolete work when the selected song or setlist item changes.
 - [x] Bound saved chart display parsing to 12,000 rows and 8,192 characters per row; show when the rendered copy is shortened without changing the original ChordPro source.
 - [x] Keep the original ChordPro text unchanged when showing a preview sample or transposed chart.
+- [x] Add emulator regression coverage for live ChordPro preview updates, saved-chart opening/back navigation, switching between saved charts, and the oversized-chart fallback.
 - [ ] Manually test a long imported chart, rapid song/setlist switching, and auto-scroll on a physical Android device.
 
 ## Community Hub
