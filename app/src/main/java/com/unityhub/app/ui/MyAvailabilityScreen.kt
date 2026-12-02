@@ -511,14 +511,32 @@ fun MyAvailabilityScreen(
         if (canRespond) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = { availabilityDialogOpen = true }, modifier = Modifier.weight(1f)) {
+                    Button(onClick = {
+                        editingBlock = null
+                        blockTitle = ""
+                        blockStatus = "busy"
+                        blockStart = "09:00"
+                        blockEnd = "17:00"
+                        blockAllDay = false
+                        blockVisibility = "leaders"
+                        blockRepeatWeekly = false
+                        availabilityDialogOpen = true
+                    }, modifier = Modifier.weight(1f)) {
                         androidx.compose.material3.Icon(Icons.Default.Add, contentDescription = null)
                         Text("Add availability")
                     }
                     OutlinedButton(onClick = {
+                        editingLeaveDraft = null
                         leaveError = ""
                         leaveStart = selectedDate
                         leaveEnd = selectedDate
+                        leaveAllDay = true
+                        leaveStartTime = "09:00"
+                        leaveEndTime = "17:00"
+                        leaveReason = ""
+                        leaveNotes = ""
+                        leaveHandoff = ""
+                        affectedCommitmentIds = emptySet()
                         leaveDialogOpen = true
                     }, modifier = Modifier.weight(1f)) {
                         androidx.compose.material3.Icon(Icons.Default.EventBusy, contentDescription = null)
@@ -876,8 +894,8 @@ fun MyAvailabilityScreen(
 
     if (availabilityDialogOpen) {
         AlertDialog(
-            onDismissRequest = { if (!saving) availabilityDialogOpen = false },
-            title = { Text("Add availability · " + selectedDate) },
+            onDismissRequest = { if (!saving) { availabilityDialogOpen = false; editingBlock = null } },
+            title = { Text((if (editingBlock == null) "Add availability · " else "Edit availability · ") + selectedDate) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = blockTitle, onValueChange = { blockTitle = it.take(120) }, label = { Text("Label (optional)") }, singleLine = true)
@@ -897,6 +915,16 @@ fun MyAvailabilityScreen(
                     if (!blockAllDay) {
                         OutlinedTextField(value = blockStart, onValueChange = { blockStart = it }, label = { Text("Start time (HH:mm)") }, singleLine = true)
                         OutlinedTextField(value = blockEnd, onValueChange = { blockEnd = it }, label = { Text("End time (HH:mm)") }, singleLine = true)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = blockRepeatWeekly, onCheckedChange = { blockRepeatWeekly = it })
+                        Text("Repeat weekly")
+                    }
+                    if (blockRepeatWeekly) {
+                        OutlinedButton(
+                            onClick = { pickDate(blockRepeatUntil) { blockRepeatUntil = it } },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Repeat until · $blockRepeatUntil") }
                     }
                     Text("Who can see this?", style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -918,13 +946,23 @@ fun MyAvailabilityScreen(
     if (leaveDialogOpen) {
         AlertDialog(
             onDismissRequest = { if (!saving) leaveDialogOpen = false },
-            title = { Text("Request leave") },
+            title = { Text(if (editingLeaveDraft == null) "Request leave" else "Edit leave draft") },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("Your reason is visible only to you and authorized church leaders.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = leaveAllDay, onCheckedChange = { leaveAllDay = it })
+                        Text("All day")
+                    }
+                    if (!leaveAllDay) {
+                        OutlinedTextField(value = leaveStartTime, onValueChange = { leaveStartTime = it.take(5) },
+                            label = { Text("Start time · HH:mm") }, singleLine = true)
+                        OutlinedTextField(value = leaveEndTime, onValueChange = { leaveEndTime = it.take(5) },
+                            label = { Text("End time · HH:mm") }, singleLine = true)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("personal", "sick", "family", "travel", "emergency", "other").forEach { type ->
                             FilterChip(
@@ -943,11 +981,42 @@ fun MyAvailabilityScreen(
                     OutlinedTextField(value = leaveReason, onValueChange = { leaveReason = it.take(1_000) }, label = { Text("Reason / excuse *") }, minLines = 2, maxLines = 4)
                     OutlinedTextField(value = leaveNotes, onValueChange = { leaveNotes = it.take(2_000) }, label = { Text("Additional notes (optional)") }, minLines = 2, maxLines = 4)
                     OutlinedTextField(value = leaveHandoff, onValueChange = { leaveHandoff = it.take(1_000) }, label = { Text("Handoff / coverage suggestion") }, minLines = 2, maxLines = 4)
+                    Text("Commitments affected", style = MaterialTheme.typography.labelMedium)
+                    if (commitmentsForSelectedDate.isEmpty()) {
+                        Text("No scheduled commitments were found for the selected day.",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        commitmentsForSelectedDate.forEach { (id, type, title) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = id in affectedCommitmentIds,
+                                    onCheckedChange = { checked ->
+                                        affectedCommitmentIds = if (checked) affectedCommitmentIds + id else affectedCommitmentIds - id
+                                    }
+                                )
+                                Column {
+                                    Text(title, style = MaterialTheme.typography.bodySmall)
+                                    Text(type, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        "${affectedCommitmentIds.size} of ${commitmentsForSelectedDate.size} commitments marked for handoff.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary
+                    )
                     if (leaveError.isNotBlank()) UnityHubInlineFeedback(message = leaveError, tone = UnityHubFeedbackTone.Error)
                 }
             },
-            confirmButton = { Button(onClick = ::submitLeave, enabled = !saving && leaveReason.isNotBlank()) { Text(if (saving) "Submitting…" else "Submit request") } },
-            dismissButton = { TextButton(onClick = { leaveDialogOpen = false }, enabled = !saving) { Text("Cancel") } }
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = ::saveLeaveDraft, enabled = !saving) { Text("Save draft") }
+                    Button(onClick = ::submitLeave, enabled = !saving && leaveReason.isNotBlank()) {
+                        Text(if (saving) "Submitting…" else if (editingLeaveDraft != null) "Submit draft" else "Submit request")
+                    }
+                }
+            },
+            dismissButton = { TextButton(onClick = { leaveDialogOpen = false; editingLeaveDraft = null }, enabled = !saving) { Text("Cancel") } }
         )
     }
 }
