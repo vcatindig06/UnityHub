@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(20);
 
 -- Deterministic fixtures are created by the migration owner before switching
 -- to the authenticated role, so the assertions exercise actual RLS policies.
@@ -39,6 +39,11 @@ insert into public.member_leave_requests
 values
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001',now(),now()+interval '1 day','Admin private reason','pending'),
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002',now(),now()+interval '1 day','Member own reason','pending');
+
+insert into public.member_leave_requests
+ (organization_id,user_id,starts_at,ends_at,reason,status)
+values
+ ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002',now()+interval '2 days',now()+interval '3 days','','draft');
 
 insert into public.church_announcements(organization_id,title,body,audience,status,created_by)
 values
@@ -126,11 +131,13 @@ select lives_ok(
  'administrator can create a church service schedule'
 );
 select lives_ok(
- $$update public.member_leave_requests
+ $update public.member_leave_requests
    set status='approved',reviewer_id='00000000-0000-0000-0000-000000000001',reviewed_at=now(),reviewer_note='Approved'
-   where user_id='00000000-0000-0000-0000-000000000002' and status='pending'$$,
+   where user_id='00000000-0000-0000-0000-000000000002' and status='pending'$,
  'administrator can review a member leave request'
 );
+select is((select count(*) from public.member_leave_requests where status='draft'),0::bigint,
+ 'leaders do not see another member''s private leave drafts');
 
 reset role;
 set local role authenticated;
