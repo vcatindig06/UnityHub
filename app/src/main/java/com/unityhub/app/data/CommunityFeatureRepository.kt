@@ -774,9 +774,17 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         venue: String,
         address: String,
         meetingUrl: String,
-        audience: String
+        audience: String,
+        capacity: Int? = null,
+        waitlistEnabled: Boolean = false,
+        recurrenceRule: String? = null,
+        bannerPath: String? = null,
+        linkedServicePlanId: String? = null,
+        linkedRehearsalId: String? = null,
+        ministryPositionId: String? = null
     ) {
         require(title.trim().isNotEmpty() && title.length <= 180)
+        require(capacity == null || capacity in 1..100_000)
         require(summary.length <= 280 && description.length <= 8_000)
         require(category.length <= 80)
         require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
@@ -797,9 +805,67 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 address = address.trim(),
                 meetingUrl = meetingUrl.trim(),
                 audience = audience,
-                organizerId = userId
+                organizerId = userId,
+                capacity = capacity,
+                waitlistEnabled = waitlistEnabled,
+                recurrenceRule = recurrenceRule?.takeIf(String::isNotBlank),
+                bannerPath = bannerPath,
+                linkedServicePlanId = linkedServicePlanId,
+                linkedRehearsalId = linkedRehearsalId,
+                ministryPositionId = ministryPositionId
             )
         )
+    }
+
+    suspend fun updateEvent(
+        organizationId: String,
+        eventId: String,
+        title: String,
+        summary: String,
+        description: String,
+        category: String,
+        startsAt: String,
+        endsAt: String,
+        timeZone: String,
+        venue: String,
+        address: String,
+        meetingUrl: String,
+        audience: String,
+        capacity: Int?,
+        waitlistEnabled: Boolean,
+        recurrenceRule: String?,
+        bannerPath: String?,
+        linkedServicePlanId: String?,
+        linkedRehearsalId: String?,
+        ministryPositionId: String?
+    ) {
+        require(title.trim().length in 2..180 && summary.length <= 280 && description.length <= 8_000)
+        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt))
+        require(audience in setOf("organization", "leaders"))
+        require(capacity == null || capacity in 1..100_000)
+        client.from("church_events").update({
+            set("title", title.trim())
+            set("summary", summary.trim())
+            set("description", description.trim())
+            set("category", category.trim().take(80))
+            set("starts_at", startsAt)
+            set("ends_at", endsAt)
+            set("time_zone", timeZone)
+            set("venue", venue.trim())
+            set("address", address.trim())
+            set("meeting_url", meetingUrl.trim())
+            set("audience", audience)
+            set("capacity", capacity)
+            set("waitlist_enabled", waitlistEnabled)
+            set("recurrence_rule", recurrenceRule?.takeIf(String::isNotBlank))
+            set("banner_path", bannerPath)
+            set("linked_service_plan_id", linkedServicePlanId)
+            set("linked_rehearsal_id", linkedRehearsalId)
+            set("ministry_position_id", ministryPositionId)
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter { eq("id", eventId); eq("organization_id", organizationId) }
+        }
     }
 
     suspend fun updateEventStatus(organizationId: String, eventId: String, status: String) {
@@ -828,6 +894,120 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 eq("event_id", eventId)
             }
         }.decodeList<ChurchEventRsvpDto>()
+
+    suspend fun loadEventWaitlist(organizationId: String, eventId: String): List<ChurchEventWaitlistDto> =
+        client.from("church_event_waitlist").select {
+            filter { eq("organization_id", organizationId); eq("event_id", eventId) }
+        }.decodeList<ChurchEventWaitlistDto>().sortedBy { it.createdAt }
+
+    suspend fun joinEventWaitlist(organizationId: String, eventId: String, userId: String) {
+        client.from("church_event_waitlist").insert(mapOf(
+            "organization_id" to organizationId,
+            "event_id" to eventId,
+            "user_id" to userId,
+            "status" to "waiting"
+        ))
+    }
+
+    suspend fun leaveEventWaitlist(organizationId: String, eventId: String, userId: String) {
+        client.from("church_event_waitlist").update({
+            set("status", "cancelled")
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("organization_id", organizationId)
+                eq("event_id", eventId)
+                eq("user_id", userId)
+                eq("status", "waiting")
+            }
+        }
+    }
+
+    suspend fun loadEventAttendance(organizationId: String, eventId: String): List<ChurchEventAttendanceDto> =
+        client.from("church_event_attendance").select {
+            filter { eq("organization_id", organizationId); eq("event_id", eventId) }
+        }.decodeList<ChurchEventAttendanceDto>().sortedByDescending { it.checkedInAt }
+
+    suspend fun checkInEventAttendee(
+        organizationId: String,
+        eventId: String,
+        userId: String,
+        checkedInBy: String,
+        note: String = ""
+    ) {
+        require(note.length <= 300)
+        client.from("church_event_attendance").insert(mapOf(
+            "organization_id" to organizationId,
+            "event_id" to eventId,
+            "user_id" to userId,
+            "checked_in_by" to checkedInBy,
+            "note" to note.trim()
+        ))
+    }
+
+    suspend fun removeEventAttendance(organizationId: String, eventId: String, userId: String) {
+        client.from("church_event_attendance").delete {
+            filter {
+                eq("organization_id", organizationId)
+                eq("event_id", eventId)
+                eq("user_id", userId)
+            }
+        }
+    }
+
+    suspend fun loadEventReminders(
+        organizationId: String,
+        eventId: String,
+        userId: String
+    ): List<ChurchEventReminderDto> =
+        client.from("church_event_reminders").select {
+            filter {
+                eq("organization_id", organizationId)
+                eq("event_id", eventId)
+                eq("user_id", userId)
+            }
+        }.decodeList<ChurchEventReminderDto>()
+
+    suspend fun setEventReminder(organizationId: String, eventId: String, userId: String, minutesBefore: Int) {
+        require(minutesBefore in setOf(5, 10, 15, 30, 60, 120, 1440))
+        val current = loadEventReminders(organizationId, eventId, userId)
+        if (current.none { it.minutesBefore == minutesBefore }) {
+            client.from("church_event_reminders").insert(mapOf(
+                "organization_id" to organizationId,
+                "event_id" to eventId,
+                "user_id" to userId,
+                "minutes_before" to minutesBefore
+            ))
+        }
+    }
+
+    suspend fun removeEventReminder(organizationId: String, eventId: String, userId: String, minutesBefore: Int) {
+        client.from("church_event_reminders").delete {
+            filter {
+                eq("organization_id", organizationId)
+                eq("event_id", eventId)
+                eq("user_id", userId)
+                eq("minutes_before", minutesBefore)
+            }
+        }
+    }
+
+    suspend fun markAnnouncementRead(organizationId: String, announcementId: String, userId: String) {
+        val existing = client.from("church_announcement_reads").select {
+            filter {
+                eq("organization_id", organizationId)
+                eq("announcement_id", announcementId)
+                eq("user_id", userId)
+            }
+        }.decodeList<ChurchEventReminderDto>()
+        if (existing.isEmpty()) {
+            client.from("church_announcement_reads").insert(mapOf(
+                "organization_id" to organizationId,
+                "announcement_id" to announcementId,
+                "user_id" to userId
+            ))
+        }
+    }
 
     suspend fun saveEventRsvp(
         organizationId: String,
