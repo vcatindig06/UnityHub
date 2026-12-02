@@ -274,10 +274,14 @@ fun MyChurchScreen(
             try {
                 val freshProfile = repository.loadChurchProfile(organizationId)
                 val freshSchedules = repository.loadServiceSchedules(organizationId)
-                val freshAnnouncements = repository.loadAnnouncements(organizationId)
+                val freshAnnouncements = repository.loadAnnouncements(organizationId, includeDrafts = canManage)
+                val freshContacts = repository.loadChurchContacts(organizationId)
+                val freshMembers = teamRepository.loadTeamMembers(organizationId)
                 profile = freshProfile
                 schedules = freshSchedules
                 announcements = freshAnnouncements
+                contacts = freshContacts
+                members = freshMembers
                 val savedAt = System.currentTimeMillis()
                 churchCache.saveScoped(
                     userId,
@@ -301,6 +305,117 @@ fun MyChurchScreen(
     }
 
     LaunchedEffect(organizationId, userId) { reload() }
+
+    LaunchedEffect(profile?.logoPath, profile?.coverPath, organizationId) {
+        logoUrl = profile?.logoPath?.let { runCatching { assetRepository.createSignedUrl(organizationId, it) }.getOrNull() }
+        coverUrl = profile?.coverPath?.let { runCatching { assetRepository.createSignedUrl(organizationId, it) }.getOrNull() }
+    }
+
+    fun beginContactEdit(contact: ChurchContactDto? = null) {
+        editingContact = contact
+        contactName = contact?.fullName.orEmpty()
+        contactRole = contact?.roleLabel.orEmpty()
+        contactType = contact?.contactType ?: "email"
+        contactValue = contact?.contactValue.orEmpty()
+        contactVisibility = contact?.visibility ?: "members"
+        contactDialogOpen = true
+    }
+
+    fun beginScheduleEdit(schedule: ChurchServiceScheduleDto? = null) {
+        editingSchedule = schedule
+        scheduleTitle = schedule?.title ?: "Sunday Worship"
+        scheduleType = schedule?.serviceType ?: "Sunday service"
+        scheduleDay = (schedule?.dayOfWeek ?: 7).toString()
+        scheduleStart = schedule?.startTime?.take(5) ?: "10:00"
+        scheduleEnd = schedule?.endTime?.take(5) ?: "12:00"
+        scheduleZone = schedule?.timeZone ?: java.time.ZoneId.systemDefault().id
+        scheduleVenue = schedule?.venue.orEmpty()
+        scheduleDialogOpen = true
+    }
+
+    fun beginAnnouncementEdit(announcement: ChurchAnnouncementDto? = null) {
+        editingAnnouncement = announcement
+        announcementTitle = announcement?.title.orEmpty()
+        announcementBody = announcement?.body.orEmpty()
+        announcementAudience = announcement?.audience ?: "organization"
+        announcementStatus = announcement?.status ?: "published"
+        announcementPinned = announcement?.isPinned ?: false
+        announcementAttachmentPath = announcement?.attachmentPath
+        announcementDialogOpen = true
+    }
+
+    fun saveContact() {
+        scope.launch {
+            saving = true
+            error = ""
+            try {
+                repository.saveChurchContact(
+                    organizationId, userId, editingContact?.id, contactName, contactRole,
+                    contactType, contactValue, contactVisibility
+                )
+                contactDialogOpen = false
+                reload()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message ?: "The church contact could not be saved."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun saveSchedule() {
+        scope.launch {
+            saving = true
+            error = ""
+            try {
+                repository.saveServiceSchedule(
+                    organizationId, userId, editingSchedule?.id, scheduleTitle, scheduleType,
+                    scheduleDay.toIntOrNull() ?: 0, scheduleStart,
+                    scheduleEnd.takeIf(String::isNotBlank), scheduleZone, scheduleVenue
+                )
+                scheduleDialogOpen = false
+                reload()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message ?: "The service schedule could not be saved."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun saveAnnouncement() {
+        scope.launch {
+            saving = true
+            error = ""
+            try {
+                repository.saveAnnouncement(
+                    organizationId = organizationId,
+                    userId = userId,
+                    announcementId = editingAnnouncement?.id,
+                    title = announcementTitle,
+                    body = announcementBody,
+                    audience = announcementAudience,
+                    status = announcementStatus,
+                    pinned = announcementPinned,
+                    publishAt = if (announcementStatus == "published") java.time.Instant.now().toString() else null,
+                    expiresAt = null,
+                    attachmentPath = announcementAttachmentPath
+                )
+                announcementDialogOpen = false
+                reload()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message ?: "The announcement could not be saved."
+            } finally {
+                saving = false
+            }
+        }
+    }
 
     LazyColumn(
         modifier = modifier,
