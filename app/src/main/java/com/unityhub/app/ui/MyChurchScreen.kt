@@ -1,5 +1,9 @@
 package com.unityhub.app.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +17,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import coil.compose.AsyncImage
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MailOutline
@@ -38,6 +52,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.ChurchAnnouncementDto
+import com.unityhub.app.data.ChurchContactDto
+import com.unityhub.app.data.ServiceAssignmentRepository
+import com.unityhub.app.data.ServiceMemberOption
+import com.unityhub.app.data.CommunityAssetRepository
 import com.unityhub.app.data.ChurchProfileDto
 import com.unityhub.app.data.ChurchServiceScheduleDto
 import com.unityhub.app.data.CommunityFeatureRepository
@@ -53,6 +71,9 @@ import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.time.DayOfWeek
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -66,16 +87,23 @@ fun MyChurchScreen(
     memberCount: Int,
     onOpenMembers: () -> Unit,
     onOpenServices: () -> Unit,
+    onOpenEvents: () -> Unit = {},
+    onOpenFiles: () -> Unit = {},
+    onOpenMember: (ServiceMemberOption) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
+    val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
+    val assetRepository = remember { CommunityAssetRepository(SupabaseClientProvider.client) }
     val churchCache = remember(context) { CommunityChurchCache(context) }
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
     var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
     var schedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
     var announcements by remember(organizationId) { mutableStateOf<List<ChurchAnnouncementDto>>(emptyList()) }
+    var contacts by remember(organizationId) { mutableStateOf<List<ChurchContactDto>>(emptyList()) }
+    var members by remember(organizationId) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
     var loading by remember(organizationId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -96,6 +124,120 @@ fun MyChurchScreen(
     var facebook by rememberSaveable(organizationId) { mutableStateOf("") }
     var instagram by rememberSaveable(organizationId) { mutableStateOf("") }
     var youtube by rememberSaveable(organizationId) { mutableStateOf("") }
+    var memberSearch by rememberSaveable(organizationId) { mutableStateOf("") }
+    var memberRoleFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var contactDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
+    var editingContact by remember { mutableStateOf<ChurchContactDto?>(null) }
+    var contactName by rememberSaveable { mutableStateOf("") }
+    var contactRole by rememberSaveable { mutableStateOf("") }
+    var contactType by rememberSaveable { mutableStateOf("email") }
+    var contactValue by rememberSaveable { mutableStateOf("") }
+    var contactVisibility by rememberSaveable { mutableStateOf("members") }
+    var scheduleDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
+    var editingSchedule by remember { mutableStateOf<ChurchServiceScheduleDto?>(null) }
+    var scheduleTitle by rememberSaveable { mutableStateOf("Sunday Worship") }
+    var scheduleType by rememberSaveable { mutableStateOf("Sunday service") }
+    var scheduleDay by rememberSaveable { mutableStateOf("7") }
+    var scheduleStart by rememberSaveable { mutableStateOf("10:00") }
+    var scheduleEnd by rememberSaveable { mutableStateOf("12:00") }
+    var scheduleZone by rememberSaveable { mutableStateOf(java.time.ZoneId.systemDefault().id) }
+    var scheduleVenue by rememberSaveable { mutableStateOf("") }
+    var announcementDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
+    var editingAnnouncement by remember { mutableStateOf<ChurchAnnouncementDto?>(null) }
+    var announcementTitle by rememberSaveable { mutableStateOf("") }
+    var announcementBody by rememberSaveable { mutableStateOf("") }
+    var announcementAudience by rememberSaveable { mutableStateOf("organization") }
+    var announcementStatus by rememberSaveable { mutableStateOf("published") }
+    var announcementPinned by rememberSaveable { mutableStateOf(false) }
+    var announcementAttachmentPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingImageTarget by remember { mutableStateOf("") }
+    var uploadingMedia by remember { mutableStateOf(false) }
+    var logoUrl by remember(organizationId) { mutableStateOf<String?>(null) }
+    var coverUrl by remember(organizationId) { mutableStateOf<String?>(null) }
+
+    val churchImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val target = pendingImageTarget
+        if (uri != null && target in setOf("logo", "cover")) {
+            scope.launch {
+                uploadingMedia = true
+                error = ""
+                try {
+                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(16 * 1024)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= CommunityAssetRepository.MAX_ASSET_BYTES) {
+                                    "Choose an image smaller than 10 MB."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("The selected image could not be opened.")
+                    }
+                    val path = assetRepository.uploadChurchImage(
+                        organizationId, target, uri.lastPathSegment.orEmpty(), mime, bytes
+                    )
+                    assetRepository.updateChurchImagePath(organizationId, userId, target, path)
+                    reload()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    error = failure.message ?: "The church image could not be uploaded."
+                } finally {
+                    uploadingMedia = false
+                }
+            }
+        }
+    }
+
+    val announcementAttachmentPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                uploadingMedia = true
+                error = ""
+                try {
+                    val mime = context.contentResolver.getType(uri) ?: "application/pdf"
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(16 * 1024)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= CommunityAssetRepository.MAX_ASSET_BYTES) {
+                                    "Choose an attachment smaller than 10 MB."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("The selected attachment could not be opened.")
+                    }
+                    announcementAttachmentPath = assetRepository.uploadAnnouncementAttachment(
+                        organizationId, editingAnnouncement?.id ?: "drafts",
+                        uri.lastPathSegment.orEmpty(), mime, bytes
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    error = failure.message ?: "The announcement attachment could not be uploaded."
+                } finally {
+                    uploadingMedia = false
+                }
+            }
+        }
+    }
 
     fun beginEdit() {
         val current = profile
