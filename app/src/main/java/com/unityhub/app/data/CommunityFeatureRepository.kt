@@ -683,7 +683,6 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         client.from("member_availability_exceptions").select {
             filter {
                 eq("organization_id", organizationId)
-                eq("user_id", userId)
                 gte("exception_date", startDate)
                 lt("exception_date", endDate)
             }
@@ -1013,6 +1012,21 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
             "user_id" to userId,
             "status" to "waiting"
         ))
+    }
+
+    suspend fun acceptEventWaitlistOffer(organizationId: String, eventId: String, userId: String) {
+        client.from("church_event_waitlist").update({
+            set("status", "accepted")
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter {
+                eq("organization_id", organizationId)
+                eq("event_id", eventId)
+                eq("user_id", userId)
+                eq("status", "offered")
+                gt("offer_expires_at", Instant.now().toString())
+            }
+        }
     }
 
     suspend fun leaveEventWaitlist(organizationId: String, eventId: String, userId: String) {
