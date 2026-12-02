@@ -1,6 +1,12 @@
 package com.unityhub.app.ui
 
 import android.app.DatePickerDialog
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import coil.compose.AsyncImage
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +20,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material3.Divider
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -34,6 +53,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.ChurchEventDto
+import com.unityhub.app.data.ChurchEventRsvpDto
+import com.unityhub.app.data.ChurchEventAttendanceDto
+import com.unityhub.app.data.ChurchEventWaitlistDto
+import com.unityhub.app.data.ServicePlanDto
+import com.unityhub.app.data.RehearsalDto
+import com.unityhub.app.data.ServicePlanRepository
+import com.unityhub.app.data.RehearsalRepository
+import com.unityhub.app.data.ServiceAssignmentRepository
+import com.unityhub.app.data.CommunityAssetRepository
+import com.unityhub.app.data.SongSetlistRepository
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.CommunityEventsCache
 import com.unityhub.app.data.CommunityEventsSnapshot
@@ -50,6 +79,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -59,12 +90,18 @@ fun ChurchEventsScreen(
     organizationId: String,
     userId: String,
     role: String?,
+    openEventId: String? = null,
+    onEventOpened: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val eventsCache = remember(context) { CommunityEventsCache(context) }
+    val assets = remember { CommunityAssetRepository(SupabaseClientProvider.client) }
+    val serviceRepository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
+    val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
+    val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
     val zone = remember { ZoneId.systemDefault() }
     val canManage = role == "admin" || role == "worship_leader"
     val canRespond = TeamAccessRules.canParticipate(role)
@@ -77,7 +114,21 @@ fun ChurchEventsScreen(
     var showingCachedEvents by remember(organizationId, userId) { mutableStateOf(false) }
     var cachedEventsAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
     var filter by rememberSaveable { mutableStateOf("upcoming") }
+    var viewMode by rememberSaveable { mutableStateOf("agenda") }
+    var search by rememberSaveable { mutableStateOf("") }
+    var categoryFilter by rememberSaveable { mutableStateOf("all") }
+    var displayedMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
+    var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    var eventDetail by remember { mutableStateOf<ChurchEventDto?>(null) }
+    var detailRsvps by remember { mutableStateOf<List<ChurchEventRsvpDto>>(emptyList()) }
+    var detailWaitlist by remember { mutableStateOf<List<ChurchEventWaitlistDto>>(emptyList()) }
+    var detailAttendance by remember { mutableStateOf<List<ChurchEventAttendanceDto>>(emptyList()) }
+    var detailReminders by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var eventMembers by remember { mutableStateOf<List<com.unityhub.app.data.ServiceMemberOption>>(emptyList()) }
+    var servicePlans by remember { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
+    var rehearsals by remember { mutableStateOf<List<RehearsalDto>>(emptyList()) }
     var createDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var editingEventId by remember { mutableStateOf<String?>(null) }
 
     var title by rememberSaveable { mutableStateOf("") }
     var summary by rememberSaveable { mutableStateOf("") }
@@ -91,6 +142,16 @@ fun ChurchEventsScreen(
     var address by rememberSaveable { mutableStateOf("") }
     var meetingUrl by rememberSaveable { mutableStateOf("") }
     var audience by rememberSaveable { mutableStateOf("organization") }
+    var capacityText by rememberSaveable { mutableStateOf("") }
+    var waitlistEnabled by rememberSaveable { mutableStateOf(false) }
+    var recurrenceWeekly by rememberSaveable { mutableStateOf(false) }
+    var recurrenceUntil by rememberSaveable { mutableStateOf(LocalDate.now().plusMonths(3)) }
+    var bannerPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var linkedServicePlanId by rememberSaveable { mutableStateOf("") }
+    var linkedRehearsalId by rememberSaveable { mutableStateOf("") }
+    var linkedMinistryPositionId by rememberSaveable { mutableStateOf("") }
+    var uploadingBanner by remember { mutableStateOf(false) }
+    var showAttendance by rememberSaveable { mutableStateOf(false) }
 
     fun reload() {
         scope.launch {
