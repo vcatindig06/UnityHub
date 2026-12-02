@@ -52,10 +52,10 @@ jobs:
 
       - name: Apply Community migration to disposable database
         run: |
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201090000_add_community_church_availability_events.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202065337_add_community_church_availability_events.sql
 
       - name: Apply Community anonymous-privilege hardening migration
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201150000_revoke_community_anon_table_privileges.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202065345_revoke_community_anon_table_privileges.sql
 
       - name: Run Community pgTAP regression suite
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/community_rls.test.sql
@@ -171,28 +171,32 @@ jobs:
       - name: Verify Gradle Wrapper
         run: ./gradlew --version
 
-      - name: Verify app version matches update manifest
+      - name: Verify app base version matches update manifest
         if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
 
-          VERSION_CODE="$(awk -F= '/^[[:space:]]*versionCode[[:space:]]*=/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' app/build.gradle.kts)"
-          VERSION_NAME="$(awk -F'"' '/^[[:space:]]*versionName[[:space:]]*=/ { print $2; exit }' app/build.gradle.kts)"
+          # The Android defaultConfig uses effectiveAppVersionCode/effectiveAppVersionName.
+          # For main-branch builds those resolve to the base values below; pull requests
+          # intentionally add a unique test suffix and are validated by the test publisher.
+          VERSION_CODE="$(awk -F= '$1 ~ /^[[:space:]]*val[[:space:]]+baseAppVersionCode[[:space:]]*$/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' app/build.gradle.kts)"
+          VERSION_NAME="$(awk -F'"' '/^[[:space:]]*val[[:space:]]+baseAppVersionName[[:space:]]*=/ { print $2; exit }' app/build.gradle.kts)"
           MANIFEST_VERSION_CODE="$(jq -r '.latestVersionCode // empty' app-updates/release-notes.json)"
           MANIFEST_VERSION_NAME="$(jq -r '.latestVersionName // empty' app-updates/release-notes.json)"
 
-          if [[ -z "$VERSION_CODE" || -z "$VERSION_NAME" ||
+          if [[ -z "$VERSION_CODE" || ! "$VERSION_CODE" =~ ^[0-9]+$ ||
+                -z "$VERSION_NAME" ||
                 "$VERSION_CODE" != "$MANIFEST_VERSION_CODE" ||
                 "$VERSION_NAME" != "$MANIFEST_VERSION_NAME" ]]; then
-            echo "::error::App version ($VERSION_NAME / $VERSION_CODE) does not match the update manifest ($MANIFEST_VERSION_NAME / $MANIFEST_VERSION_CODE)."
+            echo "::error::Base app version ($VERSION_NAME / $VERSION_CODE) does not match the update manifest ($MANIFEST_VERSION_NAME / $MANIFEST_VERSION_CODE)."
             exit 1
           fi
 
           if ! jq -e --argjson code "$VERSION_CODE" --arg name "$VERSION_NAME" \
             'any(.releases[]; .versionCode == $code and .versionName == $name)' \
             app-updates/release-notes.json > /dev/null; then
-            echo "::error::The update manifest has no release-notes entry for the app version."
+            echo "::error::The update manifest has no release-notes entry for the base app version."
             exit 1
           fi
 
