@@ -505,20 +505,6 @@ fun MyChurchScreen(
                             )
                             if (canManage) OutlinedButton(onClick = ::beginEdit) { Text("Set up church profile") }
                         }
-                        /* legacy profile heading removed; current summary is shown above */
-                        if (false) {
-                            Text(organizationName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        }
-                        if (!profile?.shortDescription.isNullOrBlank()) {
-                            Text(profile!!.shortDescription, style = MaterialTheme.typography.bodyMedium)
-                        } else if (profile == null) {
-                            Text(
-                                "Your church profile has not been set up yet.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            if (canManage) OutlinedButton(onClick = ::beginEdit) { Text("Set up church profile") }
-                        }
                         if (!profile?.bio.isNullOrBlank()) Text(profile!!.bio, style = MaterialTheme.typography.bodySmall)
                         if (!profile?.vision.isNullOrBlank()) {
                             Text("Vision", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -561,7 +547,17 @@ fun MyChurchScreen(
             item {
                 UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        UnityHubSectionHeader(title = "Service schedule", actionLabel = "Services", onAction = onOpenServices)
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()) {
+                            Text("Service schedule", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = onOpenServices) { Text("Services") }
+                                if (canManage) IconButton(onClick = { beginScheduleEdit() }) {
+                                    Icon(Icons.Default.Add, contentDescription = "Add service schedule")
+                                }
+                            }
+                        }
                         if (schedules.isEmpty()) {
                             UnityHubEmptyState(
                                 title = "No regular service schedule",
@@ -574,21 +570,41 @@ fun MyChurchScreen(
                             )
                         } else {
                             schedules.forEach { schedule ->
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(schedule.title, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        buildString {
-                                            append(dayName(schedule.dayOfWeek))
-                                            append(" · ")
-                                            append(formatChurchTime(schedule.startTime))
-                                            schedule.endTime?.let { append("–" + formatChurchTime(it)) }
-                                            append(" · ")
-                                            append(schedule.timeZone)
-                                        },
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    if (schedule.venue.isNotBlank()) {
-                                        Text(schedule.venue, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(schedule.title, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            buildString {
+                                                append(dayName(schedule.dayOfWeek))
+                                                append(" · ")
+                                                append(formatChurchTime(schedule.startTime))
+                                                schedule.endTime?.let { append("–" + formatChurchTime(it)) }
+                                                append(" · ")
+                                                append(schedule.timeZone)
+                                            },
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        if (schedule.venue.isNotBlank()) {
+                                            Text(schedule.venue, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    if (canManage) {
+                                        IconButton(onClick = { beginScheduleEdit(schedule) }) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit ${schedule.title}")
+                                        }
+                                        IconButton(onClick = {
+                                            scope.launch {
+                                                saving = true
+                                                try {
+                                                    repository.deleteServiceSchedule(organizationId, schedule.id)
+                                                    reload()
+                                                } catch (failure: Exception) {
+                                                    error = failure.message ?: "Service schedule could not be removed."
+                                                } finally { saving = false }
+                                            }
+                                        }) {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = "Remove ${schedule.title}")
+                                        }
                                     }
                                 }
                             }
