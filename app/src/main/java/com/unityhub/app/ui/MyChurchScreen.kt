@@ -54,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.ChurchAnnouncementDto
 import com.unityhub.app.data.ChurchContactDto
 import com.unityhub.app.data.ServiceAssignmentRepository
+import com.unityhub.app.data.TeamManagementRepository
+import com.unityhub.app.data.MemberMinistryPositionDto
+import com.unityhub.app.data.MinistryPositionDto
 import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.CommunityAssetRepository
 import com.unityhub.app.data.ChurchProfileDto
@@ -95,6 +98,7 @@ fun MyChurchScreen(
     val context = LocalContext.current
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
+    val managementRepository = remember { TeamManagementRepository(SupabaseClientProvider.client) }
     val assetRepository = remember { CommunityAssetRepository(SupabaseClientProvider.client) }
     val churchCache = remember(context) { CommunityChurchCache(context) }
     val scope = rememberCoroutineScope()
@@ -104,6 +108,8 @@ fun MyChurchScreen(
     var announcements by remember(organizationId) { mutableStateOf<List<ChurchAnnouncementDto>>(emptyList()) }
     var contacts by remember(organizationId) { mutableStateOf<List<ChurchContactDto>>(emptyList()) }
     var members by remember(organizationId) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
+    var ministryPositions by remember(organizationId) { mutableStateOf<List<MinistryPositionDto>>(emptyList()) }
+    var memberMinistryAssignments by remember(organizationId) { mutableStateOf<List<MemberMinistryPositionDto>>(emptyList()) }
     var loading by remember(organizationId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -191,6 +197,8 @@ fun MyChurchScreen(
                     announcements = repository.loadAnnouncements(organizationId, includeDrafts = canManage)
                     contacts = repository.loadChurchContacts(organizationId)
                     members = teamRepository.loadTeamMembers(organizationId)
+                    ministryPositions = managementRepository.loadMinistryPositions(organizationId)
+                    memberMinistryAssignments = managementRepository.loadMemberPositions(organizationId)
                     showingCachedSnapshot = false
                     cachedAtMillis = System.currentTimeMillis()
                 } catch (cancelled: CancellationException) {
@@ -283,11 +291,15 @@ fun MyChurchScreen(
                 val freshAnnouncements = repository.loadAnnouncements(organizationId, includeDrafts = canManage)
                 val freshContacts = repository.loadChurchContacts(organizationId)
                 val freshMembers = teamRepository.loadTeamMembers(organizationId)
+                val freshMinistryPositions = managementRepository.loadMinistryPositions(organizationId)
+                val freshMemberAssignments = managementRepository.loadMemberPositions(organizationId)
                 profile = freshProfile
                 schedules = freshSchedules
                 announcements = freshAnnouncements
                 contacts = freshContacts
                 members = freshMembers
+                ministryPositions = freshMinistryPositions
+                memberMinistryAssignments = freshMemberAssignments
                 val savedAt = System.currentTimeMillis()
                 churchCache.saveScoped(
                     userId,
@@ -742,6 +754,47 @@ fun MyChurchScreen(
                             }
                             if (visibleMembers.size > 10) {
                                 TextButton(onClick = onOpenMembers) { Text("View all ${visibleMembers.size} members") }
+                            }
+                        }
+                    }
+                }
+            }
+            if (ministryPositions.isNotEmpty()) {
+                item {
+                    UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Leadership & ministries", style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold)
+                            ministryPositions.forEach { position ->
+                                val assignedMemberIds = memberMinistryAssignments
+                                    .filter { it.positionId == position.id }
+                                    .map { it.memberId }
+                                    .toSet()
+                                val assignedMembers = members.filter { it.memberId in assignedMemberIds }
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(position.name, fontWeight = FontWeight.Medium)
+                                        Text("${assignedMembers.size} assigned", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (assignedMembers.isNotEmpty()) {
+                                        Text(
+                                            assignedMembers.joinToString(" · ") { it.displayName },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        Text("No members assigned yet.", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                            if (canManage) {
+                                TextButton(onClick = onOpenMembers) { Text("Manage team and ministry assignments") }
                             }
                         }
                     }
