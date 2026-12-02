@@ -121,9 +121,9 @@ select lives_ok(
  'member can update their own RSVP for a published event'
 );
 select throws_ok(
- $update public.church_event_rsvps set response='going'
+ $$update public.church_event_rsvps set response='going'
    where event_id='20000000-0000-0000-0000-000000000001'
-     and user_id='00000000-0000-0000-0000-000000000002'$,
+     and user_id='00000000-0000-0000-0000-000000000002'$$,
  '23514', null, 'database prevents a Going RSVP beyond event capacity'
 );
 
@@ -141,18 +141,18 @@ select lives_ok(
  'administrator can create a church service schedule'
 );
 select lives_ok(
- $update public.member_leave_requests
+ $$update public.member_leave_requests
    set status='approved',reviewer_id='00000000-0000-0000-0000-000000000001',reviewed_at=now(),reviewer_note='Approved'
-   where user_id='00000000-0000-0000-0000-000000000002' and status='pending'$,
+   where user_id='00000000-0000-0000-0000-000000000002' and status='pending'$$,
  'administrator can review a member leave request'
 );
 select is((select count(*) from public.member_leave_requests where status='draft'),0::bigint,
  'leaders do not see another member''s private leave drafts');
 
 select lives_ok(
- $update public.church_event_rsvps set response='maybe'
+ $$update public.church_event_rsvps set response='maybe'
    where event_id='20000000-0000-0000-0000-000000000001'
-     and user_id='00000000-0000-0000-0000-000000000001'$,
+     and user_id='00000000-0000-0000-0000-000000000001'$$,
  'releasing a Going RSVP succeeds and triggers waitlist promotion'
 );
 select is(
@@ -167,16 +167,16 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 select lives_ok(
- $update public.church_event_rsvps set response='going'
+ $$update public.church_event_rsvps set response='going'
    where event_id='20000000-0000-0000-0000-000000000001'
-     and user_id='00000000-0000-0000-0000-000000000002'$,
+     and user_id='00000000-0000-0000-0000-000000000002'$$,
  'the member can accept the reserved waitlist place'
 );
 select lives_ok(
- $update public.church_event_waitlist set status='accepted'
+ $$update public.church_event_waitlist set status='accepted'
    where event_id='20000000-0000-0000-0000-000000000001'
      and user_id='00000000-0000-0000-0000-000000000002'
-     and status='offered'$,
+     and status='offered'$$,
  'the member can mark their waitlist offer accepted'
 );
 
