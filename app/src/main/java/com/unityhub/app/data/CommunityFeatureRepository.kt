@@ -410,6 +410,145 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
             .sortedWith(compareByDescending<ChurchAnnouncementDto> { it.isPinned }
                 .thenByDescending { it.publishAt ?: it.createdAt })
 
+    suspend fun loadChurchContacts(organizationId: String): List<ChurchContactDto> =
+        client.from("church_contacts").select {
+            filter { eq("organization_id", organizationId); eq("is_active", true) }
+        }.decodeList<ChurchContactDto>()
+            .sortedWith(compareBy<ChurchContactDto> { it.sortOrder }.thenBy { it.fullName.lowercase() })
+
+    suspend fun saveChurchContact(
+        organizationId: String,
+        userId: String,
+        existingId: String?,
+        fullName: String,
+        roleLabel: String,
+        contactType: String,
+        contactValue: String,
+        visibility: String,
+        sortOrder: Int = 0
+    ) {
+        require(fullName.trim().length in 2..120)
+        require(roleLabel.length <= 100 && contactValue.trim().length in 1..320)
+        require(contactType in setOf("email", "phone", "website"))
+        require(visibility in setOf("members", "leaders"))
+        if (existingId.isNullOrBlank()) {
+            client.from("church_contacts").insert(
+                NewChurchContact(organizationId, fullName.trim(), roleLabel.trim(), contactType,
+                    contactValue.trim(), visibility, sortOrder, userId)
+            )
+        } else {
+            client.from("church_contacts").update({
+                set("full_name", fullName.trim())
+                set("role_label", roleLabel.trim())
+                set("contact_type", contactType)
+                set("contact_value", contactValue.trim())
+                set("visibility", visibility)
+                set("sort_order", sortOrder)
+                set("is_active", true)
+                set("updated_at", Instant.now().toString())
+            }) {
+                filter { eq("id", existingId); eq("organization_id", organizationId) }
+            }
+        }
+    }
+
+    suspend fun deleteChurchContact(organizationId: String, contactId: String) {
+        client.from("church_contacts").update({ set("is_active", false) }) {
+            filter { eq("id", contactId); eq("organization_id", organizationId) }
+        }
+    }
+
+    suspend fun saveServiceSchedule(
+        organizationId: String,
+        userId: String,
+        scheduleId: String?,
+        title: String,
+        serviceType: String,
+        dayOfWeek: Int,
+        startTime: String,
+        endTime: String?,
+        timeZone: String,
+        venue: String
+    ) {
+        require(title.trim().length in 2..120 && dayOfWeek in 1..7)
+        val start = java.time.LocalTime.parse(startTime)
+        val finish = endTime?.takeIf(String::isNotBlank)?.let(java.time.LocalTime::parse)
+        require(finish == null || finish.isAfter(start)) {
+            "The service end time must be after its start."
+        }
+        if (scheduleId.isNullOrBlank()) {
+            client.from("church_service_schedules").insert(
+                NewServiceSchedule(organizationId, title.trim(), serviceType.trim().take(60),
+                    dayOfWeek, start.toString(), finish?.toString(), timeZone, venue.trim(), userId)
+            )
+        } else {
+            client.from("church_service_schedules").update({
+                set("title", title.trim())
+                set("service_type", serviceType.trim().take(60))
+                set("day_of_week", dayOfWeek)
+                set("start_time", start.toString())
+                set("end_time", finish?.toString())
+                set("time_zone", timeZone)
+                set("venue", venue.trim())
+                set("is_active", true)
+                set("updated_at", Instant.now().toString())
+            }) {
+                filter { eq("id", scheduleId); eq("organization_id", organizationId) }
+            }
+        }
+    }
+
+    suspend fun deleteServiceSchedule(organizationId: String, scheduleId: String) {
+        client.from("church_service_schedules").update({
+            set("is_active", false)
+            set("updated_at", Instant.now().toString())
+        }) {
+            filter { eq("id", scheduleId); eq("organization_id", organizationId) }
+        }
+    }
+
+    suspend fun saveAnnouncement(
+        organizationId: String,
+        userId: String,
+        announcementId: String?,
+        title: String,
+        body: String,
+        audience: String,
+        status: String,
+        pinned: Boolean,
+        publishAt: String?,
+        expiresAt: String?,
+        attachmentPath: String?
+    ) {
+        require(title.trim().length in 2..180 && body.length <= 8_000)
+        require(audience in setOf("organization", "leaders"))
+        require(status in setOf("draft", "published", "archived"))
+        if (publishAt != null && expiresAt != null) {
+            require(Instant.parse(expiresAt).isAfter(Instant.parse(publishAt)))
+        }
+        if (announcementId.isNullOrBlank()) {
+            client.from("church_announcements").insert(
+                NewChurchAnnouncement(organizationId, title.trim(), body.trim(), audience,
+                    status, pinned, publishAt, expiresAt, attachmentPath, userId, userId)
+            )
+        } else {
+            client.from("church_announcements").update({
+                set("title", title.trim())
+                set("body", body.trim())
+                set("audience", audience)
+                set("status", status)
+                set("is_pinned", pinned)
+                set("publish_at", publishAt)
+                set("expires_at", expiresAt)
+                set("attachment_path", attachmentPath)
+                set("updated_by", userId)
+                set("updated_at", Instant.now().toString())
+            }) {
+                filter { eq("id", announcementId); eq("organization_id", organizationId) }
+            }
+        }
+    }
+
     suspend fun loadAvailabilityBlocks(
         organizationId: String,
         startInclusive: String,
