@@ -300,6 +300,49 @@ fun MyAvailabilityScreen(
             }.forEach { add(Triple(it.id, "Event", it.title)) }
         }
     }
+    val commitmentWindows = remember(selectedDate, servicePlans, rehearsals, events, zone) {
+        buildList<Triple<String, String, Pair<Instant, Instant?>>>() {
+            servicePlans.filter { it.serviceDate == selectedDate.toString() }.forEach { plan ->
+                val start = plan.startTime?.let { raw ->
+                    runCatching { selectedDate.atTime(LocalTime.parse(raw.take(5))).atZone(zone).toInstant() }.getOrNull()
+                }
+                if (start != null) add(Triple(plan.id, plan.title, start to null))
+            }
+            rehearsals.filter { it.rehearsalDate == selectedDate.toString() }.forEach { rehearsal ->
+                val start = runCatching { selectedDate.atTime(LocalTime.parse(rehearsal.startTime.take(5))).atZone(zone).toInstant() }.getOrNull()
+                val end = rehearsal.endTime?.let { raw ->
+                    runCatching { selectedDate.atTime(LocalTime.parse(raw.take(5))).atZone(zone).toInstant() }.getOrNull()
+                }
+                if (start != null) add(Triple(rehearsal.id, rehearsal.title, start to end))
+            }
+            events.forEach { event ->
+                val start = runCatching { Instant.parse(event.startsAt) }.getOrNull() ?: return@forEach
+                val end = runCatching { Instant.parse(event.endsAt) }.getOrNull()
+                val eventZone = runCatching { ZoneId.of(event.timeZone) }.getOrDefault(zone)
+                val visibleDate = start.atZone(eventZone).toLocalDate()
+                val eventEndDate = (end ?: start).atZone(eventZone).toLocalDate()
+                if (selectedDate >= visibleDate && selectedDate <= eventEndDate) {
+                    add(Triple(event.id, event.title, start to end))
+                }
+            }
+        }
+    }
+    val potentialConflicts = remember(commitmentWindows, allSelectedBlocks) {
+        val blocking = allSelectedBlocks.filter { it.status == "busy" || it.status == "unavailable" }
+        commitmentWindows.filter { (_, _, window) ->
+            val (commitmentStart, commitmentEnd) = window
+            blocking.any { block ->
+                val blockStart = runCatching { Instant.parse(block.startsAt) }.getOrNull()
+                val blockEnd = runCatching { Instant.parse(block.endsAt) }.getOrNull()
+                if (blockStart == null || blockEnd == null) false
+                else if (commitmentEnd == null || commitmentEnd == commitmentStart) {
+                    !commitmentStart.isBefore(blockStart) && commitmentStart.isBefore(blockEnd)
+                } else {
+                    commitmentStart.isBefore(blockEnd) && commitmentEnd.isAfter(blockStart)
+                }
+            }
+        }.distinctBy { it.first }
+    }
     val matchingLeaveRequests = leaveRequests.filter { request ->
         val requestZone = runCatching { ZoneId.of(request.timeZone) }.getOrDefault(zone)
         val range = CommunityCalendarRules.inclusiveLocalDateRange(request.startsAt, request.endsAt, requestZone)
@@ -758,6 +801,14 @@ fun MyAvailabilityScreen(
                     if (commitmentsForSelectedDate.isEmpty() && matchingLeaveRequests.isEmpty()) {
                         Text("No services, rehearsals, events or leave requests are scheduled for this day.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (potentialConflicts.isNotEmpty()) {
+                        UnityHubInlineFeedback(
+                            message = "Potential conflicts with busy or unavailable time: " +
+                                potentialConflicts.joinToString { it.second } +
+                                ". Review the exact times before confirming assignments.",
+                            tone = UnityHubFeedbackTone.Warning
+                        )
                     }
                     commitmentsForSelectedDate.forEach { (id, type, title) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
