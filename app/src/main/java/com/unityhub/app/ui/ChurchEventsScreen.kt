@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -839,7 +840,7 @@ fun ChurchEventsScreen(
                     selected.linkedRehearsalId?.let { id ->
                         rehearsals.firstOrNull { it.id == id }?.let { Text("Linked rehearsal · ${it.title}", style = MaterialTheme.typography.labelSmall) }
                     }
-                    selected.linkedMinistryPositionId?.let {
+                    selected.ministryPositionId?.let {
                         Text("Linked ministry position · $it", style = MaterialTheme.typography.labelSmall)
                     }
                     selected.linkedSharedFileId?.let {
