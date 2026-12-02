@@ -43,7 +43,7 @@ create or replace function storage.foldername(name text)
 returns text[]
 language sql immutable
 as $$
-  select string_to_array(name, '/')[1:greatest(array_length(string_to_array(name, '/'), 1) - 1, 0)]
+  select (string_to_array(name, '/'))[1:greatest(array_length(string_to_array(name, '/'), 1) - 1, 0)]
 $$;
 grant usage on schema auth, storage to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
