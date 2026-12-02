@@ -455,6 +455,22 @@ alter table public.member_leave_requests
   add constraint member_leave_requests_status_check
   check (status in ('draft','pending','approved','declined','withdrawn','cancelled'));
 
+drop policy if exists member_leave_requests_owner_or_leader_read on public.member_leave_requests;
+create policy member_leave_requests_owner_or_leader_read on public.member_leave_requests
+for select to authenticated
+using (
+  user_id = (select auth.uid())
+  or (
+    status <> 'draft'
+    and exists (
+      select 1 from public.organization_members m
+      where m.organization_id = member_leave_requests.organization_id
+        and m.user_id = (select auth.uid())
+        and m.role in ('admin','worship_leader')
+    )
+  )
+);
+
 drop policy if exists member_leave_requests_owner_insert on public.member_leave_requests;
 create policy member_leave_requests_owner_insert on public.member_leave_requests
 for insert to authenticated
