@@ -73,7 +73,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 
 select is((select count(*) from public.church_profiles),1::bigint,'member reads only their own organization profile');
 select is((select count(*) from public.member_availability_blocks),2::bigint,'member sees own private block and organization-shared blocks, not leaders/private others');
-select is((select count(*) from public.member_leave_requests),1::bigint,'member sees only their own leave request and not another member reason');
+select is((select count(*) from public.member_leave_requests),2::bigint,'member sees their own pending request and draft, not another member reason');
 select is((select count(*) from public.church_announcements),1::bigint,'member sees published organization announcements only');
 select is((select count(*) from public.church_events),1::bigint,'member sees published organization events only');
 select is((select count(*) from public.church_event_rsvps),2::bigint,'published organization event RSVP summaries are visible to members');
