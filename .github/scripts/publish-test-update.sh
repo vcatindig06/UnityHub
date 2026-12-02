@@ -55,20 +55,35 @@ if [[ ! "${GITHUB_RUN_NUMBER:-}" =~ ^[0-9]+$ ]]; then
   echo '::error::GitHub Actions did not provide a valid run number.'
   exit 1
 fi
+RUN_NUMBER=$((10#$GITHUB_RUN_NUMBER))
+if (( RUN_NUMBER < 1 || RUN_NUMBER > 1000000 )); then
+  echo '::error::The test build run number is outside the supported version-code range.'
+  exit 1
+fi
+
 APK_PATH='app/build/outputs/apk/debug/app-debug.apk'
 if [[ ! -f "$APK_PATH" ]]; then
   echo '::error::The test APK is missing.'
   exit 1
 fi
 
-BASE_VERSION_CODE="$(jq -r '.latestVersionCode' app-updates/release-notes.json)"
-BASE_VERSION_NAME="$(jq -r '.latestVersionName' app-updates/release-notes.json)"
-VERSION_CODE="$((100000 + GITHUB_RUN_NUMBER))"
-VERSION_NAME="${BASE_VERSION_NAME}-test.${GITHUB_RUN_NUMBER}"
+BASE_VERSION_CODE="$(jq -r '.latestVersionCode // empty' app-updates/release-notes.json)"
+BASE_VERSION_NAME="$(jq -r '.latestVersionName // empty' app-updates/release-notes.json)"
+if [[ ! "$BASE_VERSION_CODE" =~ ^[1-9][0-9]*$ || -z "$BASE_VERSION_NAME" ]]; then
+  echo '::error::The base app version is missing or invalid.'
+  exit 1
+fi
+
+VERSION_CODE="$((100000 + RUN_NUMBER))"
+VERSION_NAME="${BASE_VERSION_NAME}-test.${RUN_NUMBER}"
 FILE_NAME="UnityHub-${VERSION_NAME}.apk"
 DOWNLOAD_PATH="releases/${VERSION_CODE}/${FILE_NAME}"
 APK_SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
 APK_SIZE="$(stat -c '%s' "$APK_PATH")"
+if [[ ! "$APK_SIZE" =~ ^[0-9]+$ ]] || (( APK_SIZE < 1 || APK_SIZE > 104857600 )); then
+  echo '::error::The test APK is empty or exceeds UnityHub update download limits.'
+  exit 1
+fi
 STORAGE_BASE="${SUPABASE_URL%/}/storage/v1"
 BUCKET='unityhub-updates-test'
 
@@ -121,8 +136,33 @@ if [[ "$MANIFEST_STATUS" != '200' && "$MANIFEST_STATUS" != '201' ]]; then
   exit 1
 fi
 
-curl -fsS "$STORAGE_BASE/object/public/$BUCKET/manifest.json?cacheBust=$(date +%s)" -o "$RUNNER_TEMP/published-test-manifest.json"
-jq -e --argjson versionCode "$VERSION_CODE" '.latestVersionCode == $versionCode' "$RUNNER_TEMP/published-test-manifest.json" > /dev/null
+if ! curl -fsS "$STORAGE_BASE/object/public/$BUCKET/manifest.json?cacheBust=$(date +%s)" -o "$RUNNER_TEMP/published-test-manifest.json"; then
+  echo '::error::The published test manifest could not be read back from public Storage.'
+  exit 1
+fi
+if ! jq -e \
+  --argjson versionCode "$VERSION_CODE" \
+  --arg versionName "$VERSION_NAME" \
+  --arg downloadPath "$DOWNLOAD_PATH" \
+  --arg sha256 "$APK_SHA256" \
+  --argjson sizeBytes "$APK_SIZE" \
+  --argjson changes "$CHANGES" \
+  '
+    .schemaVersion == 1 and
+    .latestVersionCode == $versionCode and
+    .latestVersionName == $versionName and
+    .minimumSupportedVersionCode == 1 and
+    (.releases | length) == 1 and
+    .releases[0].versionCode == $versionCode and
+    .releases[0].versionName == $versionName and
+    .releases[0].downloadPath == $downloadPath and
+    (.releases[0].sha256 | ascii_downcase) == $sha256 and
+    .releases[0].sizeBytes == $sizeBytes and
+    .releases[0].changes == $changes
+  ' "$RUNNER_TEMP/published-test-manifest.json" > /dev/null; then
+  echo '::error::The published test manifest does not match the APK and release metadata uploaded by this workflow.'
+  exit 1
+fi
 
 {
   echo '## Isolated in-app test update'
