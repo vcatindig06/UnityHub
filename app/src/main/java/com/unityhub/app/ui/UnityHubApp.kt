@@ -1228,6 +1228,12 @@ private fun WorkspaceDashboard(
                 role = workspace.role,
                 openEventId = requestedChurchEventId,
                 onEventOpened = { requestedChurchEventId = null },
+                onOpenSharedFiles = {
+                    communityFeature = null
+                    showTeamChat = false
+                    communityOverlayReturn = true
+                    showSharedFiles = true
+                },
                 modifier = Modifier.padding(innerPadding)
             )
             showCommunityHub -> CommunityHubScreen(
