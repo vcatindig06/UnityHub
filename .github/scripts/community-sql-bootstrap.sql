@@ -31,6 +31,12 @@ create table if not exists storage.buckets (
   file_size_limit bigint,
   allowed_mime_types text[]
 );
+-- The Supabase image creates storage.buckets before this lightweight
+-- compatibility bootstrap. Ensure the columns used by the migration exist
+-- even when CREATE TABLE IF NOT EXISTS reused the image's original table.
+alter table storage.buckets add column if not exists public boolean not null default false;
+alter table storage.buckets add column if not exists file_size_limit bigint;
+alter table storage.buckets add column if not exists allowed_mime_types text[];
 create table if not exists storage.objects (
   id uuid primary key default gen_random_uuid(),
   bucket_id text not null references storage.buckets(id) on delete cascade,
