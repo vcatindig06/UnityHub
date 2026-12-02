@@ -435,6 +435,18 @@ fun ChurchEventsScreen(
         }
     }
 
+    suspend fun acceptActiveWaitlistOffer(event: ChurchEventDto) {
+        if (event.status != "published") return
+        val offer = repository.loadEventWaitlist(organizationId, event.id)
+            .firstOrNull { row ->
+                row.userId == userId && row.status == "offered" &&
+                    (row.offerExpiresAt?.let { runCatching { Instant.parse(it).isAfter(Instant.now()) }.getOrDefault(false) } == true)
+            } ?: return
+        repository.acceptEventWaitlistOffer(organizationId, event.id, userId)
+        detailWaitlist = repository.loadEventWaitlist(organizationId, event.id)
+        detailRsvps = repository.loadEventRsvps(organizationId, event.id)
+    }
+
     fun saveRsvp(event: ChurchEventDto, response: String) {
         scope.launch {
             saving = true
@@ -442,6 +454,7 @@ fun ChurchEventsScreen(
             try {
                 repository.saveEventRsvp(organizationId, event.id, userId, response)
                 myRsvps[event.id] = response
+                if (response == "going") acceptActiveWaitlistOffer(event)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -457,6 +470,7 @@ fun ChurchEventsScreen(
                 }
                 if (confirmedResponse?.response == response) {
                     myRsvps[event.id] = response
+                    if (response == "going") runCatching { acceptActiveWaitlistOffer(event) }
                     error = "Your response was saved and has been checked with the server."
                 } else {
                     error = failure.message ?: "Your RSVP could not be confirmed. Your previous response is unchanged."
@@ -810,7 +824,13 @@ fun ChurchEventsScreen(
         val goingCount = detailRsvps.count { it.response == "going" }
         val maybeCount = detailRsvps.count { it.response == "maybe" }
         val checkedInUsers = detailAttendance.map { it.userId }.toSet()
-        val myWaitlistEntry = detailWaitlist.firstOrNull { it.userId == userId && it.status == "waiting" }
+        val myWaitlistEntry = detailWaitlist.firstOrNull {
+            it.userId == userId && it.status in setOf("waiting", "offered")
+        }
+        val activeWaitlistOffer = myWaitlistEntry?.status == "offered" &&
+            myWaitlistEntry.offerExpiresAt?.let {
+                runCatching { Instant.parse(it).isAfter(Instant.now()) }.getOrDefault(false)
+            } == true
         val isFull = selected.capacity != null && goingCount >= selected.capacity
         AlertDialog(
             onDismissRequest = { eventDetail = null },
@@ -914,10 +934,22 @@ fun ChurchEventsScreen(
                             }
                         }
                         if (selected.status == "published" && canRespond && selected.waitlistEnabled) {
-                            if (isFull && myWaitlistEntry == null) {
+                            if (activeWaitlistOffer) {
+                                Text("A place is being held for you until ${myWaitlistEntry?.offerExpiresAt}.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                Button(
+                                    onClick = { saveRsvp(selected, "going") },
+                                    enabled = !saving
+                                ) { Text("Accept place") }
+                                TextButton(onClick = { leaveWaitlist(selected) }, enabled = !saving) { Text("Decline offer") }
+                            } else if (isFull && myWaitlistEntry == null) {
                                 Button(onClick = { joinWaitlist(selected) }, enabled = !saving) { Text("Join waitlist") }
                             } else if (myWaitlistEntry != null) {
-                                Text("You are on the waitlist.", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    if (myWaitlistEntry.status == "offered") "Your waitlist offer has expired."
+                                    else "You are on the waitlist.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                                 TextButton(onClick = { leaveWaitlist(selected) }, enabled = !saving) { Text("Leave waitlist") }
                             }
                         }
