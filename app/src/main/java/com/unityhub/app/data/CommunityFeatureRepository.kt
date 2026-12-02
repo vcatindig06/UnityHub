@@ -251,6 +251,8 @@ data class ChurchEventWaitlistDto(
     @SerialName("organization_id") val organizationId: String,
     @SerialName("user_id") val userId: String,
     val status: String,
+    @SerialName("offered_at") val offeredAt: String? = null,
+    @SerialName("offer_expires_at") val offerExpiresAt: String? = null,
     @SerialName("created_at") val createdAt: String
 )
 
