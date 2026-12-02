@@ -33,6 +33,8 @@ object UnityHubNotificationManager {
     const val EXTRA_TEAM_MESSAGE_ID = "unityhub.team_message_id"
     const val EXTRA_ORGANIZATION_ID = "unityhub.organization_id"
     const val EXTRA_CONVERSATION_ID = "unityhub.conversation_id"
+    const val EXTRA_EVENT_ID = "unityhub.event_id"
+    const val EVENT_REMINDER_CHANNEL_ID = "event_reminders"
 
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
