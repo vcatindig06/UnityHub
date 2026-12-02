@@ -1040,7 +1040,6 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
                 eq("event_id", eventId)
                 eq("user_id", userId)
-                eq("status", "waiting")
             }
         }
     }
