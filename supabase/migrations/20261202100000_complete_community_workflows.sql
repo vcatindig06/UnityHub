@@ -516,3 +516,64 @@ with check (
 
 comment on column public.church_events.linked_shared_file_id is
   'Optional reference to a shared file shown with the event. Access is still enforced by the shared-file repository and organization membership.';
+
+
+-- Serialize RSVP capacity decisions on the event row so concurrent members
+-- cannot both claim the final seat after seeing a stale attendee count.
+create or replace function public.enforce_church_event_capacity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  event_capacity integer;
+  going_count integer;
+begin
+  if tg_table_name = 'church_events' then
+    if new.capacity is not null then
+      select count(*)::integer into going_count
+      from public.church_event_rsvps r
+      where r.event_id = new.id
+        and r.response = 'going';
+      if going_count > new.capacity then
+        raise exception 'Event capacity cannot be lower than the current Going RSVP count.'
+          using errcode = '23514';
+      end if;
+    end if;
+    return new;
+  end if;
+
+  select e.capacity into event_capacity
+  from public.church_events e
+  where e.id = new.event_id
+  for update;
+
+  if event_capacity is not null and new.response = 'going' then
+    select count(*)::integer into going_count
+    from public.church_event_rsvps r
+    where r.event_id = new.event_id
+      and r.response = 'going'
+      and r.user_id <> new.user_id;
+    if going_count >= event_capacity then
+      raise exception 'Event is full. Join the waitlist to be notified if a place becomes available.'
+        using errcode = '23514';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists church_event_rsvp_capacity_guard on public.church_event_rsvps;
+create trigger church_event_rsvp_capacity_guard
+before insert or update of response, event_id, user_id
+on public.church_event_rsvps
+for each row execute function public.enforce_church_event_capacity();
+
+drop trigger if exists church_event_capacity_update_guard on public.church_events;
+create trigger church_event_capacity_update_guard
+before update of capacity
+on public.church_events
+for each row execute function public.enforce_church_event_capacity();
+
+revoke all on function public.enforce_church_event_capacity() from public, anon;
