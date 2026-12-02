@@ -264,12 +264,15 @@ with check (
 drop policy if exists event_waitlist_owner_update on public.church_event_waitlist;
 create policy event_waitlist_owner_update on public.church_event_waitlist
 for update to authenticated
-using (user_id = (select auth.uid()) or exists (
-  select 1 from public.organization_members m
-  where m.organization_id = church_event_waitlist.organization_id
-    and m.user_id = (select auth.uid())
-    and m.role in ('admin','worship_leader')
-))
+using (
+  (user_id = (select auth.uid()) and status in ('waiting','offered'))
+  or exists (
+    select 1 from public.organization_members m
+    where m.organization_id = church_event_waitlist.organization_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('admin','worship_leader')
+  )
+)
 with check (
   exists (
     select 1 from public.organization_members m
@@ -277,7 +280,7 @@ with check (
       and m.user_id = (select auth.uid())
       and m.role in ('admin','worship_leader')
   )
-  or (user_id = (select auth.uid()) and status in ('waiting','cancelled'))
+  or (user_id = (select auth.uid()) and status in ('waiting','cancelled','accepted'))
 );
 
 drop policy if exists event_waitlist_owner_delete on public.church_event_waitlist;
