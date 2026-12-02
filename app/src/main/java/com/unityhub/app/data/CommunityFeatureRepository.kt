@@ -117,7 +117,8 @@ data class ChurchEventDto(
     @SerialName("banner_path") val bannerPath: String? = null,
     @SerialName("linked_service_plan_id") val linkedServicePlanId: String? = null,
     @SerialName("linked_rehearsal_id") val linkedRehearsalId: String? = null,
-    @SerialName("ministry_position_id") val ministryPositionId: String? = null
+    @SerialName("ministry_position_id") val ministryPositionId: String? = null,
+    @SerialName("linked_shared_file_id") val linkedSharedFileId: String? = null
 )
 
 @Serializable
@@ -183,7 +184,8 @@ private data class NewChurchEvent(
     @SerialName("banner_path") val bannerPath: String? = null,
     @SerialName("linked_service_plan_id") val linkedServicePlanId: String? = null,
     @SerialName("linked_rehearsal_id") val linkedRehearsalId: String? = null,
-    @SerialName("ministry_position_id") val ministryPositionId: String? = null
+    @SerialName("ministry_position_id") val ministryPositionId: String? = null,
+    @SerialName("linked_shared_file_id") val linkedSharedFileId: String? = null
 )
 
 @Serializable
@@ -872,7 +874,8 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         bannerPath: String? = null,
         linkedServicePlanId: String? = null,
         linkedRehearsalId: String? = null,
-        ministryPositionId: String? = null
+        ministryPositionId: String? = null,
+        linkedSharedFileId: String? = null
     ) {
         require(title.trim().isNotEmpty() && title.length <= 180)
         require(capacity == null || capacity in 1..100_000)
@@ -903,7 +906,8 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 bannerPath = bannerPath,
                 linkedServicePlanId = linkedServicePlanId,
                 linkedRehearsalId = linkedRehearsalId,
-                ministryPositionId = ministryPositionId
+                ministryPositionId = ministryPositionId,
+                linkedSharedFileId = linkedSharedFileId
             )
         )
     }
@@ -928,7 +932,8 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         bannerPath: String?,
         linkedServicePlanId: String?,
         linkedRehearsalId: String?,
-        ministryPositionId: String?
+        ministryPositionId: String?,
+        linkedSharedFileId: String?
     ) {
         require(title.trim().length in 2..180 && summary.length <= 280 && description.length <= 8_000)
         require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt))
@@ -953,6 +958,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
             set("linked_service_plan_id", linkedServicePlanId)
             set("linked_rehearsal_id", linkedRehearsalId)
             set("ministry_position_id", ministryPositionId)
+            set("linked_shared_file_id", linkedSharedFileId)
             set("updated_at", Instant.now().toString())
         }) {
             filter { eq("id", eventId); eq("organization_id", organizationId) }
