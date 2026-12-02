@@ -411,6 +411,24 @@ using (
     select 1 from public.organization_members m
     where m.organization_id::text = (storage.foldername(name))[1]
       and m.user_id = (select auth.uid())
+      and (
+        name like (m.organization_id::text || '/church/%')
+        or exists (
+          select 1 from public.church_announcements a
+          where a.organization_id = m.organization_id
+            and a.attachment_path = storage.objects.name
+            and a.status = 'published'
+            and (a.expires_at is null or a.expires_at > now())
+            and (a.audience = 'organization' or m.role in ('admin','worship_leader'))
+        )
+        or exists (
+          select 1 from public.church_events e
+          where e.organization_id = m.organization_id
+            and e.banner_path = storage.objects.name
+            and e.status = 'published'
+            and (e.audience = 'organization' or m.role in ('admin','worship_leader'))
+        )
+      )
   )
 );
 
