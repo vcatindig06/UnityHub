@@ -442,71 +442,142 @@ fun MyAvailabilityScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         TextButton(onClick = {
-                            displayedMonth = displayedMonth.minusMonths(1)
-                            selectedDate = displayedMonth.atDay(1)
-                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month") }
+                            if (calendarView == "month") displayedMonth = displayedMonth.minusMonths(1)
+                            else selectedDate = selectedDate.minusDays(if (calendarView == "week") 7 else 14)
+                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronLeft, contentDescription = "Previous period") }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())))
+                            Text(
+                                when (calendarView) {
+                                    "month" -> displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+                                    "week" -> "Week of " + selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
+                                    else -> "Agenda"
+                                }
+                            )
                             TextButton(onClick = { displayedMonth = YearMonth.now(); selectedDate = LocalDate.now() }) { Text("Today") }
                         }
                         TextButton(onClick = {
-                            displayedMonth = displayedMonth.plusMonths(1)
-                            selectedDate = displayedMonth.atDay(1)
-                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronRight, contentDescription = "Next month") }
+                            if (calendarView == "month") displayedMonth = displayedMonth.plusMonths(1)
+                            else selectedDate = selectedDate.plusDays(if (calendarView == "week") 7 else 14)
+                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronRight, contentDescription = "Next period") }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = calendarView == "month", onClick = { calendarView = "month" }, label = { Text("Month") })
+                        FilterChip(selected = calendarView == "week", onClick = { calendarView = "week" }, label = { Text("Week") })
+                        FilterChip(selected = calendarView == "agenda", onClick = { calendarView = "agenda" }, label = { Text("Agenda") })
+                    }
+                    if (calendarView == "month") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
-                    }
-                    val first = displayedMonth.atDay(1)
-                    val offset = first.dayOfWeek.value - 1
-                    val dates = (0 until 42).map { first.minusDays(offset.toLong()).plusDays(it.toLong()) }
-                    dates.chunked(7).forEach { week ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            week.forEach { date ->
-                                val dateBlocks = blocksByDate[date].orEmpty()
-                                val inMonth = date.month == displayedMonth.month
-                                val selected = date == selectedDate
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .background(
-                                            if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                            RoundedCornerShape(10.dp)
+                        val first = displayedMonth.atDay(1)
+                        val offset = first.dayOfWeek.value - 1
+                        val dates = (0 until 42).map { first.minusDays(offset.toLong()).plusDays(it.toLong()) }
+                        dates.chunked(7).forEach { week ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                week.forEach { date ->
+                                    val dateBlocks = blocksByDate[date].orEmpty()
+                                    val inMonth = date.month == displayedMonth.month
+                                    val selected = date == selectedDate
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .background(
+                                                if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                                RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable { selectedDate = date }
+                                            .semantics {
+                                                contentDescription = date.toString() + if (dateBlocks.isEmpty()) "" else
+                                                    ", " + dateBlocks.joinToString { it.status }
+                                            }
+                                            .padding(vertical = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            date.dayOfMonth.toString(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (!inMonth) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                            else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                            else MaterialTheme.colorScheme.onSurface
                                         )
-                                        .clickable { selectedDate = date }
-                                        .semantics {
-                                            contentDescription = date.toString() + if (dateBlocks.isEmpty()) "" else
-                                                ", " + dateBlocks.joinToString { it.status }
-                                        }
-                                        .padding(vertical = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        date.dayOfMonth.toString(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (!inMonth) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                        else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (dateBlocks.isNotEmpty()) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            dateBlocks.take(3).forEach { block ->
-                                                Box(
-                                                    Modifier.size(5.dp).background(
-                                                        availabilityColor(block.status),
-                                                        CircleShape
-                                                    )
-                                                )
+                                        if (dateBlocks.isNotEmpty()) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                dateBlocks.take(3).forEach { block ->
+                                                    Box(Modifier.size(5.dp).background(availabilityColor(block.status), CircleShape))
+                                                }
                                             }
                                         }
                                     }
                                 }
+                            }
+                        }
+                    } else {
+                        val weekStart = selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
+                        val dates = if (calendarView == "week") {
+                            (0L..6L).map { weekStart.plusDays(it) }
+                        } else {
+                            (0L..13L).map { selectedDate.plusDays(it) }
+                        }
+                        dates.forEach { date ->
+                            val dateBlocks = blocksByDate[date].orEmpty()
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(
+                                        if (date == selectedDate) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surface,
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable { selectedDate = date }
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())),
+                                        fontWeight = if (date == selectedDate) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium)
+                                    Text(if (dateBlocks.isEmpty()) "No availability blocks" else
+                                        dateBlocks.joinToString(" · ") { "${it.status.replaceFirstChar(Char::uppercase)}: ${it.title.ifBlank { memberNames[it.userId] ?: "Team" }}" },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(dateBlocks.size.toString(), style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    Text("Filter team availability", style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(
+                        value = memberSearch,
+                        onValueChange = { memberSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Search member name") },
+                        singleLine = true
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = memberFilter == "all", onClick = { memberFilter = "all" }, label = { Text("Everyone") })
+                        FilterChip(selected = memberFilter == "me", onClick = { memberFilter = "me" }, label = { Text("Me") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = statusFilter == "all", onClick = { statusFilter = "all" }, label = { Text("All states") })
+                        FilterChip(selected = statusFilter == "available", onClick = { statusFilter = "available" }, label = { Text("Available") })
+                        FilterChip(selected = statusFilter == "busy", onClick = { statusFilter = "busy" }, label = { Text("Busy") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = statusFilter == "unavailable", onClick = { statusFilter = "unavailable" }, label = { Text("Unavailable") })
+                        FilterChip(selected = statusFilter == "tentative", onClick = { statusFilter = "tentative" }, label = { Text("Tentative") })
+                    }
+                    if (leaderView && members.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            members.take(5).forEach { member ->
+                                FilterChip(
+                                    selected = memberFilter == member.userId,
+                                    onClick = { memberFilter = if (memberFilter == member.userId) "all" else member.userId },
+                                    label = { Text(member.displayName.take(12)) }
+                                )
                             }
                         }
                     }
@@ -516,6 +587,21 @@ fun MyAvailabilityScreen(
                         AvailabilityLegend("Unavailable", "unavailable")
                         AvailabilityLegend("Tentative", "tentative")
                     }
+                }
+            }
+        }
+        item {
+            UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Availability coverage", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("$coverageAvailable available", style = MaterialTheme.typography.labelSmall)
+                        Text("$coverageBusy busy", style = MaterialTheme.typography.labelSmall)
+                        Text("$coverageUnavailable unavailable", style = MaterialTheme.typography.labelSmall)
+                        Text("$coverageTentative tentative", style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text("${members.size} members · ${blocks.map { it.userId }.distinct().size} with availability recorded this month",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
