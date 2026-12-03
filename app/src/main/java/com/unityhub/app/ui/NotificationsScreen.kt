@@ -1,7 +1,6 @@
 package com.unityhub.app.ui
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
-import com.unityhub.app.ui.components.UnityHubIconButton
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
 import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubStatusChip
@@ -21,9 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,6 +50,9 @@ import com.unityhub.app.data.NotificationsRepository
 import com.unityhub.app.data.SupabaseClientProvider
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun NotificationsScreen(
@@ -68,6 +73,7 @@ fun NotificationsScreen(
     var savingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var savingAll by remember { mutableStateOf(false) }
     var unreadOnly by remember(userId) { mutableStateOf(false) }
+    var filterDialogOpen by remember { mutableStateOf(false) }
 
     fun reload() {
         scope.launch {
@@ -173,8 +179,13 @@ fun NotificationsScreen(
         unreadOnly = unreadOnly
     )
 
+    PullToRefreshBox(
+        isRefreshing = loading && notifications.isNotEmpty(),
+        onRefresh = { reload() },
+        modifier = modifier.fillMaxSize()
+    ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -187,12 +198,9 @@ fun NotificationsScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Notifications", modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
-                UnityHubIconButton(
-                    onClick = { reload() },
-                    icon = Icons.Default.Refresh,
-                    contentDescription = "Refresh notifications",
-                    enabled = !loading
-                )
+                IconButton(onClick = { filterDialogOpen = true }) {
+                    Icon(Icons.Default.FilterList, contentDescription = "Notification filters")
+                }
             }
         }
 
@@ -201,27 +209,6 @@ fun NotificationsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !unreadOnly,
-                        onClick = { unreadOnly = false },
-                        enabled = !savingAll,
-                        label = { Text("All (" + notifications.size + ")") }
-                    )
-                    FilterChip(
-                        selected = unreadOnly,
-                        onClick = { unreadOnly = true },
-                        enabled = !savingAll,
-                        label = { Text("Unread (" + unreadCount + ")") }
-                    )
-                }
-                if (unreadTeamChatCount > 0) {
-                    Text(
-                        "Team Chat alerts are marked read when their messages are viewed.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 if (unreadCount > 0 && canMarkOtherNotificationsRead) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(
@@ -280,6 +267,37 @@ fun NotificationsScreen(
         }
 
     }
+    }
+    if (filterDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { filterDialogOpen = false },
+            title = { Text("Notification filters") },
+            text = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !unreadOnly,
+                        onClick = { unreadOnly = false },
+                        label = { Text("All (${notifications.size})") }
+                    )
+                    FilterChip(
+                        selected = unreadOnly,
+                        onClick = { unreadOnly = true },
+                        label = { Text("Unread ($unreadCount)") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { filterDialogOpen = false }) { Text("Done") }
+            }
+        )
+    }
+}
+
+private fun formatNotificationDateTime(value: String): String {
+    val instant = runCatching { Instant.parse(value) }.getOrNull() ?: return value
+    return DateTimeFormatter.ofPattern("MM-dd-yyyy hh-mm a", Locale.US)
+        .withZone(ZoneId.systemDefault())
+        .format(instant)
 }
 
 @Composable
@@ -327,15 +345,22 @@ private fun NotificationCard(
                     UnityHubStatusChip(label = "Unread", tone = UnityHubFeedbackTone.Success)
                 }
             }
-            Text(notification.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(notification.message, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                listOf(notification.title, notification.message)
+                    .filter(String::isNotBlank)
+                    .joinToString(" · "),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    NotificationRules.formatCreatedAt(notification.createdAt),
+                    formatNotificationDateTime(notification.createdAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
