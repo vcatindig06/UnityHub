@@ -68,7 +68,7 @@ class CommunityEventMutationCoordinatorTest {
             "The update event status was not applied because no matching authorized record was changed.",
             failure?.message
         )
-        assertEquals(listOf("write-started", "write-committed"), trace)
+        assertEquals(listOf("write-started", "write-returned-empty"), trace)
         assertTrue(invalidatedOrganizations.isEmpty())
     }
 
@@ -124,7 +124,11 @@ class CommunityEventMutationCoordinatorTest {
             calls += Triple(organizationId, eventId, status)
             trace += "write-started"
             if (shouldFail) throw IllegalStateException("write rejected")
-            trace += "write-committed"
+            if (affectedRows > 0) {
+                trace += "write-committed"
+            } else {
+                trace += "write-returned-empty"
+            }
             return affectedRows
         }
     }
