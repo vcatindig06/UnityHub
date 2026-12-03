@@ -61,15 +61,28 @@ import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.ServicePlanRepository
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.data.TeamManagementRepository
+import com.unityhub.app.data.WorkspacePageMemoryCache
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private const val COMMUNITY_HUB_PAGE_CACHE_KEY = "community-overview"
+
+private data class CommunityHubPageSnapshot(
+    val members: List<ServiceMemberOption>,
+    val positions: List<MinistryPositionDto>,
+    val memberPositions: List<MemberMinistryPositionDto>,
+    val upcomingServices: List<ServicePlanDto>,
+    val serviceAssignments: List<ServiceAssignmentOverviewEntry>,
+    val attendanceSnapshots: List<RehearsalAttendanceSnapshot>
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommunityHubScreen(
     organizationId: String,
+    userId: String,
     memberCount: Int,
     onOpenTeam: () -> Unit,
     onOpenChat: () -> Unit,
@@ -102,8 +115,25 @@ fun CommunityHubScreen(
     var hasLoadedSnapshot by remember { mutableStateOf(false) }
     var loadingError by remember { mutableStateOf("") }
 
-    fun refresh(showIndicator: Boolean = false) {
+    fun refresh(showIndicator: Boolean = false, force: Boolean = false) {
         if (refreshInProgress) return
+        if (!force) {
+            val cached = WorkspacePageMemoryCache.read(
+                userId, organizationId, COMMUNITY_HUB_PAGE_CACHE_KEY, CommunityHubPageSnapshot::class.java
+            )
+            if (cached != null) {
+                members = cached.members
+                positions = cached.positions
+                memberPositions = cached.memberPositions
+                upcomingServices = cached.upcomingServices
+                serviceAssignments = cached.serviceAssignments
+                attendanceSnapshots = cached.attendanceSnapshots
+                hasLoadedSnapshot = true
+                loadingError = ""
+                loading = false
+                return
+            }
+        }
         refreshInProgress = true
         scope.launch {
             refreshing = showIndicator
@@ -130,6 +160,17 @@ fun CommunityHubScreen(
                 serviceAssignments = loadedServiceAssignments
                 attendanceSnapshots = loadedAttendanceSnapshots
                 hasLoadedSnapshot = true
+                WorkspacePageMemoryCache.write(
+                    userId, organizationId, COMMUNITY_HUB_PAGE_CACHE_KEY,
+                    CommunityHubPageSnapshot(
+                        loadedMembers.toList(),
+                        loadedPositions.toList(),
+                        loadedMemberPositions.toList(),
+                        loadedUpcomingServices.toList(),
+                        loadedServiceAssignments.toList(),
+                        loadedAttendanceSnapshots.toList()
+                    )
+                )
             } catch (_: Exception) {
                 loadingError = "Some community information could not be loaded. Check your connection and retry."
             } finally {
@@ -140,7 +181,7 @@ fun CommunityHubScreen(
         }
     }
 
-    LaunchedEffect(organizationId) { refresh() }
+    LaunchedEffect(organizationId, userId) { refresh() }
 
     val activeMemberIds = remember(members) { members.map { it.memberId }.toSet() }
     val existingPositionIds = remember(positions) { positions.map { it.id }.toSet() }
@@ -161,7 +202,7 @@ fun CommunityHubScreen(
 
     PullToRefreshBox(
         isRefreshing = refreshing,
-        onRefresh = { refresh() },
+        onRefresh = { refresh(showIndicator = true, force = true) },
         modifier = modifier.fillMaxSize()
     ) {
         LazyColumn(
@@ -182,7 +223,7 @@ fun CommunityHubScreen(
                         message = loadingError,
                         tone = UnityHubFeedbackTone.Error,
                         actionLabel = "Retry",
-                        onAction = { refresh(showIndicator = true) }
+                        onAction = { refresh(showIndicator = true, force = true) }
                     )
                 }
             }
