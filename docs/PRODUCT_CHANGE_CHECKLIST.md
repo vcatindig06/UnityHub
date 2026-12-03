@@ -463,9 +463,11 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Invalidate Community overview after ministry position create/update/delete and member-position assignment/removal.
 - [x] Invalidate Home church and Community summary snapshots after church profile, service schedule, and announcement mutations.
 - [x] Add a regression test proving organization-wide invalidation removes only the selected page keys and preserves other organizations and unrelated snapshots.
-- [ ] Extend invalidation to events/RSVPs, availability/leave requests, and member/profile changes.
+- [x] Add scoped invalidation for persisted church, event, and personal-availability snapshots, plus in-memory Community member/profile snapshots after successful relevant writes.
+- [x] Keep RSVP, waitlist, reminder, attendance, and leave-request records out of these persisted snapshots; they remain server-loaded, so their mutations do not purge unrelated calendar data.
+- [x] Test that snapshot invalidation runs after a successful fake backend mutation and does not run when the fake write fails; verify organization and user scoping.
 - [ ] Add repository mutation tests with a fake data gateway; current cache tests validate invalidation behavior but not Supabase write outcomes.
-- [ ] Audit every mutation entry point and add explicit tests that a failed write does not invalidate or mutate the cache prematurely.
+- [~] Continue the full mutation-entry-point audit; the church, event, availability-block, membership, and profile paths above now invalidate only after success. Leave/RSVP/waitlist/reminder/attendance records are not cached by these snapshots and remain server-loaded.
 
 **Delivery gate:** this milestone only makes existing Home/Community/Songs/Services snapshots consistent with the repository writes covered above. Events, availability, announcements, member data and other secondary screens remain demand-loaded; no release or stable update publication is authorized.
 
@@ -484,3 +486,19 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify offline behavior on a physical device after sign-out, re-authentication, and organization switching.
 
 **Delivery gate:** the cleanup is scoped to the two Community calendar cache stores and does not clear the separate workspace/offline sync data. No stable release publication is authorized.
+
+
+### M27 — Community mutation cache consistency (2026-12-03)
+
+**Implemented on the milestone branch; Android unit/build and emulator validation are required before merge.**
+
+- [x] Add organization-scoped invalidation for persisted My Church and Events snapshots, clearing the affected organization for all local user scopes without deleting other organizations' data.
+- [x] Add user-and-organization-scoped invalidation for personal Availability month snapshots after availability block create, update, delete, and recurrence-exception writes.
+- [x] Invalidate in-memory Community overview snapshots after member role changes, member removal, ownership transfer, approved join requests, and profile edits.
+- [x] Keep cache invalidation after successful repository writes; a failed write leaves the existing snapshot untouched.
+- [x] Preserve data minimization: RSVP, waitlist, reminder, attendance, and leave-request detail rows are not included in these persisted snapshots and remain server-loaded.
+- [x] Add unit tests for organization/user key scoping and successful/failed fake mutation boundaries.
+- [ ] Run physical-device checks with two or more member accounts for event edits, availability edits, role changes, profile edits, and offline re-entry.
+- [ ] Complete the M26 instrumentation test that verifies SharedPreferences keys are physically removed after workspace switch and sign-out.
+
+**Delivery gate:** no schema migration, app version bump, or stable update publication. Keep device QA and the wider repository mutation-gateway audit open.
