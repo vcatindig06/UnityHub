@@ -21,7 +21,9 @@ data class UnityHubPushNavigation(
     val teamMessageId: String? = null,
     val organizationId: String? = null,
     val conversationId: String? = null,
-    val eventId: String? = null
+    val eventId: String? = null,
+    val announcementId: String? = null,
+    val leaveRequestId: String? = null
 )
 
 object UnityHubNotificationManager {
@@ -34,6 +36,8 @@ object UnityHubNotificationManager {
     const val EXTRA_ORGANIZATION_ID = "unityhub.organization_id"
     const val EXTRA_CONVERSATION_ID = "unityhub.conversation_id"
     const val EXTRA_EVENT_ID = "unityhub.event_id"
+    const val EXTRA_ANNOUNCEMENT_ID = "unityhub.announcement_id"
+    const val EXTRA_LEAVE_REQUEST_ID = "unityhub.leave_request_id"
     const val EVENT_REMINDER_CHANNEL_ID = "event_reminders"
 
     fun createChannel(context: Context) {
@@ -74,6 +78,8 @@ object UnityHubNotificationManager {
         organizationId: String? = null,
         conversationId: String? = null,
         eventId: String? = null,
+        announcementId: String? = null,
+        leaveRequestId: String? = null,
         channelId: String = CHANNEL_ID,
         category: String = NotificationCompat.CATEGORY_MESSAGE
     ) {
@@ -94,6 +100,8 @@ object UnityHubNotificationManager {
             putExtra(EXTRA_ORGANIZATION_ID, organizationId)
             putExtra(EXTRA_CONVERSATION_ID, conversationId)
             putExtra(EXTRA_EVENT_ID, eventId)
+            putExtra(EXTRA_ANNOUNCEMENT_ID, announcementId)
+            putExtra(EXTRA_LEAVE_REQUEST_ID, leaveRequestId)
         }
         val identity = listOfNotNull(
             notificationId,
@@ -101,7 +109,9 @@ object UnityHubNotificationManager {
             conversationId,
             servicePlanId,
             rehearsalId,
-            eventId
+            eventId,
+            announcementId,
+            leaveRequestId
         ).joinToString(":").ifBlank { "$title:$message" }
         val requestCode = identity.hashCode()
         val pendingIntent = PendingIntent.getActivity(
