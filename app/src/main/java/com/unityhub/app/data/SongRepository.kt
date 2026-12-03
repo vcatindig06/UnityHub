@@ -145,6 +145,9 @@ class SongRepository(private val client: SupabaseClient) {
                 }
             }
         }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "song-library", "home-getting-started"
+        )
     }
 
     suspend fun uploadReferenceAudio(
@@ -206,6 +209,9 @@ class SongRepository(private val client: SupabaseClient) {
             }
         }.decodeList<SongDto>()
         check(updated.isNotEmpty()) { "The song practice reference could not be saved." }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "song-library", "home-getting-started"
+        )
     }
 
     suspend fun updateSongTempo(organizationId: String, songId: String, userId: String, tempo: Int) {
@@ -222,6 +228,9 @@ class SongRepository(private val client: SupabaseClient) {
             }
         }.decodeList<SongDto>()
         check(updated.isNotEmpty()) { "The song tempo could not be saved." }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "song-library", "home-getting-started"
+        )
     }
     suspend fun deleteSong(songId: String, organizationId: String) {
         client.from("songs").delete {
@@ -230,5 +239,8 @@ class SongRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
             }
         }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "song-library", "home-getting-started"
+        )
     }
 }
