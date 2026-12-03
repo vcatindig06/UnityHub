@@ -561,6 +561,21 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Centralize allowed-status validation and invalidate the target organization's Events snapshots only after the remote write returns successfully.
 - [x] Add fake-gateway tests proving commit-before-invalidation ordering, failure propagation without invalidation, invalid-status rejection before a write, and blank-organization invalidation safety.
 - [ ] Extend the same fake-gateway coverage to event create/edit, church profile/schedule/announcement writes, availability mutations, and Team Management mutations.
-- [ ] Add repository-level tests for RLS-scoped zero-row updates/deletes and ensure UI success is not reported when no authorized row was changed.
+- [~] Add repository-level tests for RLS-scoped zero-row updates/deletes and ensure UI success is not reported when no authorized row was changed; M33 now enforces this for event edits and status changes, while other Community write paths remain open.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Existing Supabase filters and RLS remain authoritative.
+
+### M33 — RLS-safe Community event mutation acknowledgements (2026-12-03)
+
+**Implemented on the milestone branch; Android and Community SQL/RLS CI must pass before merge.**
+
+- [x] Make the event-status gateway return the number of rows actually changed by the organization-and-event-scoped Supabase update.
+- [x] Request returned rows from Supabase and reject event-status writes that match zero authorized rows instead of treating a non-throwing request as success.
+- [x] Apply the same returned-row check to event edits and validate nonblank organization/event identity before writing.
+- [x] Invalidate Events snapshots only after at least one authorized row was returned; zero-row and failed writes preserve existing snapshots.
+- [x] Add a fake-gateway regression test for a zero-row event status update, asserting an explicit failure and no cache invalidation.
+- [ ] Extend returned-row acknowledgement to My Church profile, contacts, schedules, announcements, availability blocks/exceptions, waitlist, attendance, RSVP, and Team Management mutations where updates/deletes can match zero rows.
+- [ ] Add multi-role repository/RLS tests proving users cannot infer or mutate rows outside their organization and that zero-row writes never show false success.
+- [ ] Verify failure messaging and retry behavior in the Events UI with Admin, Team Member, and Guest accounts.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Event update predicates remain scoped by both event ID and organization ID; server RLS remains authoritative.
