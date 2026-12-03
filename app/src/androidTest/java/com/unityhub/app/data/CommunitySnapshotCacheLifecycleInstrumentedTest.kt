@@ -119,6 +119,47 @@ class CommunitySnapshotCacheLifecycleInstrumentedTest {
     }
 
     @Test
+    fun organizationSwitchAndWorkspaceExitPhysicallyClearAllCommunityStores() {
+        val now = System.currentTimeMillis()
+        val events = CommunityEventsCache(context)
+        val availability = CommunityAvailabilityCache(context)
+        val church = CommunityChurchCache(context)
+        val lifecycle = CommunitySnapshotCacheLifecycle(events, availability, church)
+
+        fun seed() {
+            events.saveScoped("user-a", "org-1", CommunityEventsSnapshot(savedAtMillis = now))
+            availability.saveScoped("user-a", "org-1", "2026-12", emptyList(), now)
+            church.saveScoped("user-a", "org-1", CommunityChurchSnapshot(savedAtMillis = now))
+        }
+
+        seed()
+        assertTrue(
+            lifecycle.clearIfScopeChanged(
+                previousUserId = "user-a",
+                activeUserId = "user-a",
+                previousOrganizationId = "org-1",
+                activeOrganizationId = "org-2"
+            )
+        )
+        assertTrue(eventsPreferences.all.isEmpty())
+        assertTrue(availabilityPreferences.all.isEmpty())
+        assertTrue(churchPreferences.all.isEmpty())
+
+        seed()
+        assertTrue(
+            lifecycle.clearIfScopeChanged(
+                previousUserId = "user-a",
+                activeUserId = "user-a",
+                previousOrganizationId = "org-1",
+                activeOrganizationId = null
+            )
+        )
+        assertTrue(eventsPreferences.all.isEmpty())
+        assertTrue(availabilityPreferences.all.isEmpty())
+        assertTrue(churchPreferences.all.isEmpty())
+    }
+
+    @Test
     fun firstWorkspaceResolutionPreservesOfflineCommunitySnapshots() {
         val now = System.currentTimeMillis()
         val events = CommunityEventsCache(context)
