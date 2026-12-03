@@ -67,6 +67,7 @@ import com.unityhub.app.data.ServiceAssignmentRepository
 import com.unityhub.app.data.ServiceAssignmentRules
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.ServicePlanDto
+import com.unityhub.app.data.WorkspacePageMemoryCache
 import com.unityhub.app.data.ServicePlanRepository
 import com.unityhub.app.data.SongRepository
 import com.unityhub.app.data.SongDto
@@ -83,6 +84,27 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private const val HOME_SERVICE_PAGE_CACHE_KEY = "home-services"
+private const val HOME_GETTING_STARTED_CACHE_KEY = "home-getting-started"
+private const val HOME_CHURCH_PAGE_CACHE_KEY = "home-church"
+
+private data class HomeServicePageSnapshot(
+    val plans: List<ServicePlanDto>,
+    val rehearsals: List<RehearsalDto>,
+    val assignments: List<MyServiceAssignment>
+)
+
+private data class HomeGettingStartedSnapshot(
+    val songs: List<SongDto>,
+    val songCount: Int?,
+    val setlistCount: Int?
+)
+
+private data class HomeChurchPageSnapshot(
+    val profile: ChurchProfileDto?,
+    val schedules: List<ChurchServiceScheduleDto>
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,11 +160,26 @@ fun HomeDashboardScreen(
     var churchSchedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
     var churchInformationLoading by remember(organizationId) { mutableStateOf(true) }
 
-    LaunchedEffect(organizationId) {
+    LaunchedEffect(organizationId, userId) {
+        val cached = WorkspacePageMemoryCache.read(
+            userId, organizationId, HOME_CHURCH_PAGE_CACHE_KEY, HomeChurchPageSnapshot::class.java
+        )
+        if (cached != null) {
+            churchProfile = cached.profile
+            churchSchedules = cached.schedules
+            churchInformationLoading = false
+            return@LaunchedEffect
+        }
         churchInformationLoading = true
         try {
-            churchProfile = communityRepository.loadChurchProfile(organizationId)
-            churchSchedules = communityRepository.loadServiceSchedules(organizationId)
+            val profile = communityRepository.loadChurchProfile(organizationId)
+            val schedules = communityRepository.loadServiceSchedules(organizationId)
+            churchProfile = profile
+            churchSchedules = schedules
+            WorkspacePageMemoryCache.write(
+                userId, organizationId, HOME_CHURCH_PAGE_CACHE_KEY,
+                HomeChurchPageSnapshot(profile, schedules.toList())
+            )
         } catch (_: Exception) {
             churchProfile = null
             churchSchedules = emptyList()
@@ -151,18 +188,35 @@ fun HomeDashboardScreen(
         }
     }
 
-    fun refreshGettingStarted() {
+    fun refreshGettingStarted(force: Boolean = false) {
         if (gettingStartedLoading) return
+        if (!force) {
+            val cached = WorkspacePageMemoryCache.read(
+                userId, organizationId, HOME_GETTING_STARTED_CACHE_KEY, HomeGettingStartedSnapshot::class.java
+            )
+            if (cached != null) {
+                songs = cached.songs
+                songCount = cached.songCount
+                setlistCount = cached.setlistCount
+                gettingStartedLoaded = true
+                gettingStartedErrorMessage = ""
+                return
+            }
+        }
         scope.launch {
             gettingStartedLoading = true
             gettingStartedErrorMessage = ""
             try {
                 val loadedSongs = songRepository.loadSongs(organizationId)
-                songs = loadedSongs
                 val setlists = setlistRepository.loadSetlists(organizationId)
+                songs = loadedSongs
                 songCount = loadedSongs.size
                 setlistCount = setlists.size
                 gettingStartedLoaded = true
+                WorkspacePageMemoryCache.write(
+                    userId, organizationId, HOME_GETTING_STARTED_CACHE_KEY,
+                    HomeGettingStartedSnapshot(loadedSongs.toList(), loadedSongs.size, setlists.size)
+                )
             } catch (_: Exception) {
                 gettingStartedErrorMessage =
                     "The Getting Started progress could not be loaded. Check your connection and retry."
@@ -172,9 +226,26 @@ fun HomeDashboardScreen(
         }
     }
 
-    fun refresh(showIndicator: Boolean = false) {
+    fun refresh(showIndicator: Boolean = false, force: Boolean = false) {
         if (refreshInProgress) return
-        refreshGettingStarted()
+        if (!force) {
+            val cached = WorkspacePageMemoryCache.read(
+                userId, organizationId, HOME_SERVICE_PAGE_CACHE_KEY, HomeServicePageSnapshot::class.java
+            )
+            if (cached != null) {
+                plans = cached.plans
+                rehearsals = cached.rehearsals
+                myAssignments = cached.assignments
+                loading = false
+                rehearsalsLoading = false
+                assignmentsLoading = false
+                errorMessage = ""
+                assignmentErrorMessage = ""
+                refreshGettingStarted(force = false)
+                return
+            }
+        }
+        refreshGettingStarted(force = force)
         scope.launch {
             refreshInProgress = true
             refreshing = showIndicator
@@ -250,6 +321,12 @@ fun HomeDashboardScreen(
                         )
                     )
                 }
+                if (errorMessage.isBlank() && assignmentErrorMessage.isBlank() && rehearsalErrorMessage.isBlank()) {
+                    WorkspacePageMemoryCache.write(
+                        userId, organizationId, HOME_SERVICE_PAGE_CACHE_KEY,
+                        HomeServicePageSnapshot(plans.toList(), rehearsals.toList(), myAssignments.toList())
+                    )
+                }
             } finally {
                 refreshing = false
                 refreshInProgress = false
@@ -275,6 +352,10 @@ fun HomeDashboardScreen(
                 )
             } else current
         }
+        WorkspacePageMemoryCache.write(
+            userId, organizationId, HOME_SERVICE_PAGE_CACHE_KEY,
+            HomeServicePageSnapshot(plans.toList(), rehearsals.toList(), myAssignments.toList())
+        )
     }
 
     fun respondToAssignment(
@@ -359,7 +440,7 @@ fun HomeDashboardScreen(
                         OfflineSyncScheduler.immediateTagFor(userId) in info.tags
                 }
                 .forEach { info ->
-                    if (handledWorkIds.add(info.id.toString())) refresh()
+                    if (handledWorkIds.add(info.id.toString())) refresh(force = true)
                 }
         }
     }
@@ -395,7 +476,7 @@ fun HomeDashboardScreen(
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
-            refresh(showIndicator = true)
+            refresh(showIndicator = true, force = true)
             onRefreshWorkspace()
         },
         modifier = modifier.fillMaxSize()
@@ -532,7 +613,7 @@ fun HomeDashboardScreen(
                             message = message,
                             tone = UnityHubFeedbackTone.Error,
                             actionLabel = "Retry",
-                            onAction = { refresh() }
+                            onAction = { refresh(force = true) }
                         )
                     }
                     else -> {
@@ -693,7 +774,7 @@ fun HomeDashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(assignmentErrorMessage, color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = { refresh() }, enabled = !assignmentsLoading) {
+                            TextButton(onClick = { refresh(force = true) }, enabled = !assignmentsLoading) {
                                 Text("Try again")
                             }
                         }
@@ -770,7 +851,7 @@ fun HomeDashboardScreen(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(errorMessage, color = MaterialTheme.colorScheme.onErrorContainer)
-                        TextButton(onClick = { refresh() }) {
+                        TextButton(onClick = { refresh(force = true) }) {
                             Icon(Icons.Default.Refresh, contentDescription = null)
                             Text("Try again")
                         }
