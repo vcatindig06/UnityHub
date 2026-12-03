@@ -1033,12 +1033,6 @@ private fun WorkspaceDashboard(
                             Icon(Icons.Default.ChatBubbleOutline, contentDescription = "Team Chat", modifier = Modifier.size(20.dp))
                         }
                         IconButton(
-                            onClick = { showPersonalProfile = true },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(Icons.Default.Person, contentDescription = "My Profile", modifier = Modifier.size(20.dp))
-                        }
-                        IconButton(
                             onClick = { showNotifications = true },
                             modifier = Modifier.size(40.dp)
                         ) {
