@@ -50,7 +50,7 @@
 - [ ] Link to existing member profiles; do not duplicate profile data.
 - [ ] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment.
 - [ ] Provide draft/published/archived states and read/unread state where useful.
-- [ ] Notify only the intended organization/audience through the existing in-app/push notification pipeline.
+- [x] Notify only the intended organization/audience through the existing in-app/push notification pipeline; announcement alerts are audience-scoped and deduplicated.
 - [ ] Keep announcement authoring and moderation behind server-enforced roles.
 
 ---
@@ -81,7 +81,7 @@
 - [ ] Show an impact summary before submission: affected commitments, dates, and response/coverage status.
 - [ ] Provide Submit, Save draft, Edit, Withdraw/Cancel, and View history actions according to request state.
 - [ ] Support Pending, Approved, Declined, Withdrawn, and Cancelled states with reviewer, decision time, and optional reviewer note.
-- [ ] Notify the member and permitted leaders when the request is submitted or decided.
+- [x] Notify the member and permitted leaders when the request is submitted, withdrawn, or decided; private reasons and reviewer notes are excluded.
 - [ ] Prevent conflicting/duplicate leave requests and preserve the form after validation or network errors.
 - [ ] Define approval roles, cancellation rules, edit-after-submit rules, and offline behavior before enabling writes.
 - [ ] Never automatically decline service assignments or remove a member from a rehearsal without an explicit, authorized workflow.
@@ -337,6 +337,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 
 | M19 — Community behavioral authorization | Exercise Community RLS as authenticated admin, team member, and non-member identities in the zero-cost disposable PostgreSQL job | Added 19 behavioral assertions; corrected pgTAP dollar quoting and added a follow-up migration revoking PUBLIC/anon table privileges after CI exposed inherited anonymous grants; rerun pending | [Community Authorization QA](COMMUNITY_AUTHORIZATION_QA.md) |
+| M20 — Community notification delivery | Notify the intended announcement audience and leave-request participants through the existing in-app/FCM pipeline; support notification deep links | Implemented in PR #79; Android unit tests, emulator navigation tests, 26 notification pgTAP assertions and existing Community RLS suites passed (run #876); production migration applied and Edge Function v10 deployed; physical-device FCM/tap verification pending | [Community Notification QA](COMMUNITY_NOTIFICATION_QA.md) |
 
 ### M19 — Community behavioral authorization
 
@@ -353,3 +354,18 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Rechecked Supabase security issues: no new findings appeared from these migrations. Existing project warnings remain for leaked-password protection being disabled and ten authenticated-callable SECURITY DEFINER functions.
 - [x] Renamed the repository migration files to the exact production migration versions so the checked-in history matches the versions recorded by Supabase.
 - [ ] Complete signed-in admin/member/viewer functional tests, end-to-end Community flows, and physical Android QA before release. Production schema deployment does not by itself verify every client workflow.
+
+
+### 2026-12-03 — M20 Community notification delivery
+
+- [x] Added audience-scoped in-app notification rows for published church announcements, excluding the publishing actor.
+- [x] Added leader notifications for newly submitted or withdrawn leave requests.
+- [x] Added requester-only notifications for approved, declined, or cancelled leave requests.
+- [x] Kept leave reasons, notes, handoff details and reviewer notes out of notification content.
+- [x] Added private SECURITY DEFINER trigger handlers with an empty search path; direct EXECUTE is revoked from PUBLIC, anon and authenticated.
+- [x] Preserved recipient-only notification RLS and column-scoped read_at updates; app clients receive no direct notification INSERT permission.
+- [x] Added announcement/leave request IDs to the signed database webhook and data-only FCM payload; Android notification taps route into My Church or My Availability.
+- [x] Passed Community SQL/pgTAP and Android unit/emulator validation in [run 47008369937](https://github.com/vcatindig06/UnityHub/actions/runs/47008369937) for [PR #79](https://github.com/vcatindig06/UnityHub/pull/79).
+- [x] Applied production migration version `20261203011007` and deployed `send-notification-push` Edge Function version 10.
+- [ ] Verify actual FCM receipt, Android notification permission behavior, and announcement/leave deep links on physical devices with an administrator, worship leader and team member account.
+- Stable update publication remains intentionally held.
