@@ -1,7 +1,6 @@
 package com.unityhub.app.ui
 
 import org.junit.Assert.assertEquals
-import org.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
