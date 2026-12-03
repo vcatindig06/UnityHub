@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.FolderOpen
@@ -127,6 +128,7 @@ fun ChurchEventsScreen(
     var viewMode by rememberSaveable { mutableStateOf("list") }
     var search by rememberSaveable { mutableStateOf("") }
     var categoryFilter by rememberSaveable { mutableStateOf("all") }
+    var filterDialogOpen by rememberSaveable { mutableStateOf(false) }
     var displayedMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var eventDetail by remember { mutableStateOf<ChurchEventDto?>(null) }
@@ -640,38 +642,18 @@ fun ChurchEventsScreen(
             )
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("upcoming", "past", "cancelled").forEach { key ->
-                        FilterChip(
-                            selected = filter == key,
-                            onClick = { filter = key },
-                            label = { Text(key.replaceFirstChar(Char::uppercase)) }
-                        )
-                    }
-                    if (canManage) {
-                        FilterChip(selected = filter == "draft", onClick = { filter = "draft" }, label = { Text("Drafts") })
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { filterDialogOpen = true }) {
+                    Icon(Icons.Default.FilterList, contentDescription = "Event filters")
                 }
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Search events") },
-                    singleLine = true
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(selected = viewMode == "agenda", onClick = { viewMode = "agenda" }, label = { Text("Agenda") })
                     FilterChip(selected = viewMode == "month", onClick = { viewMode = "month" }, label = { Text("Month") })
                     FilterChip(selected = viewMode == "list", onClick = { viewMode = "list" }, label = { Text("List") })
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = categoryFilter == "all", onClick = { categoryFilter = "all" }, label = { Text("All categories") })
-                    categories.take(4).forEach { value ->
-                        FilterChip(selected = categoryFilter == value, onClick = {
-                            categoryFilter = if (categoryFilter == value) "all" else value
-                        }, label = { Text(value) })
-                    }
                 }
             }
         }
@@ -826,6 +808,58 @@ fun ChurchEventsScreen(
                 }
             }
         }
+    }
+
+    if (filterDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { filterDialogOpen = false },
+            title = { Text("Event filters") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Search events") },
+                        singleLine = true
+                    )
+                    Text("Status", style = MaterialTheme.typography.labelLarge)
+                    listOf("upcoming", "past", "cancelled").plus(if (canManage) listOf("draft") else emptyList()).forEach { key ->
+                        FilterChip(
+                            selected = filter == key,
+                            onClick = { filter = key },
+                            label = { Text(key.replaceFirstChar(Char::uppercase)) }
+                        )
+                    }
+                    Text("Category", style = MaterialTheme.typography.labelLarge)
+                    FilterChip(
+                        selected = categoryFilter == "all",
+                        onClick = { categoryFilter = "all" },
+                        label = { Text("All categories") }
+                    )
+                    categories.forEach { value ->
+                        FilterChip(
+                            selected = categoryFilter == value,
+                            onClick = { categoryFilter = if (categoryFilter == value) "all" else value },
+                            label = { Text(value) }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { filterDialogOpen = false }) { Text("Done") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    filter = "upcoming"
+                    search = ""
+                    categoryFilter = "all"
+                }) { Text("Clear") }
+            }
+        )
     }
 
     if (eventDetail != null) {
