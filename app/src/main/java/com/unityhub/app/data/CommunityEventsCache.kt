@@ -81,6 +81,18 @@ class CommunityEventsCache(context: Context) {
             .apply()
     }
 
+    /** Remove all saved event snapshots for an organization, across signed-in users. */
+    fun invalidateOrganization(organizationId: String) {
+        val matchingKeys = preferences.all.keys.filter {
+            CommunitySnapshotCacheKeyRules.belongsToOrganization(it, organizationId)
+        }
+        if (matchingKeys.isNotEmpty()) {
+            preferences.edit().apply {
+                matchingKeys.forEach { remove(it) }
+            }.apply()
+        }
+    }
+
     /** Remove all locally retained event snapshots when the signed-in account/workspace is cleared. */
     fun clearAll() {
         preferences.edit().clear().apply()

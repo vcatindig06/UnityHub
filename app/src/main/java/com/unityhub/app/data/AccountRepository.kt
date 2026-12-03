@@ -143,6 +143,7 @@ class AccountRepository(
         check(updatedProfile.displayName == displayName) {
             "Your display name could not be saved to your team profile."
         }
+        invalidateProfileSnapshots(user.id)
 
         return loadProfile()
     }
@@ -166,6 +167,7 @@ class AccountRepository(
         }) {
             filter { eq("id", user.id) }
         }
+        invalidateProfileSnapshots(user.id)
         return loadProfile()
     }
 
@@ -201,11 +203,40 @@ class AccountRepository(
         }) {
             filter { eq("id", user.id) }
         }
+        invalidateProfileSnapshots(user.id)
         return path
     }
 
     fun publicMediaUrl(path: String?): String? =
         path?.takeIf(String::isNotBlank)?.let { client.storage["profile-media"].publicUrl(it) }
+
+    /**
+     * Profile edits affect the current user's local pages and their public member
+     * card in every organization where they are listed. Read memberships after
+     * the successful write and invalidate only the relevant Community snapshots.
+     */
+    private suspend fun invalidateProfileSnapshots(userId: String) {
+        WorkspacePageMemoryCache.clearUser(userId)
+        val organizationIds = try {
+            client.from("organization_members").select {
+                filter { eq("user_id", userId) }
+            }.decodeList<OrganizationMemberDto>()
+                .map { it.organizationId }
+                .distinct()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The profile write already succeeded. If membership lookup is
+            // unavailable, evict the process cache rather than risk stale public cards.
+            WorkspacePageMemoryCache.clearAll()
+            return
+        }
+        organizationIds.forEach { organizationId ->
+            WorkspacePageMemoryCache.invalidateOrganizationPages(
+                organizationId, "community-overview"
+            )
+        }
+    }
 
     private suspend fun loadProfileRecord(userId: String): ProfileRecordDto? =
         client.from("profiles").select {
