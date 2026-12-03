@@ -138,6 +138,7 @@ fun UnityHubApp(
 
     var workspace by remember { mutableStateOf<OrganizationWorkspace?>(null) }
     var offlineWorkspace by remember { mutableStateOf<OfflineWorkspaceSnapshot?>(null) }
+    var cachedWorkspaceRole by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var actionInProgress by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
@@ -197,8 +198,13 @@ fun UnityHubApp(
         }
     }
 
-    LaunchedEffect(userId, workspace?.organization?.id) {
+    LaunchedEffect(userId, workspace?.organization?.id, workspace?.role) {
         val activeOrganizationId = workspace?.organization?.id
+        val activeRole = workspace?.role
+        if (cachedWorkspaceRole != null && cachedWorkspaceRole != activeRole) {
+            WorkspacePageMemoryCache.clearAll()
+        }
+        cachedWorkspaceRole = activeRole
         if (userId.isNotBlank() && !activeOrganizationId.isNullOrBlank()) {
             WorkspacePageMemoryCache.retainScope(userId, activeOrganizationId)
             OfflineSyncScheduler.schedule(context, userId, activeOrganizationId)
