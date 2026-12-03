@@ -97,7 +97,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         // The current client API inserts without decoding a returned row.
         // Reload only this organization's plans and resolve the row just
         // created so the Setlist action can open its editor immediately.
-        return loadPlans(organizationId)
+        val createdPlan = loadPlans(organizationId)
             .filter { plan ->
                 plan.createdBy == userId &&
                     plan.title == normalizedTitle &&
@@ -107,7 +107,8 @@ class ServicePlanRepository(private val client: SupabaseClient) {
             }
             .maxByOrNull { it.createdAt }
             ?: throw IllegalStateException("The new service was saved but could not be opened. Refresh the service list.")
-        .also { invalidateServiceSnapshots(organizationId) }
+        invalidateServiceSnapshots(organizationId)
+        return createdPlan
     }
 
     suspend fun updatePlan(
