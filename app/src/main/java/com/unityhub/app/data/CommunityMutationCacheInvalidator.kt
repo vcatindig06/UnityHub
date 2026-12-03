@@ -50,3 +50,25 @@ internal object CommunitySnapshotCacheKeyRules {
         return preferenceKey.startsWith("$userId:$organizationId:")
     }
 }
+
+/**
+ * A filtered Supabase mutation can complete without changing a row when RLS hides
+ * the target or the record has already been removed. Treat that as a failed
+ * mutation so callers do not report success or invalidate a still-valid cache.
+ */
+internal class CommunityMutationNotAppliedException(operation: String) : IllegalStateException(
+    "The $operation was not applied because no matching authorized record was changed."
+)
+
+/** Invalidates only after PostgREST confirms that at least one row was changed. */
+internal suspend fun runMutationAndInvalidateIfAffected(
+    operation: String,
+    mutation: suspend () -> Int,
+    afterSuccess: () -> Unit
+): Int {
+    val affectedRows = mutation()
+    if (affectedRows < 1) throw CommunityMutationNotAppliedException(operation)
+    afterSuccess()
+    return affectedRows
+}
+

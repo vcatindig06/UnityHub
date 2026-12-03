@@ -49,6 +49,30 @@ class CommunityEventMutationCoordinatorTest {
     }
 
     @Test
+    fun zeroAffectedRowsAreReportedAsNotAppliedWithoutInvalidatingSnapshots() = runBlocking {
+        val trace = mutableListOf<String>()
+        val invalidatedOrganizations = mutableListOf<String>()
+        val coordinator = CommunityEventMutationCoordinator(
+            gateway = FakeEventStatusGateway(trace, shouldFail = false, affectedRows = 0),
+            cacheInvalidator = CommunityMutationCacheInvalidator(
+                invalidateEventSnapshots = invalidatedOrganizations::add
+            )
+        )
+
+        val failure = runCatching {
+            coordinator.updateStatus("org-1", "event-7", "published")
+        }.exceptionOrNull()
+
+        assertTrue(failure is CommunityMutationNotAppliedException)
+        assertEquals(
+            "The update event status was not applied because no matching authorized record was changed.",
+            failure?.message
+        )
+        assertEquals(listOf("write-started", "write-returned-empty"), trace)
+        assertTrue(invalidatedOrganizations.isEmpty())
+    }
+
+    @Test
     fun invalidStatusIsRejectedBeforeCallingGatewayOrInvalidating() = runBlocking {
         val trace = mutableListOf<String>()
         val invalidatedOrganizations = mutableListOf<String>()
@@ -87,15 +111,25 @@ class CommunityEventMutationCoordinatorTest {
 
     private class FakeEventStatusGateway(
         private val trace: MutableList<String>,
-        private val shouldFail: Boolean
+        private val shouldFail: Boolean,
+        private val affectedRows: Int = 1
     ) : CommunityEventStatusGateway {
         val calls = mutableListOf<Triple<String, String, String>>()
 
-        override suspend fun updateStatus(organizationId: String, eventId: String, status: String) {
+        override suspend fun updateStatus(
+            organizationId: String,
+            eventId: String,
+            status: String
+        ): Int {
             calls += Triple(organizationId, eventId, status)
             trace += "write-started"
             if (shouldFail) throw IllegalStateException("write rejected")
-            trace += "write-committed"
+            if (affectedRows > 0) {
+                trace += "write-committed"
+            } else {
+                trace += "write-returned-empty"
+            }
+            return affectedRows
         }
     }
 }
