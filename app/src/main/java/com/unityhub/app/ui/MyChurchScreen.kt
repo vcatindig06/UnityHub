@@ -1,5 +1,9 @@
 package com.unityhub.app.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +17,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import coil.compose.AsyncImage
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MailOutline
@@ -38,6 +52,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.ChurchAnnouncementDto
+import com.unityhub.app.data.ChurchContactDto
+import com.unityhub.app.data.ServiceAssignmentRepository
+import com.unityhub.app.data.TeamManagementRepository
+import com.unityhub.app.data.MemberMinistryPositionDto
+import com.unityhub.app.data.MinistryPositionDto
+import com.unityhub.app.data.ServiceMemberOption
+import com.unityhub.app.data.CommunityAssetRepository
 import com.unityhub.app.data.ChurchProfileDto
 import com.unityhub.app.data.ChurchServiceScheduleDto
 import com.unityhub.app.data.CommunityFeatureRepository
@@ -53,6 +74,9 @@ import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.time.DayOfWeek
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -66,16 +90,26 @@ fun MyChurchScreen(
     memberCount: Int,
     onOpenMembers: () -> Unit,
     onOpenServices: () -> Unit,
+    onOpenEvents: () -> Unit = {},
+    onOpenFiles: () -> Unit = {},
+    onOpenMember: (ServiceMemberOption) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
+    val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
+    val managementRepository = remember { TeamManagementRepository(SupabaseClientProvider.client) }
+    val assetRepository = remember { CommunityAssetRepository(SupabaseClientProvider.client) }
     val churchCache = remember(context) { CommunityChurchCache(context) }
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
     var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
     var schedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
     var announcements by remember(organizationId) { mutableStateOf<List<ChurchAnnouncementDto>>(emptyList()) }
+    var contacts by remember(organizationId) { mutableStateOf<List<ChurchContactDto>>(emptyList()) }
+    var members by remember(organizationId) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
+    var ministryPositions by remember(organizationId) { mutableStateOf<List<MinistryPositionDto>>(emptyList()) }
+    var memberMinistryAssignments by remember(organizationId) { mutableStateOf<List<MemberMinistryPositionDto>>(emptyList()) }
     var loading by remember(organizationId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -96,6 +130,128 @@ fun MyChurchScreen(
     var facebook by rememberSaveable(organizationId) { mutableStateOf("") }
     var instagram by rememberSaveable(organizationId) { mutableStateOf("") }
     var youtube by rememberSaveable(organizationId) { mutableStateOf("") }
+    var memberSearch by rememberSaveable(organizationId) { mutableStateOf("") }
+    var memberRoleFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var contactDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
+    var editingContact by remember { mutableStateOf<ChurchContactDto?>(null) }
+    var contactName by rememberSaveable { mutableStateOf("") }
+    var contactRole by rememberSaveable { mutableStateOf("") }
+    var contactType by rememberSaveable { mutableStateOf("email") }
+    var contactValue by rememberSaveable { mutableStateOf("") }
+    var contactVisibility by rememberSaveable { mutableStateOf("members") }
+    var scheduleDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
+    var editingSchedule by remember { mutableStateOf<ChurchServiceScheduleDto?>(null) }
+    var scheduleTitle by rememberSaveable { mutableStateOf("Sunday Worship") }
+    var scheduleType by rememberSaveable { mutableStateOf("Sunday service") }
+    var scheduleDay by rememberSaveable { mutableStateOf("7") }
+    var scheduleStart by rememberSaveable { mutableStateOf("10:00") }
+    var scheduleEnd by rememberSaveable { mutableStateOf("12:00") }
+    var scheduleZone by rememberSaveable { mutableStateOf(java.time.ZoneId.systemDefault().id) }
+    var scheduleVenue by rememberSaveable { mutableStateOf("") }
+    var announcementDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
+    var editingAnnouncement by remember { mutableStateOf<ChurchAnnouncementDto?>(null) }
+    var announcementTitle by rememberSaveable { mutableStateOf("") }
+    var announcementBody by rememberSaveable { mutableStateOf("") }
+    var announcementAudience by rememberSaveable { mutableStateOf("organization") }
+    var announcementStatus by rememberSaveable { mutableStateOf("published") }
+    var announcementPinned by rememberSaveable { mutableStateOf(false) }
+    var announcementAttachmentPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingImageTarget by remember { mutableStateOf("") }
+    var uploadingMedia by remember { mutableStateOf(false) }
+    var logoUrl by remember(organizationId) { mutableStateOf<String?>(null) }
+    var coverUrl by remember(organizationId) { mutableStateOf<String?>(null) }
+
+    val churchImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val target = pendingImageTarget
+        if (uri != null && target in setOf("logo", "cover")) {
+            scope.launch {
+                uploadingMedia = true
+                error = ""
+                try {
+                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(16 * 1024)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= CommunityAssetRepository.MAX_ASSET_BYTES) {
+                                    "Choose an image smaller than 10 MB."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("The selected image could not be opened.")
+                    }
+                    val path = assetRepository.uploadChurchImage(
+                        organizationId, target, uri.lastPathSegment.orEmpty(), mime, bytes
+                    )
+                    assetRepository.updateChurchImagePath(organizationId, userId, target, path)
+                    profile = repository.loadChurchProfile(organizationId)
+                    schedules = repository.loadServiceSchedules(organizationId)
+                    announcements = repository.loadAnnouncements(organizationId, includeDrafts = canManage)
+                    contacts = repository.loadChurchContacts(organizationId)
+                    members = teamRepository.loadTeamMembers(organizationId)
+                    ministryPositions = managementRepository.loadMinistryPositions(organizationId)
+                    memberMinistryAssignments = managementRepository.loadMemberPositions(organizationId)
+                    showingCachedSnapshot = false
+                    cachedAtMillis = System.currentTimeMillis()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    error = failure.message ?: "The church image could not be uploaded."
+                } finally {
+                    uploadingMedia = false
+                }
+            }
+        }
+    }
+
+    val announcementAttachmentPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                uploadingMedia = true
+                error = ""
+                try {
+                    val mime = context.contentResolver.getType(uri) ?: "application/pdf"
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(16 * 1024)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= CommunityAssetRepository.MAX_ASSET_BYTES) {
+                                    "Choose an attachment smaller than 10 MB."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("The selected attachment could not be opened.")
+                    }
+                    announcementAttachmentPath = assetRepository.uploadAnnouncementAttachment(
+                        organizationId, editingAnnouncement?.id ?: "drafts",
+                        uri.lastPathSegment.orEmpty(), mime, bytes
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    error = failure.message ?: "The announcement attachment could not be uploaded."
+                } finally {
+                    uploadingMedia = false
+                }
+            }
+        }
+    }
 
     fun beginEdit() {
         val current = profile
@@ -132,15 +288,23 @@ fun MyChurchScreen(
             try {
                 val freshProfile = repository.loadChurchProfile(organizationId)
                 val freshSchedules = repository.loadServiceSchedules(organizationId)
-                val freshAnnouncements = repository.loadAnnouncements(organizationId)
+                val freshAnnouncements = repository.loadAnnouncements(organizationId, includeDrafts = canManage)
+                val freshContacts = repository.loadChurchContacts(organizationId)
+                val freshMembers = teamRepository.loadTeamMembers(organizationId)
+                val freshMinistryPositions = managementRepository.loadMinistryPositions(organizationId)
+                val freshMemberAssignments = managementRepository.loadMemberPositions(organizationId)
                 profile = freshProfile
                 schedules = freshSchedules
                 announcements = freshAnnouncements
+                contacts = freshContacts
+                members = freshMembers
+                ministryPositions = freshMinistryPositions
+                memberMinistryAssignments = freshMemberAssignments
                 val savedAt = System.currentTimeMillis()
                 churchCache.saveScoped(
                     userId,
                     organizationId,
-                    CommunityChurchSnapshot(freshProfile, freshSchedules, freshAnnouncements, savedAt)
+                    CommunityChurchSnapshot(freshProfile, freshSchedules.filter { it.isActive }, freshAnnouncements.filter { it.status == "published" && it.audience == "organization" }, savedAt)
                 )
                 cachedAtMillis = savedAt
                 showingCachedSnapshot = false
@@ -159,6 +323,117 @@ fun MyChurchScreen(
     }
 
     LaunchedEffect(organizationId, userId) { reload() }
+
+    LaunchedEffect(profile?.logoPath, profile?.coverPath, organizationId) {
+        logoUrl = profile?.logoPath?.let { runCatching { assetRepository.createSignedUrl(organizationId, it) }.getOrNull() }
+        coverUrl = profile?.coverPath?.let { runCatching { assetRepository.createSignedUrl(organizationId, it) }.getOrNull() }
+    }
+
+    fun beginContactEdit(contact: ChurchContactDto? = null) {
+        editingContact = contact
+        contactName = contact?.fullName.orEmpty()
+        contactRole = contact?.roleLabel.orEmpty()
+        contactType = contact?.contactType ?: "email"
+        contactValue = contact?.contactValue.orEmpty()
+        contactVisibility = contact?.visibility ?: "members"
+        contactDialogOpen = true
+    }
+
+    fun beginScheduleEdit(schedule: ChurchServiceScheduleDto? = null) {
+        editingSchedule = schedule
+        scheduleTitle = schedule?.title ?: "Sunday Worship"
+        scheduleType = schedule?.serviceType ?: "Sunday service"
+        scheduleDay = (schedule?.dayOfWeek ?: 7).toString()
+        scheduleStart = schedule?.startTime?.take(5) ?: "10:00"
+        scheduleEnd = schedule?.endTime?.take(5) ?: "12:00"
+        scheduleZone = schedule?.timeZone ?: java.time.ZoneId.systemDefault().id
+        scheduleVenue = schedule?.venue.orEmpty()
+        scheduleDialogOpen = true
+    }
+
+    fun beginAnnouncementEdit(announcement: ChurchAnnouncementDto? = null) {
+        editingAnnouncement = announcement
+        announcementTitle = announcement?.title.orEmpty()
+        announcementBody = announcement?.body.orEmpty()
+        announcementAudience = announcement?.audience ?: "organization"
+        announcementStatus = announcement?.status ?: "published"
+        announcementPinned = announcement?.isPinned ?: false
+        announcementAttachmentPath = announcement?.attachmentPath
+        announcementDialogOpen = true
+    }
+
+    fun saveContact() {
+        scope.launch {
+            saving = true
+            error = ""
+            try {
+                repository.saveChurchContact(
+                    organizationId, userId, editingContact?.id, contactName, contactRole,
+                    contactType, contactValue, contactVisibility
+                )
+                contactDialogOpen = false
+                reload()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message ?: "The church contact could not be saved."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun saveSchedule() {
+        scope.launch {
+            saving = true
+            error = ""
+            try {
+                repository.saveServiceSchedule(
+                    organizationId, userId, editingSchedule?.id, scheduleTitle, scheduleType,
+                    scheduleDay.toIntOrNull() ?: 0, scheduleStart,
+                    scheduleEnd.takeIf(String::isNotBlank), scheduleZone, scheduleVenue
+                )
+                scheduleDialogOpen = false
+                reload()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message ?: "The service schedule could not be saved."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun saveAnnouncement() {
+        scope.launch {
+            saving = true
+            error = ""
+            try {
+                repository.saveAnnouncement(
+                    organizationId = organizationId,
+                    userId = userId,
+                    announcementId = editingAnnouncement?.id,
+                    title = announcementTitle,
+                    body = announcementBody,
+                    audience = announcementAudience,
+                    status = announcementStatus,
+                    pinned = announcementPinned,
+                    publishAt = if (announcementStatus == "published") java.time.Instant.now().toString() else null,
+                    expiresAt = null,
+                    attachmentPath = announcementAttachmentPath
+                )
+                announcementDialogOpen = false
+                reload()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message ?: "The announcement could not be saved."
+            } finally {
+                saving = false
+            }
+        }
+    }
 
     LazyColumn(
         modifier = modifier,
@@ -196,21 +471,51 @@ fun MyChurchScreen(
             item {
                 UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(organizationName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        if (coverUrl != null) {
+                            AsyncImage(
+                                model = coverUrl,
+                                contentDescription = "Church cover image",
+                                modifier = Modifier.fillMaxWidth().height(112.dp),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                            )
+                        }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (logoUrl != null) {
+                                AsyncImage(
+                                    model = logoUrl,
+                                    contentDescription = "Church logo",
+                                    modifier = Modifier.height(64.dp),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(organizationName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                if (!profile?.shortDescription.isNullOrBlank()) {
+                                    Text(profile!!.shortDescription, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             if (canManage) {
-                                TextButton(onClick = ::beginEdit, enabled = !saving) {
-                                    androidx.compose.material3.Icon(Icons.Default.Edit, contentDescription = null)
-                                    Text("Edit")
+                                IconButton(onClick = ::beginEdit, enabled = !saving) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit church profile")
                                 }
                             }
                         }
-                        if (!profile?.shortDescription.isNullOrBlank()) {
-                            Text(profile!!.shortDescription, style = MaterialTheme.typography.bodyMedium)
-                        } else if (profile == null) {
+                        if (canManage) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { pendingImageTarget = "logo"; churchImagePicker.launch(arrayOf("image/jpeg","image/png","image/webp")) },
+                                    enabled = !uploadingMedia
+                                ) { Icon(Icons.Default.Image, contentDescription = null); Text("Logo") }
+                                OutlinedButton(
+                                    onClick = { pendingImageTarget = "cover"; churchImagePicker.launch(arrayOf("image/jpeg","image/png","image/webp")) },
+                                    enabled = !uploadingMedia
+                                ) { Icon(Icons.Default.Image, contentDescription = null); Text("Cover") }
+                                if (uploadingMedia) CircularProgressIndicator(Modifier.height(18.dp))
+                            }
+                        }
+                        if (profile == null) {
                             Text(
                                 "Your church profile has not been set up yet.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -260,7 +565,17 @@ fun MyChurchScreen(
             item {
                 UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        UnityHubSectionHeader(title = "Service schedule", actionLabel = "Services", onAction = onOpenServices)
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()) {
+                            Text("Service schedule", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = onOpenServices) { Text("Services") }
+                                if (canManage) IconButton(onClick = { beginScheduleEdit() }) {
+                                    Icon(Icons.Default.Add, contentDescription = "Add service schedule")
+                                }
+                            }
+                        }
                         if (schedules.isEmpty()) {
                             UnityHubEmptyState(
                                 title = "No regular service schedule",
@@ -273,21 +588,100 @@ fun MyChurchScreen(
                             )
                         } else {
                             schedules.forEach { schedule ->
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(schedule.title, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        buildString {
-                                            append(dayName(schedule.dayOfWeek))
-                                            append(" · ")
-                                            append(formatChurchTime(schedule.startTime))
-                                            schedule.endTime?.let { append("–" + formatChurchTime(it)) }
-                                            append(" · ")
-                                            append(schedule.timeZone)
-                                        },
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    if (schedule.venue.isNotBlank()) {
-                                        Text(schedule.venue, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(schedule.title, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            buildString {
+                                                append(dayName(schedule.dayOfWeek))
+                                                append(" · ")
+                                                append(formatChurchTime(schedule.startTime))
+                                                schedule.endTime?.let { append("–" + formatChurchTime(it)) }
+                                                append(" · ")
+                                                append(schedule.timeZone)
+                                            },
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        if (schedule.venue.isNotBlank()) {
+                                            Text(schedule.venue, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    if (canManage) {
+                                        IconButton(onClick = { beginScheduleEdit(schedule) }) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit ${schedule.title}")
+                                        }
+                                        IconButton(onClick = {
+                                            scope.launch {
+                                                saving = true
+                                                try {
+                                                    repository.deleteServiceSchedule(organizationId, schedule.id)
+                                                    reload()
+                                                } catch (failure: Exception) {
+                                                    error = failure.message ?: "Service schedule could not be removed."
+                                                } finally { saving = false }
+                                            }
+                                        }) {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = "Remove ${schedule.title}")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (contacts.isNotEmpty() || canManage) {
+                item {
+                    UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Church contacts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                if (canManage) IconButton(onClick = { beginContactEdit() }) {
+                                    Icon(Icons.Default.Add, contentDescription = "Add church contact")
+                                }
+                            }
+                            if (contacts.isEmpty()) {
+                                UnityHubEmptyState(
+                                    title = "No contact persons yet",
+                                    description = "Add pastoral, ministry or office contacts for church members.",
+                                    centered = false
+                                )
+                            } else {
+                                contacts.forEach { contact ->
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(contact.fullName, fontWeight = FontWeight.SemiBold)
+                                            if (contact.roleLabel.isNotBlank()) {
+                                                Text(contact.roleLabel, style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Text(contact.contactValue, style = MaterialTheme.typography.bodySmall)
+                                            if (contact.visibility == "leaders") {
+                                                UnityHubStatusChip(label = "Leaders only", tone = UnityHubFeedbackTone.Warning)
+                                            }
+                                        }
+                                        if (canManage) {
+                                            IconButton(onClick = { beginContactEdit(contact) }) {
+                                                Icon(Icons.Default.Edit, contentDescription = "Edit ${contact.fullName}")
+                                            }
+                                            IconButton(onClick = {
+                                                scope.launch {
+                                                    saving = true
+                                                    try {
+                                                        repository.deleteChurchContact(organizationId, contact.id)
+                                                        reload()
+                                                    } catch (failure: Exception) {
+                                                        error = failure.message ?: "The church contact could not be removed."
+                                                    } finally { saving = false }
+                                                }
+                                            }) {
+                                                Icon(Icons.Default.DeleteOutline, contentDescription = "Remove ${contact.fullName}")
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -297,30 +691,167 @@ fun MyChurchScreen(
             }
             item {
                 UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Members", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("$memberCount people in this church workspace", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = onOpenMembers) { Text("Manage") }
+                        }
+                        OutlinedTextField(
+                            value = memberSearch,
+                            onValueChange = { memberSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Search members") },
+                            singleLine = true
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = memberRoleFilter == "all", onClick = { memberRoleFilter = "all" }, label = { Text("All") })
+                            FilterChip(selected = memberRoleFilter == "leaders", onClick = { memberRoleFilter = "leaders" }, label = { Text("Leaders") })
+                            FilterChip(selected = memberRoleFilter == "members", onClick = { memberRoleFilter = "members" }, label = { Text("Members") })
+                        }
+                        val visibleMembers = members.filter { member ->
+                            val roleMatches = when (memberRoleFilter) {
+                                "leaders" -> member.teamRole in setOf("admin", "worship_leader")
+                                "members" -> member.teamRole !in setOf("admin", "worship_leader")
+                                else -> true
+                            }
+                            roleMatches && member.displayName.contains(memberSearch.trim(), ignoreCase = true)
+                        }
+                        if (visibleMembers.isEmpty()) {
+                            UnityHubEmptyState(
+                                title = "No members found",
+                                description = if (memberSearch.isBlank()) "Member details will appear here when available." else "Try another name or role filter.",
+                                centered = false
+                            )
+                        } else {
+                            visibleMembers.take(10).forEach { member ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable { onOpenMember(member) }.padding(vertical = 5.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(member.displayName, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            when (member.teamRole) {
+                                                "admin" -> "Administrator"
+                                                "worship_leader" -> "Worship leader"
+                                                "song_editor" -> "Song editor"
+                                                else -> "Team member"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    TextButton(onClick = { onOpenMember(member) }) { Text("Profile") }
+                                }
+                            }
+                            if (visibleMembers.size > 10) {
+                                TextButton(onClick = onOpenMembers) { Text("View all ${visibleMembers.size} members") }
+                            }
+                        }
+                    }
+                }
+            }
+            if (ministryPositions.isNotEmpty()) {
+                item {
+                    UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Leadership & ministries", style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold)
+                            ministryPositions.forEach { position ->
+                                val assignedMemberIds = memberMinistryAssignments
+                                    .filter { it.positionId == position.id }
+                                    .map { it.memberId }
+                                    .toSet()
+                                val assignedMembers = members.filter { it.memberId in assignedMemberIds }
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(position.name, fontWeight = FontWeight.Medium)
+                                        Text("${assignedMembers.size} assigned", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (assignedMembers.isNotEmpty()) {
+                                        Text(
+                                            assignedMembers.joinToString(" · ") { it.displayName },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        Text("No members assigned yet.", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                            if (canManage) {
+                                TextButton(onClick = onOpenMembers) { Text("Manage team and ministry assignments") }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        UnityHubSectionHeader(title = "Members", actionLabel = "View all", onAction = onOpenMembers)
-                        Text("$memberCount people in this church workspace", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Church workspace", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onOpenEvents, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Event, contentDescription = null)
+                                Text("Events")
+                            }
+                            OutlinedButton(onClick = onOpenFiles, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                Text("Shared files")
+                            }
+                        }
                     }
                 }
             }
             item {
                 UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        UnityHubSectionHeader(title = "Announcements")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Announcements", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (canManage) IconButton(onClick = { beginAnnouncementEdit() }) {
+                                Icon(Icons.Default.Add, contentDescription = "Create announcement")
+                            }
+                        }
                         if (announcements.isEmpty()) {
                             UnityHubEmptyState(
                                 title = "No current announcements",
-                                description = "Published church announcements will appear here.",
+                                description = if (canManage) "Publish an update for church members or leaders." else "Published church announcements will appear here.",
                                 centered = false
                             )
                         } else {
                             announcements.forEach { announcement ->
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Text(announcement.title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                                         if (announcement.isPinned) UnityHubStatusChip(label = "Pinned", tone = UnityHubFeedbackTone.Warning)
+                                        if (announcement.status == "draft") UnityHubStatusChip(label = "Draft", tone = UnityHubFeedbackTone.Neutral)
+                                        if (canManage) IconButton(onClick = { beginAnnouncementEdit(announcement) }) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit announcement")
+                                        }
                                     }
                                     Text(announcement.body, style = MaterialTheme.typography.bodySmall)
+                                    if (!announcement.attachmentPath.isNullOrBlank()) {
+                                        Text("Attachment included", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary)
+                                    }
                                     Text(
                                         announcement.publishAt ?: announcement.createdAt,
                                         style = MaterialTheme.typography.labelSmall,
@@ -404,6 +935,128 @@ fun MyChurchScreen(
                 }
             },
             dismissButton = { TextButton(onClick = { editOpen = false }, enabled = !saving) { Text("Cancel") } }
+        )
+    }
+
+    if (contactDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) contactDialogOpen = false },
+            title = { Text(if (editingContact == null) "Add church contact" else "Edit church contact") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChurchEditField("Full name", contactName, { contactName = it }, 120)
+                    ChurchEditField("Role or ministry", contactRole, { contactRole = it }, 100)
+                    ChurchEditField("Email, phone or website", contactValue, { contactValue = it }, 320)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = contactType == "email", onClick = { contactType = "email" }, label = { Text("Email") })
+                        FilterChip(selected = contactType == "phone", onClick = { contactType = "phone" }, label = { Text("Phone") })
+                        FilterChip(selected = contactType == "website", onClick = { contactType = "website" }, label = { Text("Website") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = contactVisibility == "members", onClick = { contactVisibility = "members" }, label = { Text("All members") })
+                        FilterChip(selected = contactVisibility == "leaders", onClick = { contactVisibility = "leaders" }, label = { Text("Leaders only") })
+                    }
+                    Text("Private contact details are protected by organization roles.", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(onClick = ::saveContact, enabled = !saving && contactName.trim().length >= 2 && contactValue.isNotBlank()) {
+                    if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save contact")
+                }
+            },
+            dismissButton = { TextButton(onClick = { contactDialogOpen = false }, enabled = !saving) { Text("Cancel") } }
+        )
+    }
+
+    if (scheduleDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) scheduleDialogOpen = false },
+            title = { Text(if (editingSchedule == null) "Add service schedule" else "Edit service schedule") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChurchEditField("Service name", scheduleTitle, { scheduleTitle = it }, 120)
+                    ChurchEditField("Service type", scheduleType, { scheduleType = it }, 60)
+                    ChurchEditField("Day of week · 1 Monday – 7 Sunday", scheduleDay, { scheduleDay = it.filter(Char::isDigit).take(1) }, 1)
+                    ChurchEditField("Start time · HH:mm", scheduleStart, { scheduleStart = it }, 5)
+                    ChurchEditField("End time · HH:mm (optional)", scheduleEnd, { scheduleEnd = it }, 5)
+                    ChurchEditField("Time zone", scheduleZone, { scheduleZone = it }, 80)
+                    ChurchEditField("Venue", scheduleVenue, { scheduleVenue = it }, 160)
+                    Text("Use the church's local time zone, such as Asia/Manila.", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = ::saveSchedule,
+                    enabled = !saving && scheduleTitle.trim().length >= 2 &&
+                        scheduleDay.toIntOrNull() in 1..7 && scheduleStart.matches(Regex("\\d{2}:\\d{2}")) &&
+                        (scheduleEnd.isBlank() || scheduleEnd.matches(Regex("\\d{2}:\\d{2}")))
+                ) {
+                    if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save schedule")
+                }
+            },
+            dismissButton = { TextButton(onClick = { scheduleDialogOpen = false }, enabled = !saving) { Text("Cancel") } }
+        )
+    }
+
+    if (announcementDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!saving && !uploadingMedia) announcementDialogOpen = false },
+            title = { Text(if (editingAnnouncement == null) "New announcement" else "Edit announcement") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChurchEditField("Title", announcementTitle, { announcementTitle = it }, 180)
+                    ChurchEditField("Announcement", announcementBody, { announcementBody = it }, 8_000, minLines = 4)
+                    Text("Audience", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = announcementAudience == "organization", onClick = { announcementAudience = "organization" }, label = { Text("Church") })
+                        FilterChip(selected = announcementAudience == "leaders", onClick = { announcementAudience = "leaders" }, label = { Text("Leaders") })
+                    }
+                    Text("Publication", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = announcementStatus == "draft", onClick = { announcementStatus = "draft" }, label = { Text("Save draft") })
+                        FilterChip(selected = announcementStatus == "published", onClick = { announcementStatus = "published" }, label = { Text("Publish") })
+                        FilterChip(selected = announcementStatus == "archived", onClick = { announcementStatus = "archived" }, label = { Text("Archive") })
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = announcementPinned, onCheckedChange = { announcementPinned = it })
+                        Text("Pin announcement")
+                    }
+                    OutlinedButton(
+                        onClick = { announcementAttachmentPicker.launch(arrayOf("image/jpeg","image/png","image/webp","application/pdf")) },
+                        enabled = !uploadingMedia
+                    ) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null)
+                        Text(if (announcementAttachmentPath == null) "Add attachment" else "Replace attachment")
+                    }
+                    if (announcementAttachmentPath != null) {
+                        Text("An attachment is ready to publish.", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary)
+                    }
+                    if (uploadingMedia) CircularProgressIndicator(Modifier.height(18.dp))
+                    Text("Only church leaders can publish or moderate announcements. Audience is enforced by database policies.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = ::saveAnnouncement,
+                    enabled = !saving && !uploadingMedia && announcementTitle.trim().length >= 2 && announcementBody.isNotBlank()
+                ) {
+                    if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save announcement")
+                }
+            },
+            dismissButton = { TextButton(onClick = { announcementDialogOpen = false }, enabled = !saving && !uploadingMedia) { Text("Cancel") } }
         )
     }
 }

@@ -273,8 +273,10 @@ class MainActivity : ComponentActivity() {
             ?: source.getStringExtra("organization_id")
         val conversationId = source.getStringExtra(UnityHubNotificationManager.EXTRA_CONVERSATION_ID)
             ?: source.getStringExtra("conversation_id")
+        val eventId = source.getStringExtra(UnityHubNotificationManager.EXTRA_EVENT_ID)
+            ?: source.getStringExtra("event_id")
         if (!notificationId.isNullOrBlank() || !servicePlanId.isNullOrBlank() ||
-            !rehearsalId.isNullOrBlank() || !teamMessageId.isNullOrBlank()
+            !rehearsalId.isNullOrBlank() || !teamMessageId.isNullOrBlank() || !eventId.isNullOrBlank()
         ) {
             pendingPushNavigation = UnityHubPushNavigation(
                 notificationId = notificationId,
@@ -282,7 +284,8 @@ class MainActivity : ComponentActivity() {
                 rehearsalId = rehearsalId,
                 teamMessageId = teamMessageId,
                 organizationId = organizationId,
-                conversationId = conversationId
+                conversationId = conversationId,
+                eventId = eventId
             )
         }
     }

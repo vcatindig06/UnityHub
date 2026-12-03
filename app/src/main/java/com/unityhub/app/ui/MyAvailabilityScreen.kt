@@ -3,6 +3,7 @@ package com.unityhub.app.ui
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +52,16 @@ import com.unityhub.app.data.CommunityAvailabilityCache
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.MemberAvailabilityBlockDto
 import com.unityhub.app.data.MemberLeaveRequestDto
+import com.unityhub.app.data.MemberAvailabilityExceptionDto
+import com.unityhub.app.data.ChurchEventDto
+import com.unityhub.app.data.ServicePlanDto
+import com.unityhub.app.data.RehearsalDto
+import com.unityhub.app.data.ServicePlanRepository
+import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.ServiceAssignmentRepository
+import com.unityhub.app.data.TeamManagementRepository
+import com.unityhub.app.data.MemberMinistryPositionDto
+import com.unityhub.app.data.MinistryPositionDto
 import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.SupabaseClientProvider
@@ -86,6 +96,9 @@ fun MyAvailabilityScreen(
     val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val availabilityCache = remember(context) { CommunityAvailabilityCache(context) }
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
+    val managementRepository = remember { TeamManagementRepository(SupabaseClientProvider.client) }
+    val serviceRepository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
+    val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
     val canRespond = TeamAccessRules.canParticipate(role)
     val zone = remember { ZoneId.systemDefault() }
     val leaderView = role == "admin" || role == "worship_leader"
@@ -93,15 +106,30 @@ fun MyAvailabilityScreen(
     var displayedMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var blocks by remember(organizationId, userId, displayedMonth) { mutableStateOf<List<MemberAvailabilityBlockDto>>(emptyList()) }
+    var exceptions by remember(organizationId, userId, displayedMonth) { mutableStateOf<List<MemberAvailabilityExceptionDto>>(emptyList()) }
     var leaveRequests by remember(organizationId, userId, leaderView) { mutableStateOf<List<MemberLeaveRequestDto>>(emptyList()) }
     var members by remember(organizationId, userId, leaderView) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
+    var ministryPositions by remember(organizationId) { mutableStateOf<List<MinistryPositionDto>>(emptyList()) }
+    var memberMinistryAssignments by remember(organizationId) { mutableStateOf<List<MemberMinistryPositionDto>>(emptyList()) }
+    var servicePlans by remember(organizationId) { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
+    var rehearsals by remember(organizationId) { mutableStateOf<List<RehearsalDto>>(emptyList()) }
+    var events by remember(organizationId) { mutableStateOf<List<ChurchEventDto>>(emptyList()) }
+    var calendarView by rememberSaveable(organizationId) { mutableStateOf("month") }
+    var memberFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var ministryFilterId by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var statusFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var memberSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     var loading by remember(organizationId, userId, displayedMonth) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var showingCachedAvailability by remember(organizationId, userId, displayedMonth) { mutableStateOf(false) }
     var cachedAvailabilityAtMillis by remember(organizationId, userId, displayedMonth) { mutableStateOf<Long?>(null) }
     var availabilityDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var editingBlock by remember { mutableStateOf<MemberAvailabilityBlockDto?>(null) }
+    var blockRepeatWeekly by rememberSaveable { mutableStateOf(false) }
+    var blockRepeatUntil by rememberSaveable { mutableStateOf(LocalDate.now().plusMonths(3)) }
     var leaveDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var editingLeaveDraft by remember { mutableStateOf<MemberLeaveRequestDto?>(null) }
 
     var blockTitle by rememberSaveable { mutableStateOf("") }
     var blockStatus by rememberSaveable { mutableStateOf("busy") }
@@ -110,6 +138,11 @@ fun MyAvailabilityScreen(
     var blockAllDay by rememberSaveable { mutableStateOf(false) }
     var blockVisibility by rememberSaveable { mutableStateOf("leaders") }
 
+    var leaveAllDay by rememberSaveable { mutableStateOf(true) }
+    var leaveStartTime by rememberSaveable { mutableStateOf("09:00") }
+    var leaveEndTime by rememberSaveable { mutableStateOf("17:00") }
+    var affectedCommitmentIds by rememberSaveable { mutableStateOf<Set<String>>(emptySet()) }
+    var reviewNote by rememberSaveable { mutableStateOf("") }
     var leaveType by rememberSaveable { mutableStateOf("personal") }
     var leaveStart by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var leaveEnd by rememberSaveable { mutableStateOf(LocalDate.now()) }
@@ -146,11 +179,26 @@ fun MyAvailabilityScreen(
                 val loadedBlocks = repository.loadAvailabilityBlocks(organizationId, start, end)
                 val loadedLeaveRequests = repository.loadLeaveRequests(organizationId, userId, leaderView)
                 val loadedMembers = teamRepository.loadTeamMembers(organizationId)
+                val loadedMinistryPositions = managementRepository.loadMinistryPositions(organizationId)
+                val loadedMemberMinistryAssignments = managementRepository.loadMemberPositions(organizationId)
+                val loadedServices = serviceRepository.loadPlans(organizationId)
+                val loadedRehearsals = rehearsalRepository.loadRehearsals(organizationId)
+                val loadedEvents = repository.loadEvents(organizationId)
+                val loadedExceptions = repository.loadAvailabilityExceptions(
+                    organizationId, userId, displayedMonth.atDay(1).toString(),
+                    displayedMonth.plusMonths(1).atDay(1).toString()
+                )
                 blocks = loadedBlocks
+                exceptions = loadedExceptions
                 leaveRequests = loadedLeaveRequests
                 members = loadedMembers
+                ministryPositions = loadedMinistryPositions
+                memberMinistryAssignments = loadedMemberMinistryAssignments
+                servicePlans = loadedServices
+                rehearsals = loadedRehearsals
+                events = loadedEvents
                 val savedAt = System.currentTimeMillis()
-                availabilityCache.saveScoped(userId, organizationId, monthKey, loadedBlocks, savedAt)
+                availabilityCache.saveScoped(userId, organizationId, monthKey, loadedBlocks.filter { it.userId == userId }, savedAt)
                 cachedAvailabilityAtMillis = savedAt
                 showingCachedAvailability = false
             } catch (cancelled: CancellationException) {
@@ -169,11 +217,142 @@ fun MyAvailabilityScreen(
 
     LaunchedEffect(organizationId, displayedMonth, userId, leaderView) { loadMonth() }
 
-    val blocksByDate = remember(blocks, zone, displayedMonth) {
-        CommunityCalendarRules.availabilityBlocksByDate(blocks, displayedMonth, zone)
-    }
-    val selectedBlocks = blocksByDate[selectedDate].orEmpty()
     val memberNames = remember(members) { members.associate { it.userId to it.displayName } }
+    val ministryMemberUserIds = remember(ministryFilterId, members, memberMinistryAssignments) {
+        if (ministryFilterId == "all") emptySet() else {
+            val assignedMemberIds = memberMinistryAssignments.filter { it.positionId == ministryFilterId }
+                .map { it.memberId }.toSet()
+            members.filter { it.memberId in assignedMemberIds }.map { it.userId }.toSet()
+        }
+    }
+    val recurringBlocks = remember(blocks, exceptions, zone, displayedMonth) {
+        val firstDay = displayedMonth.atDay(1)
+        val lastDay = displayedMonth.atEndOfMonth()
+        blocks.flatMap { block ->
+            val rule = block.recurrenceRule.orEmpty()
+            if (!rule.contains("FREQ=WEEKLY")) {
+                listOf(block)
+            } else {
+                val baseStart = runCatching { Instant.parse(block.startsAt) }.getOrNull()
+                    ?: return@flatMap listOf(block)
+                val baseEnd = runCatching { Instant.parse(block.endsAt) }.getOrNull()
+                    ?: return@flatMap listOf(block)
+                val baseLocal = baseStart.atZone(zone)
+                val untilDate = rule.split(';')
+                    .firstOrNull { it.startsWith("UNTIL=") }
+                    ?.substringAfter("UNTIL=")
+                    ?.let { raw -> runCatching { LocalDate.parse(raw, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
+                    ?: lastDay
+                val duration = java.time.Duration.between(baseStart, baseEnd)
+                val exceptionsByDate = exceptions.filter { it.availabilityBlockId == block.id }
+                    .associateBy { it.exceptionDate }
+                buildList {
+                    var occurrenceDate = baseLocal.toLocalDate()
+                    val finalDate = minOf(lastDay, untilDate)
+                    while (!occurrenceDate.isAfter(finalDate)) {
+                        val exception = exceptionsByDate[occurrenceDate.toString()]
+                        if (occurrenceDate.dayOfWeek == baseLocal.dayOfWeek &&
+                            !occurrenceDate.isBefore(firstDay) &&
+                            exception?.exceptionType != "skip"
+                        ) {
+                            val occurrenceStart = if (exception?.exceptionType == "replace" && exception.replacementStartsAt != null) {
+                                Instant.parse(exception.replacementStartsAt)
+                            } else {
+                                occurrenceDate.atTime(baseLocal.toLocalTime()).atZone(zone).toInstant()
+                            }
+                            val occurrenceEnd = if (exception?.exceptionType == "replace" && exception.replacementEndsAt != null) {
+                                Instant.parse(exception.replacementEndsAt)
+                            } else {
+                                occurrenceStart.plus(duration)
+                            }
+                            add(block.copy(startsAt = occurrenceStart.toString(), endsAt = occurrenceEnd.toString()))
+                        }
+                        occurrenceDate = occurrenceDate.plusDays(1)
+                    }
+                }
+            }
+        }
+    }
+    val blocksByDate = remember(recurringBlocks, zone, displayedMonth) {
+        CommunityCalendarRules.availabilityBlocksByDate(recurringBlocks, displayedMonth, zone)
+    }
+    val allSelectedBlocks = blocksByDate[selectedDate].orEmpty()
+    val selectedBlocks = allSelectedBlocks.filter { block ->
+        val memberMatches = memberFilter == "all" ||
+            (memberFilter == "me" && block.userId == userId) ||
+            block.userId == memberFilter
+        val ministryMatches = ministryFilterId == "all" || block.userId in ministryMemberUserIds
+        val statusMatches = statusFilter == "all" || block.status == statusFilter
+        val nameMatches = memberSearch.isBlank() ||
+            (memberNames[block.userId] ?: "You").contains(memberSearch.trim(), ignoreCase = true)
+        memberMatches && ministryMatches && statusMatches && nameMatches
+    }
+
+    val commitmentsForSelectedDate = remember(selectedDate, servicePlans, rehearsals, events, zone) {
+        buildList {
+            servicePlans.filter { it.serviceDate == selectedDate.toString() }.forEach {
+                add(Triple(it.id, "Service", it.title))
+            }
+            rehearsals.filter { it.rehearsalDate == selectedDate.toString() }.forEach {
+                add(Triple(it.id, "Rehearsal", it.title))
+            }
+            events.filter {
+                runCatching { Instant.parse(it.startsAt).atZone(zone).toLocalDate() == selectedDate }.getOrDefault(false)
+            }.forEach { add(Triple(it.id, "Event", it.title)) }
+        }
+    }
+    val commitmentWindows = remember(selectedDate, servicePlans, rehearsals, events, zone) {
+        buildList<Triple<String, String, Pair<Instant, Instant?>>>() {
+            servicePlans.filter { it.serviceDate == selectedDate.toString() }.forEach { plan ->
+                val start = plan.startTime?.let { raw ->
+                    runCatching { selectedDate.atTime(LocalTime.parse(raw.take(5))).atZone(zone).toInstant() }.getOrNull()
+                }
+                if (start != null) add(Triple(plan.id, plan.title, start to null))
+            }
+            rehearsals.filter { it.rehearsalDate == selectedDate.toString() }.forEach { rehearsal ->
+                val start = runCatching { selectedDate.atTime(LocalTime.parse(rehearsal.startTime.take(5))).atZone(zone).toInstant() }.getOrNull()
+                val end = rehearsal.endTime?.let { raw ->
+                    runCatching { selectedDate.atTime(LocalTime.parse(raw.take(5))).atZone(zone).toInstant() }.getOrNull()
+                }
+                if (start != null) add(Triple(rehearsal.id, rehearsal.title, start to end))
+            }
+            events.forEach { event ->
+                val start = runCatching { Instant.parse(event.startsAt) }.getOrNull() ?: return@forEach
+                val end = runCatching { Instant.parse(event.endsAt) }.getOrNull()
+                val eventZone = runCatching { ZoneId.of(event.timeZone) }.getOrDefault(zone)
+                val visibleDate = start.atZone(eventZone).toLocalDate()
+                val eventEndDate = (end ?: start).atZone(eventZone).toLocalDate()
+                if (selectedDate >= visibleDate && selectedDate <= eventEndDate) {
+                    add(Triple(event.id, event.title, start to end))
+                }
+            }
+        }
+    }
+    val potentialConflicts = remember(commitmentWindows, allSelectedBlocks) {
+        val blocking = allSelectedBlocks.filter { it.status == "busy" || it.status == "unavailable" }
+        commitmentWindows.filter { (_, _, window) ->
+            val (commitmentStart, commitmentEnd) = window
+            blocking.any { block ->
+                val blockStart = runCatching { Instant.parse(block.startsAt) }.getOrNull()
+                val blockEnd = runCatching { Instant.parse(block.endsAt) }.getOrNull()
+                if (blockStart == null || blockEnd == null) false
+                else if (commitmentEnd == null || commitmentEnd == commitmentStart) {
+                    !commitmentStart.isBefore(blockStart) && commitmentStart.isBefore(blockEnd)
+                } else {
+                    commitmentStart.isBefore(blockEnd) && commitmentEnd.isAfter(blockStart)
+                }
+            }
+        }.distinctBy { it.first }
+    }
+    val matchingLeaveRequests = leaveRequests.filter { request ->
+        val requestZone = runCatching { ZoneId.of(request.timeZone) }.getOrDefault(zone)
+        val range = CommunityCalendarRules.inclusiveLocalDateRange(request.startsAt, request.endsAt, requestZone)
+        range?.let { selectedDate >= it.first && selectedDate <= it.second } == true
+    }
+    val coverageAvailable = blocks.count { it.status == "available" }
+    val coverageBusy = blocks.count { it.status == "busy" }
+    val coverageUnavailable = blocks.count { it.status == "unavailable" }
+    val coverageTentative = blocks.count { it.status == "tentative" }
 
     fun saveBlock() {
         val startTime = if (blockAllDay) LocalTime.MIDNIGHT else runCatching { LocalTime.parse(blockStart) }.getOrNull()
@@ -189,16 +368,88 @@ fun MyAvailabilityScreen(
             saving = true
             error = ""
             try {
-                repository.createAvailabilityBlock(
-                    organizationId, userId, blockTitle, blockStatus, start, end,
-                    blockAllDay, zone.id, blockVisibility
-                )
+                val recurrence = if (blockRepeatWeekly) {
+                    "FREQ=WEEKLY;UNTIL=${blockRepeatUntil.format(DateTimeFormatter.BASIC_ISO_DATE)}"
+                } else null
+                val existingBlock = editingBlock
+                if (existingBlock == null) {
+                    repository.createAvailabilityBlock(
+                        organizationId, userId, blockTitle, blockStatus, start, end,
+                        blockAllDay, zone.id, blockVisibility, recurrence
+                    )
+                } else {
+                    repository.updateAvailabilityBlock(
+                        organizationId, existingBlock.id, userId, blockTitle, blockStatus,
+                        start, end, blockAllDay, zone.id, blockVisibility, recurrence
+                    )
+                }
+                editingBlock = null
+                blockRepeatWeekly = false
                 availabilityDialogOpen = false
                 loadMonth()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 error = failure.message ?: "Availability could not be saved."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun leaveRangeInstants(): Pair<String, String> {
+        val start = if (leaveAllDay) leaveStart.atStartOfDay(zone).toInstant()
+        else leaveStart.atTime(LocalTime.parse(leaveStartTime)).atZone(zone).toInstant()
+        val end = if (leaveAllDay) leaveEnd.plusDays(1).atStartOfDay(zone).toInstant()
+        else leaveEnd.atTime(LocalTime.parse(leaveEndTime)).atZone(zone).toInstant()
+        require(end.isAfter(start)) { "The leave end must be after its start." }
+        return start.toString() to end.toString()
+    }
+
+    fun saveLeaveDraft() {
+        if (leaveEnd.isBefore(leaveStart)) {
+            leaveError = "The end date must be on or after the start date."
+            return
+        }
+        scope.launch {
+            saving = true
+            leaveError = ""
+            try {
+                val (startsAt, endsAt) = leaveRangeInstants()
+                val draft = editingLeaveDraft
+                if (draft == null) {
+                    repository.createLeaveRequest(
+                        organizationId = organizationId,
+                        userId = userId,
+                        leaveType = leaveType,
+                        startsAt = startsAt,
+                        endsAt = endsAt,
+                        allDay = leaveAllDay,
+                        timeZone = zone.id,
+                        reason = leaveReason,
+                        notes = leaveNotes,
+                        handoffNotes = leaveHandoff,
+                        partialStartTime = if (leaveAllDay) null else leaveStartTime,
+                        partialEndTime = if (leaveAllDay) null else leaveEndTime,
+                        affectedCommitmentIds = affectedCommitmentIds.toList(),
+                        status = "draft"
+                    )
+                } else {
+                    repository.updateLeaveDraft(
+                        organizationId, draft.id, userId, leaveType, startsAt, endsAt,
+                        leaveAllDay, zone.id, leaveReason, leaveNotes, leaveHandoff,
+                        if (leaveAllDay) null else leaveStartTime,
+                        if (leaveAllDay) null else leaveEndTime,
+                        affectedCommitmentIds.toList()
+                    )
+                }
+                leaveDialogOpen = false
+                editingLeaveDraft = null
+                loadMonth()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                leaveError = failure.message ?: "The leave draft could not be saved."
             } finally {
                 saving = false
             }
@@ -218,31 +469,68 @@ fun MyAvailabilityScreen(
             saving = true
             leaveError = ""
             try {
-                repository.createLeaveRequest(
-                    organizationId = organizationId,
-                    userId = userId,
-                    leaveType = leaveType,
-                    startsAt = leaveStart.atStartOfDay(zone).toInstant().toString(),
-                    endsAt = leaveEnd.plusDays(1).atStartOfDay(zone).toInstant().toString(),
-                    allDay = true,
-                    timeZone = zone.id,
-                    reason = leaveReason,
-                    notes = leaveNotes,
-                    handoffNotes = leaveHandoff
-                )
+                val (startsAt, endsAt) = leaveRangeInstants()
+                val draft = editingLeaveDraft
+                if (draft == null) {
+                    repository.createLeaveRequest(
+                        organizationId = organizationId,
+                        userId = userId,
+                        leaveType = leaveType,
+                        startsAt = startsAt,
+                        endsAt = endsAt,
+                        allDay = leaveAllDay,
+                        timeZone = zone.id,
+                        reason = leaveReason,
+                        notes = leaveNotes,
+                        handoffNotes = leaveHandoff,
+                        partialStartTime = if (leaveAllDay) null else leaveStartTime,
+                        partialEndTime = if (leaveAllDay) null else leaveEndTime,
+                        affectedCommitmentIds = affectedCommitmentIds.toList()
+                    )
+                } else {
+                    repository.updateLeaveDraft(
+                        organizationId, draft.id, userId, leaveType, startsAt, endsAt,
+                        leaveAllDay, zone.id, leaveReason, leaveNotes, leaveHandoff,
+                        if (leaveAllDay) null else leaveStartTime,
+                        if (leaveAllDay) null else leaveEndTime,
+                        affectedCommitmentIds.toList()
+                    )
+                    repository.submitLeaveDraft(organizationId, draft.id, userId)
+                }
                 leaveDialogOpen = false
+                editingLeaveDraft = null
                 leaveReason = ""
                 leaveNotes = ""
                 leaveHandoff = ""
+                affectedCommitmentIds = emptySet()
                 loadMonth()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                leaveError = failure.message ?: "Leave request could not be submitted."
+                leaveError = failure.message ?: "The leave request could not be submitted."
             } finally {
                 saving = false
             }
         }
+    }
+
+    fun editLeaveDraft(request: MemberLeaveRequestDto) {
+        editingLeaveDraft = request
+        leaveType = request.leaveType
+        val requestZone = runCatching { ZoneId.of(request.timeZone) }.getOrDefault(zone)
+        val startInstant = runCatching { Instant.parse(request.startsAt).atZone(requestZone) }.getOrNull()
+        val endInstant = runCatching { Instant.parse(request.endsAt).atZone(requestZone) }.getOrNull()
+        leaveStart = startInstant?.toLocalDate() ?: LocalDate.now()
+        leaveEnd = endInstant?.toLocalDate()?.let { if (request.isAllDay) it.minusDays(1) else it } ?: leaveStart
+        leaveAllDay = request.isAllDay
+        leaveStartTime = request.partialStartTime ?: startInstant?.toLocalTime()?.toString()?.take(5) ?: "09:00"
+        leaveEndTime = request.partialEndTime ?: endInstant?.toLocalTime()?.toString()?.take(5) ?: "17:00"
+        leaveReason = request.reason
+        leaveNotes = request.notes
+        leaveHandoff = request.handoffNotes
+        affectedCommitmentIds = emptySet()
+        leaveError = ""
+        leaveDialogOpen = true
     }
 
     LazyColumn(
@@ -286,14 +574,32 @@ fun MyAvailabilityScreen(
         if (canRespond) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = { availabilityDialogOpen = true }, modifier = Modifier.weight(1f)) {
+                    Button(onClick = {
+                        editingBlock = null
+                        blockTitle = ""
+                        blockStatus = "busy"
+                        blockStart = "09:00"
+                        blockEnd = "17:00"
+                        blockAllDay = false
+                        blockVisibility = "leaders"
+                        blockRepeatWeekly = false
+                        availabilityDialogOpen = true
+                    }, modifier = Modifier.weight(1f)) {
                         androidx.compose.material3.Icon(Icons.Default.Add, contentDescription = null)
                         Text("Add availability")
                     }
                     OutlinedButton(onClick = {
+                        editingLeaveDraft = null
                         leaveError = ""
                         leaveStart = selectedDate
                         leaveEnd = selectedDate
+                        leaveAllDay = true
+                        leaveStartTime = "09:00"
+                        leaveEndTime = "17:00"
+                        leaveReason = ""
+                        leaveNotes = ""
+                        leaveHandoff = ""
+                        affectedCommitmentIds = emptySet()
                         leaveDialogOpen = true
                     }, modifier = Modifier.weight(1f)) {
                         androidx.compose.material3.Icon(Icons.Default.EventBusy, contentDescription = null)
@@ -311,71 +617,157 @@ fun MyAvailabilityScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         TextButton(onClick = {
-                            displayedMonth = displayedMonth.minusMonths(1)
-                            selectedDate = displayedMonth.atDay(1)
-                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month") }
+                            if (calendarView == "month") displayedMonth = displayedMonth.minusMonths(1)
+                            else selectedDate = selectedDate.minusDays(if (calendarView == "week") 7 else 14)
+                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronLeft, contentDescription = "Previous period") }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())))
+                            Text(
+                                when (calendarView) {
+                                    "month" -> displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+                                    "week" -> "Week of " + selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
+                                    else -> "Agenda"
+                                }
+                            )
                             TextButton(onClick = { displayedMonth = YearMonth.now(); selectedDate = LocalDate.now() }) { Text("Today") }
                         }
                         TextButton(onClick = {
-                            displayedMonth = displayedMonth.plusMonths(1)
-                            selectedDate = displayedMonth.atDay(1)
-                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronRight, contentDescription = "Next month") }
+                            if (calendarView == "month") displayedMonth = displayedMonth.plusMonths(1)
+                            else selectedDate = selectedDate.plusDays(if (calendarView == "week") 7 else 14)
+                        }) { androidx.compose.material3.Icon(Icons.Default.ChevronRight, contentDescription = "Next period") }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = calendarView == "month", onClick = { calendarView = "month" }, label = { Text("Month") })
+                        FilterChip(selected = calendarView == "week", onClick = { calendarView = "week" }, label = { Text("Week") })
+                        FilterChip(selected = calendarView == "agenda", onClick = { calendarView = "agenda" }, label = { Text("Agenda") })
+                    }
+                    if (calendarView == "month") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
-                    }
-                    val first = displayedMonth.atDay(1)
-                    val offset = first.dayOfWeek.value - 1
-                    val dates = (0 until 42).map { first.minusDays(offset.toLong()).plusDays(it.toLong()) }
-                    dates.chunked(7).forEach { week ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            week.forEach { date ->
-                                val dateBlocks = blocksByDate[date].orEmpty()
-                                val inMonth = date.month == displayedMonth.month
-                                val selected = date == selectedDate
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .background(
-                                            if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                            RoundedCornerShape(10.dp)
+                        val first = displayedMonth.atDay(1)
+                        val offset = first.dayOfWeek.value - 1
+                        val dates = (0 until 42).map { first.minusDays(offset.toLong()).plusDays(it.toLong()) }
+                        dates.chunked(7).forEach { week ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                week.forEach { date ->
+                                    val dateBlocks = blocksByDate[date].orEmpty()
+                                    val inMonth = date.month == displayedMonth.month
+                                    val selected = date == selectedDate
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .background(
+                                                if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                                RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable { selectedDate = date }
+                                            .semantics {
+                                                contentDescription = date.toString() + if (dateBlocks.isEmpty()) "" else
+                                                    ", " + dateBlocks.joinToString { it.status }
+                                            }
+                                            .padding(vertical = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            date.dayOfMonth.toString(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (!inMonth) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                            else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                            else MaterialTheme.colorScheme.onSurface
                                         )
-                                        .clickable { selectedDate = date }
-                                        .semantics {
-                                            contentDescription = date.toString() + if (dateBlocks.isEmpty()) "" else
-                                                ", " + dateBlocks.joinToString { it.status }
-                                        }
-                                        .padding(vertical = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        date.dayOfMonth.toString(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (!inMonth) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                        else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (dateBlocks.isNotEmpty()) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            dateBlocks.take(3).forEach { block ->
-                                                Box(
-                                                    Modifier.size(5.dp).background(
-                                                        availabilityColor(block.status),
-                                                        CircleShape
-                                                    )
-                                                )
+                                        if (dateBlocks.isNotEmpty()) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                dateBlocks.take(3).forEach { block ->
+                                                    Box(Modifier.size(5.dp).background(availabilityColor(block.status), CircleShape))
+                                                }
                                             }
                                         }
                                     }
                                 }
+                            }
+                        }
+                    } else {
+                        val weekStart = selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
+                        val dates = if (calendarView == "week") {
+                            (0L..6L).map { weekStart.plusDays(it) }
+                        } else {
+                            (0L..13L).map { selectedDate.plusDays(it) }
+                        }
+                        dates.forEach { date ->
+                            val dateBlocks = blocksByDate[date].orEmpty()
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(
+                                        if (date == selectedDate) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surface,
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable { selectedDate = date }
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())),
+                                        fontWeight = if (date == selectedDate) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium)
+                                    Text(if (dateBlocks.isEmpty()) "No availability blocks" else
+                                        dateBlocks.joinToString(" · ") { "${it.status.replaceFirstChar(Char::uppercase)}: ${it.title.ifBlank { memberNames[it.userId] ?: "Team" }}" },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(dateBlocks.size.toString(), style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    Text("Filter team availability", style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(
+                        value = memberSearch,
+                        onValueChange = { memberSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Search member name") },
+                        singleLine = true
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = memberFilter == "all", onClick = { memberFilter = "all" }, label = { Text("Everyone") })
+                        FilterChip(selected = memberFilter == "me", onClick = { memberFilter = "me" }, label = { Text("Me") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = statusFilter == "all", onClick = { statusFilter = "all" }, label = { Text("All states") })
+                        FilterChip(selected = statusFilter == "available", onClick = { statusFilter = "available" }, label = { Text("Available") })
+                        FilterChip(selected = statusFilter == "busy", onClick = { statusFilter = "busy" }, label = { Text("Busy") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = statusFilter == "unavailable", onClick = { statusFilter = "unavailable" }, label = { Text("Unavailable") })
+                        FilterChip(selected = statusFilter == "tentative", onClick = { statusFilter = "tentative" }, label = { Text("Tentative") })
+                    }
+                    if (leaderView && ministryPositions.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(selected = ministryFilterId == "all", onClick = { ministryFilterId = "all" }, label = { Text("All ministries") })
+                            ministryPositions.forEach { position ->
+                                FilterChip(
+                                    selected = ministryFilterId == position.id,
+                                    onClick = { ministryFilterId = if (ministryFilterId == position.id) "all" else position.id },
+                                    label = { Text(position.name) }
+                                )
+                            }
+                        }
+                    }
+                    if (leaderView && members.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            members.take(5).forEach { member ->
+                                FilterChip(
+                                    selected = memberFilter == member.userId,
+                                    onClick = { memberFilter = if (memberFilter == member.userId) "all" else member.userId },
+                                    label = { Text(member.displayName.take(12)) }
+                                )
                             }
                         }
                     }
@@ -384,6 +776,59 @@ fun MyAvailabilityScreen(
                         AvailabilityLegend("Busy", "busy")
                         AvailabilityLegend("Unavailable", "unavailable")
                         AvailabilityLegend("Tentative", "tentative")
+                    }
+                }
+            }
+        }
+        item {
+            UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Availability coverage", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("$coverageAvailable available", style = MaterialTheme.typography.labelSmall)
+                        Text("$coverageBusy busy", style = MaterialTheme.typography.labelSmall)
+                        Text("$coverageUnavailable unavailable", style = MaterialTheme.typography.labelSmall)
+                        Text("$coverageTentative tentative", style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text("${members.size} members · ${blocks.map { it.userId }.distinct().size} with availability recorded this month",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Commitments on this date", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    if (commitmentsForSelectedDate.isEmpty() && matchingLeaveRequests.isEmpty()) {
+                        Text("No services, rehearsals, events or leave requests are scheduled for this day.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (potentialConflicts.isNotEmpty()) {
+                        UnityHubInlineFeedback(
+                            message = "Potential conflicts with busy or unavailable time: " +
+                                potentialConflicts.joinToString { it.second } +
+                                ". Review the exact times before confirming assignments.",
+                            tone = UnityHubFeedbackTone.Warning
+                        )
+                    }
+                    commitmentsForSelectedDate.forEach { (id, type, title) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                                Text(type, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            UnityHubStatusChip(label = "Scheduled", tone = UnityHubFeedbackTone.Neutral)
+                        }
+                    }
+                    matchingLeaveRequests.forEach { request ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(request.leaveType.replaceFirstChar(Char::uppercase) + " leave", style = MaterialTheme.typography.bodySmall)
+                                Text(if (request.userId == userId) "Your request" else memberNames[request.userId] ?: "Team leave",
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            UnityHubStatusChip(label = request.status.replaceFirstChar(Char::uppercase), tone = UnityHubFeedbackTone.Warning)
+                        }
                     }
                 }
             }
@@ -420,13 +865,44 @@ fun MyAvailabilityScreen(
                                 }
                                 UnityHubAvailabilityChip(block.status.toAvailabilityState())
                                 if (block.userId == userId) {
-                                    TextButton(onClick = {
-                                        scope.launch {
-                                            runCatching { repository.deleteAvailabilityBlock(organizationId, block.id, userId) }
-                                                .onSuccess { loadMonth() }
-                                                .onFailure { error = it.message ?: "Availability could not be removed." }
+                                    Row {
+                                        TextButton(onClick = {
+                                            editingBlock = block
+                                            blockTitle = block.title
+                                            blockStatus = block.status
+                                            blockStart = Instant.parse(block.startsAt).atZone(zone).toLocalTime().toString().take(5)
+                                            blockEnd = Instant.parse(block.endsAt).atZone(zone).toLocalTime().toString().take(5)
+                                            blockAllDay = block.isAllDay
+                                            blockVisibility = block.visibility
+                                            blockRepeatWeekly = block.recurrenceRule?.contains("FREQ=WEEKLY") == true
+                                            blockRepeatUntil = block.recurrenceRule?.split(';')
+                                                ?.firstOrNull { it.startsWith("UNTIL=") }
+                                                ?.substringAfter("UNTIL=")
+                                                ?.let { runCatching { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
+                                                ?: selectedDate.plusMonths(3)
+                                            availabilityDialogOpen = true
+                                        }) { Text("Edit") }
+                                        if (block.recurrenceRule?.contains("FREQ=WEEKLY") == true) {
+                                            TextButton(onClick = {
+                                                scope.launch {
+                                                    runCatching {
+                                                        repository.saveAvailabilityException(
+                                                            organizationId, userId, block.id, selectedDate.toString(), "skip",
+                                                            note = "Skipped from calendar"
+                                                        )
+                                                    }.onSuccess { loadMonth() }
+                                                        .onFailure { error = it.message ?: "This occurrence could not be skipped." }
+                                                }
+                                            }) { Text("Skip date") }
                                         }
-                                    }) { Text("Remove") }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                runCatching { repository.deleteAvailabilityBlock(organizationId, block.id, userId) }
+                                                    .onSuccess { loadMonth() }
+                                                    .onFailure { error = it.message ?: "Availability could not be removed." }
+                                            }
+                                        }) { Text("Remove") }
+                                    }
                                 }
                             }
                         }
@@ -473,22 +949,67 @@ fun MyAvailabilityScreen(
                                 Text(requestDateLabel, style = MaterialTheme.typography.bodySmall)
                                 if (request.userId == userId || leaderView) {
                                     Text(request.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (request.handoffNotes.isNotBlank()) {
+                                        Text("Handoff: " + request.handoffNotes, style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (request.affectedCommitmentIds.isNotEmpty()) {
+                                        Text("${request.affectedCommitmentIds.size} affected commitment(s) identified",
+                                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                    }
+                                    if (request.reviewerNote.isNotBlank()) {
+                                        Text("Reviewer note: " + request.reviewerNote, style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.secondary)
+                                    }
+                                    if (request.reviewedAt != null) {
+                                        Text("Reviewed " + request.reviewedAt, style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (request.userId == userId && request.status == "draft") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = { editLeaveDraft(request) }) { Text("Edit draft") }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                runCatching { repository.deleteLeaveDraft(organizationId, request.id, userId) }
+                                                    .onSuccess { loadMonth() }
+                                                    .onFailure { error = it.message ?: "The leave draft could not be removed." }
+                                            }
+                                        }) { Text("Delete draft") }
+                                    }
+                                }
+                                if (request.userId == userId && request.status == "pending") {
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            runCatching { repository.withdrawLeaveRequest(organizationId, request.id, userId) }
+                                                .onSuccess { loadMonth() }
+                                                .onFailure { error = it.message ?: "The leave request could not be withdrawn." }
+                                        }
+                                    }) { Text("Withdraw request") }
                                 }
                                 if (leaderView && request.status == "pending") {
+                                    OutlinedTextField(
+                                        value = reviewNote,
+                                        onValueChange = { reviewNote = it.take(1_000) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Reviewer note (optional)") },
+                                        minLines = 1,
+                                        maxLines = 3
+                                    )
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TextButton(onClick = {
                                             scope.launch {
                                                 runCatching {
-                                                    repository.reviewLeaveRequest(organizationId, request.id, userId, "approved", "")
-                                                }.onSuccess { loadMonth() }
+                                                    repository.reviewLeaveRequest(organizationId, request.id, userId, "approved", reviewNote)
+                                                }.onSuccess { reviewNote = ""; loadMonth() }
                                                     .onFailure { error = it.message ?: "The request could not be approved." }
                                             }
                                         }) { Text("Approve") }
                                         TextButton(onClick = {
                                             scope.launch {
                                                 runCatching {
-                                                    repository.reviewLeaveRequest(organizationId, request.id, userId, "declined", "Please contact your leader.")
-                                                }.onSuccess { loadMonth() }
+                                                    repository.reviewLeaveRequest(organizationId, request.id, userId, "declined", reviewNote)
+                                                }.onSuccess { reviewNote = ""; loadMonth() }
                                                     .onFailure { error = it.message ?: "The request could not be declined." }
                                             }
                                         }) { Text("Decline") }
@@ -504,8 +1025,8 @@ fun MyAvailabilityScreen(
 
     if (availabilityDialogOpen) {
         AlertDialog(
-            onDismissRequest = { if (!saving) availabilityDialogOpen = false },
-            title = { Text("Add availability · " + selectedDate) },
+            onDismissRequest = { if (!saving) { availabilityDialogOpen = false; editingBlock = null } },
+            title = { Text((if (editingBlock == null) "Add availability · " else "Edit availability · ") + selectedDate) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = blockTitle, onValueChange = { blockTitle = it.take(120) }, label = { Text("Label (optional)") }, singleLine = true)
@@ -525,6 +1046,16 @@ fun MyAvailabilityScreen(
                     if (!blockAllDay) {
                         OutlinedTextField(value = blockStart, onValueChange = { blockStart = it }, label = { Text("Start time (HH:mm)") }, singleLine = true)
                         OutlinedTextField(value = blockEnd, onValueChange = { blockEnd = it }, label = { Text("End time (HH:mm)") }, singleLine = true)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = blockRepeatWeekly, onCheckedChange = { blockRepeatWeekly = it })
+                        Text("Repeat weekly")
+                    }
+                    if (blockRepeatWeekly) {
+                        OutlinedButton(
+                            onClick = { pickDate(blockRepeatUntil) { blockRepeatUntil = it } },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Repeat until · $blockRepeatUntil") }
                     }
                     Text("Who can see this?", style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -546,13 +1077,23 @@ fun MyAvailabilityScreen(
     if (leaveDialogOpen) {
         AlertDialog(
             onDismissRequest = { if (!saving) leaveDialogOpen = false },
-            title = { Text("Request leave") },
+            title = { Text(if (editingLeaveDraft == null) "Request leave" else "Edit leave draft") },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("Your reason is visible only to you and authorized church leaders.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = leaveAllDay, onCheckedChange = { leaveAllDay = it })
+                        Text("All day")
+                    }
+                    if (!leaveAllDay) {
+                        OutlinedTextField(value = leaveStartTime, onValueChange = { leaveStartTime = it.take(5) },
+                            label = { Text("Start time · HH:mm") }, singleLine = true)
+                        OutlinedTextField(value = leaveEndTime, onValueChange = { leaveEndTime = it.take(5) },
+                            label = { Text("End time · HH:mm") }, singleLine = true)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("personal", "sick", "family", "travel", "emergency", "other").forEach { type ->
                             FilterChip(
@@ -571,11 +1112,42 @@ fun MyAvailabilityScreen(
                     OutlinedTextField(value = leaveReason, onValueChange = { leaveReason = it.take(1_000) }, label = { Text("Reason / excuse *") }, minLines = 2, maxLines = 4)
                     OutlinedTextField(value = leaveNotes, onValueChange = { leaveNotes = it.take(2_000) }, label = { Text("Additional notes (optional)") }, minLines = 2, maxLines = 4)
                     OutlinedTextField(value = leaveHandoff, onValueChange = { leaveHandoff = it.take(1_000) }, label = { Text("Handoff / coverage suggestion") }, minLines = 2, maxLines = 4)
+                    Text("Commitments affected", style = MaterialTheme.typography.labelMedium)
+                    if (commitmentsForSelectedDate.isEmpty()) {
+                        Text("No scheduled commitments were found for the selected day.",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        commitmentsForSelectedDate.forEach { (id, type, title) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = id in affectedCommitmentIds,
+                                    onCheckedChange = { checked ->
+                                        affectedCommitmentIds = if (checked) affectedCommitmentIds + id else affectedCommitmentIds - id
+                                    }
+                                )
+                                Column {
+                                    Text(title, style = MaterialTheme.typography.bodySmall)
+                                    Text(type, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        "${affectedCommitmentIds.size} of ${commitmentsForSelectedDate.size} commitments marked for handoff.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary
+                    )
                     if (leaveError.isNotBlank()) UnityHubInlineFeedback(message = leaveError, tone = UnityHubFeedbackTone.Error)
                 }
             },
-            confirmButton = { Button(onClick = ::submitLeave, enabled = !saving && leaveReason.isNotBlank()) { Text(if (saving) "Submitting…" else "Submit request") } },
-            dismissButton = { TextButton(onClick = { leaveDialogOpen = false }, enabled = !saving) { Text("Cancel") } }
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = ::saveLeaveDraft, enabled = !saving) { Text("Save draft") }
+                    Button(onClick = ::submitLeave, enabled = !saving && leaveReason.isNotBlank()) {
+                        Text(if (saving) "Submitting…" else if (editingLeaveDraft != null) "Submit draft" else "Submit request")
+                    }
+                }
+            },
+            dismissButton = { TextButton(onClick = { leaveDialogOpen = false; editingLeaveDraft = null }, enabled = !saving) { Text("Cancel") } }
         )
     }
 }

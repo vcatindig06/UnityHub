@@ -20,7 +20,8 @@ data class UnityHubPushNavigation(
     val rehearsalId: String?,
     val teamMessageId: String? = null,
     val organizationId: String? = null,
-    val conversationId: String? = null
+    val conversationId: String? = null,
+    val eventId: String? = null
 )
 
 object UnityHubNotificationManager {
@@ -32,6 +33,8 @@ object UnityHubNotificationManager {
     const val EXTRA_TEAM_MESSAGE_ID = "unityhub.team_message_id"
     const val EXTRA_ORGANIZATION_ID = "unityhub.organization_id"
     const val EXTRA_CONVERSATION_ID = "unityhub.conversation_id"
+    const val EXTRA_EVENT_ID = "unityhub.event_id"
+    const val EVENT_REMINDER_CHANNEL_ID = "event_reminders"
 
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -50,7 +53,14 @@ object UnityHubNotificationManager {
         ).apply {
             description = context.getString(R.string.rehearsal_reminder_channel_description)
         }
-        manager.createNotificationChannels(listOf(teamChannel, rehearsalReminderChannel))
+        val eventReminderChannel = NotificationChannel(
+            EVENT_REMINDER_CHANNEL_ID,
+            "Event reminders",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Reminders for upcoming church events."
+        }
+        manager.createNotificationChannels(listOf(teamChannel, rehearsalReminderChannel, eventReminderChannel))
     }
 
     fun show(
@@ -63,6 +73,7 @@ object UnityHubNotificationManager {
         teamMessageId: String? = null,
         organizationId: String? = null,
         conversationId: String? = null,
+        eventId: String? = null,
         channelId: String = CHANNEL_ID,
         category: String = NotificationCompat.CATEGORY_MESSAGE
     ) {
@@ -82,13 +93,15 @@ object UnityHubNotificationManager {
             putExtra(EXTRA_TEAM_MESSAGE_ID, teamMessageId)
             putExtra(EXTRA_ORGANIZATION_ID, organizationId)
             putExtra(EXTRA_CONVERSATION_ID, conversationId)
+            putExtra(EXTRA_EVENT_ID, eventId)
         }
         val identity = listOfNotNull(
             notificationId,
             teamMessageId,
             conversationId,
             servicePlanId,
-            rehearsalId
+            rehearsalId,
+            eventId
         ).joinToString(":").ifBlank { "$title:$message" }
         val requestCode = identity.hashCode()
         val pendingIntent = PendingIntent.getActivity(

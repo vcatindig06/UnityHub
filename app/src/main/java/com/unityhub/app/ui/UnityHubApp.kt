@@ -822,6 +822,7 @@ private fun WorkspaceDashboard(
     var serviceNavigationRequestId by remember { mutableStateOf<String?>(null) }
     var requestedRehearsalId by remember { mutableStateOf<String?>(null) }
     var rehearsalNavigationRequestId by remember { mutableStateOf<String?>(null) }
+    var requestedChurchEventId by remember { mutableStateOf<String?>(null) }
     var songEditorRequestId by rememberSaveable { mutableIntStateOf(0) }
     var createSetlistRequestId by rememberSaveable { mutableIntStateOf(0) }
     val notificationsRepository = remember { NotificationsRepository(SupabaseClientProvider.client) }
@@ -908,7 +909,8 @@ private fun WorkspaceDashboard(
         pushNavigation?.rehearsalId,
         pushNavigation?.teamMessageId,
         pushNavigation?.organizationId,
-        pushNavigation?.conversationId
+        pushNavigation?.conversationId,
+        pushNavigation?.eventId
     ) {
         val navigation = pushNavigation ?: return@LaunchedEffect
         showNotifications = false
@@ -943,6 +945,10 @@ private fun WorkspaceDashboard(
                 requestedServicePlanId = navigation.servicePlanId
                 serviceNavigationRequestId = navigation.notificationId ?: navigation.servicePlanId
                 navigateToTab(SERVICES_TAB_INDEX)
+            }
+            !navigation.eventId.isNullOrBlank() -> {
+                requestedChurchEventId = navigation.eventId
+                communityFeature = "events"
             }
             else -> showNotifications = true
         }
@@ -1198,6 +1204,16 @@ private fun WorkspaceDashboard(
                     communityFeature = null
                     navigateToTab(SERVICES_TAB_INDEX)
                 },
+                onOpenEvents = { communityFeature = "events" },
+                onOpenFiles = {
+                    communityFeature = null
+                    showSharedFiles = true
+                    communityOverlayReturn = true
+                },
+                onOpenMember = { member ->
+                    selectedMemberProfile = member
+                    showMemberProfile = true
+                },
                 modifier = Modifier.padding(innerPadding)
             )
             communityFeature == "availability" -> MyAvailabilityScreen(
@@ -1210,6 +1226,14 @@ private fun WorkspaceDashboard(
                 organizationId = organization.id,
                 userId = userId,
                 role = workspace.role,
+                openEventId = requestedChurchEventId,
+                onEventOpened = { requestedChurchEventId = null },
+                onOpenSharedFiles = {
+                    communityFeature = null
+                    showTeamChat = false
+                    communityOverlayReturn = true
+                    showSharedFiles = true
+                },
                 modifier = Modifier.padding(innerPadding)
             )
             showCommunityHub -> CommunityHubScreen(
