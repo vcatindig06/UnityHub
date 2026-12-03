@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
+
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
@@ -502,6 +504,7 @@ fun ServicePlanningScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
+        flingBehavior = unityHubSmoothFlingBehavior(),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
