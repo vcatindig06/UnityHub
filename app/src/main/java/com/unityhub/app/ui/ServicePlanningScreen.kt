@@ -668,6 +668,7 @@ fun ServicePlanningScreen(
         }
 
     }
+    }
 }
 
 @Composable
