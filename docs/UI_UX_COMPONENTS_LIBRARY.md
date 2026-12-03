@@ -448,7 +448,7 @@ These rules extend the shared component library for the M23 implementation. They
 
 ### Chat
 - **Quick reaction tray:** default hidden. A long press on one specific message reveals the tray anchored to that message; dismiss after selection, an ordinary tap, or an outside interaction. Do not render the tray persistently under every message.
-- **Default reaction set:** use ❤️ 😂 😮 😢 😡 👍, matching the familiar Love/Laugh/Wow/Sad/Angry/Like set. Keep the full picker available for other Unicode emoji.
+- **Default reaction set:** use ❤️ 😆 😮 😢 😠 👍, matching Messenger's Love/Laugh/Wow/Sad/Angry/Like quick set. On Android, rely on the platform's installed emoji glyphs rather than drawing emoji text as custom artwork. Keep the full picker available for other Unicode emoji.
 - **Swipe-to-reply:** the target message bubble follows the user's finger with a bounded horizontal translation. On release, cross the reply threshold to quote the message; animate the bubble back with a short spring. Cancel and reset on gesture cancellation. Do not block vertical list scrolling.
 - **Accessible reply path:** preserve a menu/button reply action so swipe is never the only way to reply.
 - **Expanding composer:** grow naturally from one to several lines with a short size transition, preserve multiline keyboard behavior, and place a send-icon button beside the input. Keep voice, file, image, and editing states mutually consistent.
