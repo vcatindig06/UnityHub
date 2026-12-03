@@ -667,20 +667,6 @@ fun ServicePlanningScreen(
             }
         }
 
-        item {
-            if (!offlineOnly) {
-                TextButton(onClick = { reload() }, enabled = !loading && !saving) {
-                    Text(if (usingOfflineCopy) "Retry online sync" else "Refresh services")
-                }
-            } else {
-                Text(
-                    "Offline · refresh when connected.",
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
     }
 }
 
