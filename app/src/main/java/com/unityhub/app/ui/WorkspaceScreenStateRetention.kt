@@ -1,7 +1,12 @@
 package com.unityhub.app.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.setValue
 
 /**
  * Stable screen-state identities for the workspace shell.
@@ -65,6 +70,35 @@ internal object WorkspaceScreenStateRules {
         selectedTab == 2 -> SERVICES
         selectedTab == 3 -> COMMUNITY
         else -> HOME
+    }
+}
+
+/**
+ * Remove every saveable destination belonging to an identity that is no longer
+ * active. This prevents a role downgrade or account/workspace switch from
+ * restoring controls and drafts from the previous access scope.
+ */
+internal fun removeWorkspaceScreenStatesForScope(
+    stateHolder: SaveableStateHolder,
+    scopeKey: String
+) {
+    WorkspaceScreenStateRules.destinations.forEach { destination ->
+        stateHolder.removeState(WorkspaceScreenStateRules.stateKey(scopeKey, destination))
+    }
+}
+
+/** Track the previous scope without saving it, so Activity recreation retains the holder. */
+@Composable
+internal fun ClearStaleWorkspaceScreenStateOnScopeChange(
+    stateHolder: SaveableStateHolder,
+    scopeKey: String
+) {
+    var previousScopeKey by remember { mutableStateOf(scopeKey) }
+    LaunchedEffect(scopeKey, stateHolder) {
+        if (previousScopeKey != scopeKey) {
+            removeWorkspaceScreenStatesForScope(stateHolder, previousScopeKey)
+            previousScopeKey = scopeKey
+        }
     }
 }
 
