@@ -177,26 +177,49 @@ internal object TeamDirectoryRules {
 
 class TeamManagementRepository(private val client: SupabaseClient) {
 
-    suspend fun changeMemberRole(memberId: String, newRole: String) {
+    suspend fun changeMemberRole(organizationId: String, memberId: String, newRole: String) {
+        require(organizationId.isNotBlank()) { "Choose a valid organization." }
         require(memberId.isNotBlank()) { "A team member must be selected." }
-        client.postgrest.rpc(
-            "change_member_role",
-            ChangeMemberRoleParams(memberId, TeamAccessRules.normalizeRole(newRole))
+        runMutationAndInvalidate(
+            mutation = {
+                client.postgrest.rpc(
+                    "change_member_role",
+                    ChangeMemberRoleParams(memberId, TeamAccessRules.normalizeRole(newRole))
+                )
+            },
+            afterSuccess = {
+                WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+            }
         )
     }
 
-    suspend fun removeMember(memberId: String) {
+    suspend fun removeMember(organizationId: String, memberId: String) {
+        require(organizationId.isNotBlank()) { "Choose a valid organization." }
         require(memberId.isNotBlank()) { "A team member must be selected." }
-        client.postgrest.rpc("remove_member", RemoveMemberParams(memberId))
+        runMutationAndInvalidate(
+            mutation = { client.postgrest.rpc("remove_member", RemoveMemberParams(memberId)) },
+            afterSuccess = {
+                WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+            }
+        )
     }
 
     suspend fun transferOrganizationOwnership(organizationId: String, newOwnerUserId: String) {
         require(organizationId.isNotBlank() && newOwnerUserId.isNotBlank()) {
             "Choose a valid organization member."
         }
-        client.postgrest.rpc(
-            "transfer_organization_ownership",
-            TransferOrganizationOwnershipParams(organizationId, newOwnerUserId)
+        runMutationAndInvalidate(
+            mutation = {
+                client.postgrest.rpc(
+                    "transfer_organization_ownership",
+                    TransferOrganizationOwnershipParams(organizationId, newOwnerUserId)
+                )
+            },
+            afterSuccess = {
+                WorkspacePageMemoryCache.invalidateOrganizationPages(
+                    organizationId, "community-overview", "home-church"
+                )
+            }
         )
     }
 
