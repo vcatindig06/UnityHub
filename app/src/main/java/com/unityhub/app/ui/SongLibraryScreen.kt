@@ -272,6 +272,7 @@ fun SongLibraryScreen(
                         userId, organizationId, SONG_LIBRARY_PAGE_CACHE_KEY,
                         SongLibraryPageSnapshot(songs.toList(), favoriteSongIds.toSet(), lastSyncedAtMillis)
                     )
+                    if (force) WorkspacePageMemoryCache.invalidate(userId, organizationId, "home-getting-started")
                 }
             } catch (_: Exception) {
                 favoriteSongIds = emptySet()
