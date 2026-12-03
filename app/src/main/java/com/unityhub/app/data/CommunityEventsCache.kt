@@ -106,4 +106,15 @@ class CommunityEventsCache(context: Context) {
 internal object CommunityCacheLifecycleRules {
     fun shouldClearForWorkspaceChange(previousOrganizationId: String?, activeOrganizationId: String?): Boolean =
         previousOrganizationId != null && previousOrganizationId != activeOrganizationId
+
+    fun shouldClearForAccountOrWorkspaceChange(
+        previousUserId: String?,
+        activeUserId: String,
+        previousOrganizationId: String?,
+        activeOrganizationId: String?
+    ): Boolean {
+        val accountChanged = !previousUserId.isNullOrBlank() && previousUserId != activeUserId
+        return accountChanged ||
+            shouldClearForWorkspaceChange(previousOrganizationId, activeOrganizationId)
+    }
 }
