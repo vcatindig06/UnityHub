@@ -188,9 +188,8 @@ class TeamManagementRepository(private val client: SupabaseClient) {
                 )
             },
             afterSuccess = {
-                WorkspacePageMemoryCache.invalidateOrganizationPages(
-                    organizationId, "community-overview", SharedFilesPageCacheRules.PAGE_KEY
-                )
+                WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+                SharedFilesPageCacheInvalidator.organizationAccessChanged(organizationId)
             }
         )
     }
@@ -201,9 +200,8 @@ class TeamManagementRepository(private val client: SupabaseClient) {
         runMutationAndInvalidate(
             mutation = { client.postgrest.rpc("remove_member", RemoveMemberParams(memberId)) },
             afterSuccess = {
-                WorkspacePageMemoryCache.invalidateOrganizationPages(
-                    organizationId, "community-overview", SharedFilesPageCacheRules.PAGE_KEY
-                )
+                WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+                SharedFilesPageCacheInvalidator.organizationAccessChanged(organizationId)
             }
         )
     }
@@ -221,9 +219,9 @@ class TeamManagementRepository(private val client: SupabaseClient) {
             },
             afterSuccess = {
                 WorkspacePageMemoryCache.invalidateOrganizationPages(
-                    organizationId, "community-overview", "home-church",
-                    SharedFilesPageCacheRules.PAGE_KEY
+                    organizationId, "community-overview", "home-church"
                 )
+                SharedFilesPageCacheInvalidator.organizationAccessChanged(organizationId)
             }
         )
     }
