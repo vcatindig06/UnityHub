@@ -225,6 +225,7 @@ class TeamManagementRepository(private val client: SupabaseClient) {
                 name = normalizedName
             )
         )
+        WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
     }
 
     suspend fun updateMinistryPosition(
@@ -255,6 +256,7 @@ class TeamManagementRepository(private val client: SupabaseClient) {
         require(updated.isNotEmpty()) {
             "That ministry position no longer exists. Refresh the Team screen and try again."
         }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
     }
 
     suspend fun deleteMinistryPosition(organizationId: String, positionId: String) {
@@ -270,6 +272,7 @@ class TeamManagementRepository(private val client: SupabaseClient) {
         require(deleted.isNotEmpty()) {
             "That ministry position no longer exists. Refresh the Team screen and try again."
         }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
     }
 
     suspend fun assignPosition(
@@ -289,6 +292,7 @@ class TeamManagementRepository(private val client: SupabaseClient) {
                 assignedBy = assignedBy
             )
         )
+        WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
     }
 
     suspend fun removePosition(
@@ -303,5 +307,6 @@ class TeamManagementRepository(private val client: SupabaseClient) {
                 eq("position_id", positionId)
             }
         }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
     }
 }
