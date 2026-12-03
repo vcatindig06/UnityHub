@@ -492,3 +492,17 @@ These rules extend the shared component library for the M23 implementation. They
 
 **M24 implementation status:** Home, Community overview, Songs, and Services have first-pass memory snapshots. Remaining screens and cross-page invalidation are not complete.
 
+
+
+---
+
+## 29. Cross-screen cache invalidation
+
+- **Invalidate after successful writes:** repository methods invalidate only after the Supabase mutation completes successfully. Do not invalidate optimistically before the server confirms a write.
+- **Organization scope:** shared workspace summaries may be invalidated for every cached user in the affected organization. Never evict another organization's entries.
+- **Page scope:** invalidate only dependent page keys; preserve unrelated snapshots to avoid unnecessary cold reloads.
+- **Current dependency map:** song writes invalidate Songs and Home Getting Started; service-plan/setlist writes invalidate Services, Home service summaries, and Community overview; church profile/schedule/announcement writes invalidate Home church and Community overview (service schedules also invalidate service summaries).
+- **Future mutation coverage:** add explicit dependency mappings for assignments, ministry positions, events/RSVPs, availability/leave requests, member profiles, files and notifications as their cached snapshots are introduced.
+- **Testing:** test selected-key eviction, cross-user invalidation within one organization, isolation across organizations, and no invalidation when a repository write throws.
+
+**M25 implementation status:** song, service-plan/setlist, and selected church mutations invalidate the current core snapshots. This is not yet a repository-wide invalidation audit.
