@@ -176,6 +176,46 @@ internal object TeamDirectoryRules {
 }
 
 class TeamManagementRepository(private val client: SupabaseClient) {
+    private val ministryPositionMutations = TeamMinistryPositionMutationCoordinator(
+        gateway = object : TeamMinistryPositionMutationGateway {
+            override suspend fun create(organizationId: String, name: String) {
+                client.from("ministry_positions").insert(
+                    NewMinistryPosition(organizationId = organizationId, name = name)
+                )
+            }
+
+            override suspend fun update(organizationId: String, positionId: String, name: String) {
+                val updated = client.from("ministry_positions").update({
+                    set("name", name)
+                }) {
+                    select()
+                    filter {
+                        eq("id", positionId)
+                        eq("organization_id", organizationId)
+                    }
+                }.decodeList<MinistryPositionDto>()
+                require(updated.isNotEmpty()) {
+                    "That ministry position no longer exists. Refresh the Team screen and try again."
+                }
+            }
+
+            override suspend fun delete(organizationId: String, positionId: String) {
+                val deleted = client.from("ministry_positions").delete {
+                    select()
+                    filter {
+                        eq("id", positionId)
+                        eq("organization_id", organizationId)
+                    }
+                }.decodeList<MinistryPositionDto>()
+                require(deleted.isNotEmpty()) {
+                    "That ministry position no longer exists. Refresh the Team screen and try again."
+                }
+            }
+        },
+        invalidateCommunity = { organizationId ->
+            WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+        }
+    )
 
     suspend fun changeMemberRole(organizationId: String, memberId: String, newRole: String) {
         require(organizationId.isNotBlank()) { "Choose a valid organization." }
@@ -245,13 +285,7 @@ class TeamManagementRepository(private val client: SupabaseClient) {
             "That ministry position already exists."
         }
 
-        client.from("ministry_positions").insert(
-            NewMinistryPosition(
-                organizationId = organizationId,
-                name = normalizedName
-            )
-        )
-        WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+        ministryPositionMutations.create(organizationId, normalizedName)
     }
 
     suspend fun updateMinistryPosition(
@@ -270,35 +304,14 @@ class TeamManagementRepository(private val client: SupabaseClient) {
             "That ministry position already exists."
         }
 
-        val updated = client.from("ministry_positions").update({
-            set("name", normalizedName)
-        }) {
-            select()
-            filter {
-                eq("id", positionId)
-                eq("organization_id", organizationId)
-            }
-        }.decodeList<MinistryPositionDto>()
-        require(updated.isNotEmpty()) {
-            "That ministry position no longer exists. Refresh the Team screen and try again."
-        }
-        WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+        ministryPositionMutations.update(organizationId, positionId, normalizedName)
     }
 
     suspend fun deleteMinistryPosition(organizationId: String, positionId: String) {
         require(organizationId.isNotBlank() && positionId.isNotBlank()) {
             "Choose a valid ministry position."
         }
-        val deleted = client.from("ministry_positions").delete {
-            filter {
-                eq("id", positionId)
-                eq("organization_id", organizationId)
-            }
-        }.decodeList<MinistryPositionDto>()
-        require(deleted.isNotEmpty()) {
-            "That ministry position no longer exists. Refresh the Team screen and try again."
-        }
-        WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+        ministryPositionMutations.delete(organizationId, positionId)
     }
 
     suspend fun assignPosition(
