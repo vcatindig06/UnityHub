@@ -170,11 +170,15 @@ class OrganizationRepository(
     ) {
         require(requestId.isNotBlank()) { "Choose a valid join request." }
         val safeRole = TeamAccessRules.normalizeRequestedRole(assignedRole)
-        val organizationId = runCatching {
+        val organizationId = try {
             client.from("organization_join_requests").select {
                 filter { eq("id", requestId) }
             }.decodeList<OrganizationJoinRequestDto>().firstOrNull()?.organizationId
-        }.getOrNull()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         runMutationAndInvalidate(
             mutation = {
                 client.postgrest.rpc(
