@@ -389,3 +389,44 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [~] Add unit regression tests for member privacy, interval boundaries, point-time commitments, leave lifecycle, invalid windows, and blank identities.
 - [ ] Run device QA with Admin, Song Leader, Team Member and Guest accounts; confirm assignment/RSVP visibility and conflict copy with real workspace data.
 - No schema changes, production migrations, app version bump, or stable update publication.
+
+### M23 — Practice, Chat, and cross-app interaction consistency (2026-12-03)
+
+**Implemented in the milestone branch; CI and physical-device validation are still required.**
+
+#### Songs / Practice Mode
+- [x] Keep section-chip navigation inside the Practice Mode chart; scroll the matching chart line into view without closing Practice Mode or jumping to the library chart.
+- [x] Move performance settings, MP3 controls, and YouTube controls/player into a fixed, collapsible Practice Mode header.
+- [x] Keep media-player composables mounted while the header is collapsed so hiding controls does not intentionally stop playback.
+- [~] Show a short Practice Mode entry/loading overlay while the first frame is prepared; validate the transition on low-memory devices and larger charts.
+- [~] Accentuate beat one with a separate higher-output click generator and downbeat tone; this improves audibility but is not sample-accurate metronome scheduling.
+- [ ] Evaluate an AudioTrack low-latency implementation with native sample-rate selection, pre-generated click buffers, buffer/underrun tuning, and physical-device timing measurements before claiming precision comparable to dedicated tuner apps.
+- [ ] Validate MP3 playback, YouTube playback, loop continuity, header hide/show, lifecycle stop, chart navigation, and metronome timing on physical Android devices.
+
+#### Chat
+- [x] Hide the quick reaction tray by default and show it only after long-pressing a message.
+- [x] Use the familiar ❤️ 😂 😮 😢 😡 👍 reaction set, plus the expanded emoji picker.
+- [x] Translate the message bubble along the horizontal reply swipe and spring it back when the gesture ends; preserve the existing reply threshold.
+- [x] Allow the message composer to grow from one to five lines and replace the text send button with a send-icon button.
+- [ ] Verify gesture arbitration, TalkBack alternatives, reaction replacement-per-user, and composer behavior with the Android keyboard on small devices.
+
+#### Availability / Notifications / About
+- [x] Consolidate the member, ministry, and availability-state filters into a single filter-icon dialog.
+- [x] Simplify each notification's title and message into one clipped line.
+- [x] Add pull-to-refresh to Notifications and move its All/Unread filter into a filter-icon dialog.
+- [x] Restrict the About app-details rows to App version and Build number.
+- [x] Condense release history and startup What's New entries into one-line summaries.
+- [~] Use the requested date/time format in the updated chat, notifications, and availability labels; audit and migrate all remaining screens, exports, and notification templates.
+- [~] Replace Terms of Service copy with a consolidated review candidate. The legal operator, effective date, governing law, service contact, published Privacy Notice, and qualified legal approval must be confirmed before the terms can be effective.
+
+#### Global application behavior
+- [~] Apply the new interaction patterns to the screens touched by M23 only. A repository-wide pass for pull-to-refresh, filter-icon dialogs, and removal of redundant helper text remains open.
+- [ ] Keep the Home, Songs, Services, and Community pages warm after first entry or introduce a bounded identity-scoped data cache so returning to a tab does not repeat its full initial load.
+- [ ] Design a bounded preloading strategy for other pages that does not eagerly mount every network-heavy screen, replay permission prompts, or retain sensitive data across account/workspace changes.
+- [ ] Add consistent pull-to-refresh and refresh-state tests to every list/calendar screen with a refresh action.
+- [ ] Audit every date/time display and persisted/displayed timezone conversion; canonical display target is MM-DD-YYYY and hh-mm AM/PM in the device/workspace timezone as appropriate.
+- [ ] Remove redundant tips, helper paragraphs, and placeholder copy app-wide while preserving necessary privacy, legal, validation, error, and permission information.
+- [ ] Run complete Compose UI and physical-device regression checks across compact and large Android devices, text scale settings, offline/online transitions, account changes, and all four roles.
+
+**Delivery gate:** M23 does not authorize a release or stable update publication. Merge only after Android and Community SQL CI pass; keep physical-device audio/media, navigation, gesture, date/time, performance, and legal sign-off open until verified.
+
