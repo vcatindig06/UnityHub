@@ -538,7 +538,7 @@ fun SharedFilesScreen(
                     ) {
                         UnityHubListItem(
                             title = file.fileName,
-                            subtitle = "${SharedFileCategory.fromKey(file.category).label} · ${formatSharedFileSize(file.fileSize)} · ${membersByUserId[file.uploaderId]?.displayName ?: "Team member"}",
+                            subtitle = "${SharedFileCategory.fromKey(file.category).label} · ${formatSharedFileSize(file.fileSize)} · ${uploaderNames[file.uploaderId] ?: "Team member"}",
                             onClick = { openFile(file) },
                             leadingContent = {
                                 Box(
