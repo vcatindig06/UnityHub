@@ -211,7 +211,7 @@ private fun RehearsalMonthCalendarDayCell(
     }
 
     val dateDescription = day.date.format(
-        DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US)
+        DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US)
     )
     val rehearsalCountDescription = when (day.rehearsals.size) {
         0 -> "No rehearsals"
