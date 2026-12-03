@@ -55,7 +55,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -1035,6 +1034,7 @@ private fun SongEditor(
         item(key = "song-editor-item-9") { Spacer(Modifier.height(16.dp)) }
     }
     }
+}
 }
 
 private fun readLimitedText(input: InputStream): String {
