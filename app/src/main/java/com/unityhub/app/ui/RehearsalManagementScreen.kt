@@ -692,9 +692,6 @@ fun RehearsalManagementScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = ::reload, enabled = !loading) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh rehearsals")
-                }
             }
         }
 
