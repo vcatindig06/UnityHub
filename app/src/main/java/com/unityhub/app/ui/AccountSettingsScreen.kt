@@ -582,27 +582,8 @@ fun AccountSettingsScreen(
             SettingsSection(title = "ABOUT", icon = {
                 Icon(Icons.Default.CloudDownload, contentDescription = null)
             }) {
-                Text("UnityHub helps worship teams manage songs, services, schedules and team communication.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SettingsValueRow(label = "App version", value = BuildConfig.VERSION_NAME)
                 SettingsValueRow(label = "Build number", value = BuildConfig.VERSION_CODE.toString())
-                if (BuildConfig.DEBUG) {
-                    UnityHubSectionDivider()
-                    Text(
-                        "TEST BUILD",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    SettingsValueRow(label = "Build channel", value = BuildConfig.BUILD_CHANNEL)
-                    SettingsValueRow(label = "Source branch", value = BuildConfig.BUILD_REF)
-                    SettingsValueRow(label = "Source commit", value = BuildConfig.BUILD_COMMIT)
-                    SettingsValueRow(label = "CI run", value = BuildConfig.BUILD_RUN_NUMBER)
-                    Text(
-                        "This debug APK uses the isolated preview update channel. It can receive later pull-request builds without changing updates offered to normal UnityHub installations.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 Text("App updates", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 SettingsValueRow(label = "Installed version", value = BuildConfig.VERSION_NAME)
                 val latestRelease = updateManifest?.let(AppUpdateRules::latestRelease)
@@ -639,7 +620,7 @@ fun AccountSettingsScreen(
                     onClick = { selectedLegalDocument = "terms"; showLegalDialog = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Terms of Service (Draft)")
+                    Text("Terms of Service")
                 }
                 OutlinedButton(
                     onClick = { selectedLegalDocument = "license"; showLegalDialog = true },
@@ -788,18 +769,18 @@ fun AccountSettingsScreen(
                                         )
                                 }
                             }
-                            if (release.releasedAt.isNotBlank()) {
+                            val releaseOneLiner = (listOf(release.summary) + release.changes)
+                                .map { it.replace(Regex("\\s+"), " ").trim() }
+                                .filter(String::isNotBlank)
+                                .distinct()
+                                .joinToString(" · ")
+                            if (releaseOneLiner.isNotBlank()) {
                                 Text(
-                                    release.releasedAt,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    releaseOneLiner,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                 )
-                            }
-                            if (release.summary.isNotBlank()) {
-                                Text(release.summary, style = MaterialTheme.typography.bodySmall)
-                            }
-                            release.changes.forEach { change ->
-                                Text("• $change", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -999,7 +980,7 @@ fun AccountSettingsScreen(
         val legalTitle = when (selectedLegalDocument) {
             "license" -> "Apache License 2.0"
             "notices" -> "Open-source notices"
-            else -> "Terms of Service · Draft"
+            else -> "Terms of Service"
         }
         AlertDialog(
             onDismissRequest = { showLegalDialog = false },
@@ -1014,7 +995,7 @@ fun AccountSettingsScreen(
                 ) {
                     Text(
                         when (selectedLegalDocument) {
-                            "terms" -> "Draft 0.1 · 1 December 2026 · Not yet approved for production use"
+                            "terms" -> "Review copy · Operator, effective date and governing law must be confirmed before production use."
                             "license" -> "Applies to first-party UnityHub source code. UnityHub brand assets are reserved separately."
                             else -> "Direct dependency summary. The resolved Gradle dependency graph must be checked before every public release."
                         },
