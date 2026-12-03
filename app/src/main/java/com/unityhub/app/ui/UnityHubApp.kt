@@ -1384,6 +1384,7 @@ private fun WorkspaceDashboard(
                     onSongEditorRequestHandled = { songEditorRequestId = 0 },
                     openCreateSetlistRequestId = createSetlistRequestId,
                     onCreateSetlistRequestHandled = { createSetlistRequestId = 0 },
+                    pageActive = pageSelected,
                     modifier = Modifier.padding(innerPadding)
                 ) }
                 }
@@ -1409,6 +1410,7 @@ private fun WorkspaceDashboard(
                         requestedRehearsalId = null
                         rehearsalNavigationRequestId = null
                     },
+                    pageActive = pageSelected,
                     modifier = Modifier.padding(innerPadding)
                 ) }
                 }
