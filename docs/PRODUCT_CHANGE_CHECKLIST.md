@@ -405,13 +405,13 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 #### Chat
 - [x] Hide the quick reaction tray by default and show it only after long-pressing a message.
-- [x] Use the familiar ❤️ 😂 😮 😢 😡 👍 reaction set, plus the expanded emoji picker.
+- [x] Use the Messenger-style ❤️ 😆 😮 😢 😠 👍 quick-reaction set with the expanded emoji picker; render system emoji glyphs on Android.
 - [x] Translate the message bubble along the horizontal reply swipe and spring it back when the gesture ends; preserve the existing reply threshold.
 - [x] Allow the message composer to grow from one to five lines and replace the text send button with a send-icon button.
 - [ ] Verify gesture arbitration, TalkBack alternatives, reaction replacement-per-user, and composer behavior with the Android keyboard on small devices.
 
 #### Availability / Notifications / About
-- [x] Consolidate the member, ministry, and availability-state filters into a single filter-icon dialog.
+- [~] Consolidate filter dimensions behind filter-icon dialogs on My Availability, My Church members, Events, Assignment Overview, and Notifications; repeat the pattern in remaining filterable pages.
 - [x] Simplify each notification's title and message into one clipped line.
 - [x] Add pull-to-refresh to Notifications and move its All/Unread filter into a filter-icon dialog.
 - [x] Restrict the About app-details rows to App version and Build number.
@@ -420,8 +420,8 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [~] Replace Terms of Service copy with a consolidated review candidate. The legal operator, effective date, governing law, service contact, published Privacy Notice, and qualified legal approval must be confirmed before the terms can be effective.
 
 #### Global application behavior
-- [~] Apply the new interaction patterns to the screens touched by M23 only. A repository-wide pass for pull-to-refresh, filter-icon dialogs, and removal of redundant helper text remains open.
-- [ ] Keep the Home, Songs, Services, and Community pages warm after first entry or introduce a bounded identity-scoped data cache so returning to a tab does not repeat its full initial load.
+- [~] Apply pull-to-refresh to the primary lists in Home/Community/Shared Files and the M23 Church, Events, Availability, Member Profile, Assignment, Songs, Services, Rehearsals, and Notifications screens; remaining secondary lists and manual retry controls still need an app-wide audit. Filter-icon dialogs and content minimization are not yet complete across every filterable page.
+- [ ] Keep Home, Songs, Services, and Community pages warm after first entry or introduce a bounded identity-scoped data cache. The tab-retention experiment was reverted after it conflicted with Community routing; a safe architecture is still required.
 - [ ] Design a bounded preloading strategy for other pages that does not eagerly mount every network-heavy screen, replay permission prompts, or retain sensitive data across account/workspace changes.
 - [ ] Add consistent pull-to-refresh and refresh-state tests to every list/calendar screen with a refresh action.
 - [ ] Audit every date/time display and persisted/displayed timezone conversion; canonical display target is MM-DD-YYYY and hh-mm AM/PM in the device/workspace timezone as appropriate.
