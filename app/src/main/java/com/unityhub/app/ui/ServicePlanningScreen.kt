@@ -121,6 +121,7 @@ fun ServicePlanningScreen(
     openRehearsalRequestId: String? = null,
     onOpenRehearsalHandled: () -> Unit = {},
     offlineOnly: Boolean = false,
+    pageActive: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
@@ -236,7 +237,7 @@ fun ServicePlanningScreen(
         }
     }
 
-    BackHandler(enabled = rehearsalsOpen || selectedPlan != null || assignmentOverviewOpen) {
+    BackHandler(enabled = pageActive && (rehearsalsOpen || selectedPlan != null || assignmentOverviewOpen)) {
         when {
             rehearsalsOpen -> rehearsalsOpen = false
             selectedPlan != null -> {
