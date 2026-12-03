@@ -164,21 +164,14 @@ class OrganizationRepository(
     }
 
     suspend fun reviewJoinRequest(
+        organizationId: String,
         requestId: String,
         approve: Boolean,
         assignedRole: String = "team_member"
     ) {
+        require(organizationId.isNotBlank()) { "Choose a valid organization." }
         require(requestId.isNotBlank()) { "Choose a valid join request." }
         val safeRole = TeamAccessRules.normalizeRequestedRole(assignedRole)
-        val organizationId = try {
-            client.from("organization_join_requests").select {
-                filter { eq("id", requestId) }
-            }.decodeList<OrganizationJoinRequestDto>().firstOrNull()?.organizationId
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
         runMutationAndInvalidate(
             mutation = {
                 client.postgrest.rpc(
@@ -191,7 +184,7 @@ class OrganizationRepository(
                 )
             },
             afterSuccess = {
-                if (approve && !organizationId.isNullOrBlank()) {
+                if (approve) {
                     WorkspacePageMemoryCache.invalidateOrganizationPages(
                         organizationId, "community-overview"
                     )
