@@ -485,7 +485,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Add Android emulator instrumentation coverage proving event and personal-availability preference entries are physically removed by sign-out cleanup.
 - [ ] Verify offline behavior on a physical device after sign-out, re-authentication, and organization switching.
 
-**Delivery gate:** the cleanup is scoped to the two Community calendar cache stores and does not clear the separate workspace/offline sync data. No stable release publication is authorized.
+**Delivery gate:** M26 initially covered the two Community calendar cache stores. M30 completes persisted Community snapshot cleanup across events, personal availability, and My Church while leaving separate workspace/offline sync data intact. No stable release publication is authorized.
 
 
 ### M27 — Community mutation cache consistency (2026-12-03)
@@ -521,3 +521,20 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify process recreation, workspace switching, role changes, and sign-out do not restore another identity's UI state.
 
 **Delivery gate:** no eager screen mounting, no persistent cache of private page payloads, no schema migration, no app version bump, and no stable update publication.
+
+
+### M30 — Complete Community snapshot privacy lifecycle (2026-12-03)
+
+**Implemented on the milestone branch; Android unit and emulator validation are required before merge.**
+
+- [x] Centralize clearing of persisted Events, personal Availability, and My Church snapshots in one lifecycle coordinator so sign-out and workspace cleanup cannot omit a store.
+- [x] Clear all three persisted Community snapshot stores on explicit sign-out.
+- [x] Clear all three stores when the authenticated account changes, even when the new account joins the same organization.
+- [x] Clear all three stores when the active organization changes or the member leaves an organization.
+- [x] Preserve available offline snapshots during first workspace resolution and when the account/organization scope has not changed.
+- [x] Keep the existing snapshot privacy filters: published organization-wide events, only the signed-in member's availability blocks, and published organization-wide church announcements with profile and active schedules. Private leave details, restricted announcements, RSVP notes, and member activity remain excluded.
+- [x] Add unit coverage for first resolution, unchanged scope, account switch, organization switch, and leaving an organization.
+- [x] Add Android instrumentation verifying all three SharedPreferences stores are physically cleared by sign-out and account/workspace transitions, while first resolution preserves offline copies.
+- [ ] Verify lifecycle behavior on physical devices with two signed-in accounts, organization switching, offline re-entry, and re-authentication.
+
+**Delivery gate:** no schema migration, app version bump, release, or stable update publication. The separate offline workspace cache and sync database are not cleared by this Community-only cleanup.

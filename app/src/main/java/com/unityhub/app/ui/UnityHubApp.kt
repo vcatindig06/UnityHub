@@ -87,7 +87,8 @@ import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.data.WorkspacePageMemoryCache
 import com.unityhub.app.data.CommunityEventsCache
 import com.unityhub.app.data.CommunityAvailabilityCache
-import com.unityhub.app.data.CommunityCacheLifecycleRules
+import com.unityhub.app.data.CommunityChurchCache
+import com.unityhub.app.data.CommunitySnapshotCacheLifecycle
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.sync.OfflineSyncScheduler
 import com.unityhub.app.push.UnityHubPushNavigation
@@ -135,11 +136,20 @@ fun UnityHubApp(
     val offlineWorkspaceCache = remember(context) { OfflineWorkspaceCache(context) }
     val communityEventsCache = remember(context) { CommunityEventsCache(context) }
     val communityAvailabilityCache = remember(context) { CommunityAvailabilityCache(context) }
+    val communityChurchCache = remember(context) { CommunityChurchCache(context) }
+    val communitySnapshotCacheLifecycle = remember(
+        communityEventsCache, communityAvailabilityCache, communityChurchCache
+    ) {
+        CommunitySnapshotCacheLifecycle(
+            events = communityEventsCache,
+            availability = communityAvailabilityCache,
+            church = communityChurchCache
+        )
+    }
     val scope = rememberCoroutineScope()
 
     fun clearLocalCommunitySnapshots() {
-        communityEventsCache.clearAll()
-        communityAvailabilityCache.clearAll()
+        communitySnapshotCacheLifecycle.clearAll()
     }
 
     fun handleSignOut() {
@@ -151,6 +161,7 @@ fun UnityHubApp(
     var workspace by remember { mutableStateOf<OrganizationWorkspace?>(null) }
     var offlineWorkspace by remember { mutableStateOf<OfflineWorkspaceSnapshot?>(null) }
     var cachedWorkspaceRole by remember { mutableStateOf<String?>(null) }
+    var cachedWorkspaceUserId by remember { mutableStateOf<String?>(null) }
     var cachedWorkspaceOrganizationId by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var actionInProgress by remember { mutableStateOf(false) }
@@ -218,9 +229,13 @@ fun UnityHubApp(
             WorkspacePageMemoryCache.clearAll()
         }
         cachedWorkspaceRole = activeRole
-        if (CommunityCacheLifecycleRules.shouldClearForWorkspaceChange(cachedWorkspaceOrganizationId, activeOrganizationId)) {
-            clearLocalCommunitySnapshots()
-        }
+        communitySnapshotCacheLifecycle.clearIfScopeChanged(
+            previousUserId = cachedWorkspaceUserId,
+            activeUserId = userId,
+            previousOrganizationId = cachedWorkspaceOrganizationId,
+            activeOrganizationId = activeOrganizationId
+        )
+        cachedWorkspaceUserId = userId.takeIf(String::isNotBlank)
         cachedWorkspaceOrganizationId = activeOrganizationId
         if (userId.isNotBlank() && !activeOrganizationId.isNullOrBlank()) {
             WorkspacePageMemoryCache.retainScope(userId, activeOrganizationId)
