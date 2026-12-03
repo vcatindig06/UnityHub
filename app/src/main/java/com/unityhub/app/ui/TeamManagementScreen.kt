@@ -401,7 +401,7 @@ fun TeamManagementScreen(
             onDismiss = { if (!saving) memberAccessTarget = null },
             onSaveRole = { newRole ->
                 memberAccessTarget = null
-                runAction { repository.changeMemberRole(member.memberId, newRole) }
+                runAction { repository.changeMemberRole(workspace.organization?.id.orEmpty(), member.memberId, newRole) }
             },
             onRemove = {
                 memberAccessTarget = null
@@ -416,7 +416,7 @@ fun TeamManagementScreen(
             confirmLabel = "Remove member",
             onConfirm = {
                 memberRemovalTarget = null
-                runAction { repository.removeMember(member.memberId) }
+                runAction { repository.removeMember(workspace.organization?.id.orEmpty(), member.memberId) }
             },
             onDismissRequest = { memberRemovalTarget = null },
             loading = saving,
