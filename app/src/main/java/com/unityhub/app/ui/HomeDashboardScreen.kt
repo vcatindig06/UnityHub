@@ -390,7 +390,7 @@ fun HomeDashboardScreen(
         in 12..16 -> "Good afternoon"
         else -> "Good evening"
     }
-    val dateLabel = today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault()))
+    val dateLabel = today.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -983,11 +983,11 @@ private fun dashboardDateTimeLabel(dateValue: String?, timeValue: String?, today
     val dateLabel = when {
         date == today -> "Today"
         date == today.plusDays(1) -> "Tomorrow"
-        else -> date.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.getDefault()))
+        else -> date.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))
     }
     val timeLabel = timeValue?.let {
         runCatching {
-            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
         }.getOrNull()
     }
     return if (timeLabel.isNullOrBlank()) dateLabel else "$dateLabel · $timeLabel"
@@ -1030,7 +1030,7 @@ private fun homeChurchServiceLabel(schedule: ChurchServiceScheduleDto): String {
     }.getOrDefault("Weekly")
     val time = runCatching {
         LocalTime.parse(schedule.startTime)
-            .format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            .format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
     }.getOrDefault(schedule.startTime)
     return "Next regular service · " + weekday + " · " + time + " · " + schedule.timeZone
 }
