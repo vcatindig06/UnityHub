@@ -484,7 +484,7 @@ fun MyChurchScreen(
         if (showingCachedSnapshot && cachedAtMillis != null) {
             item {
                 Text(
-                    "Offline copy · last updated " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(cachedAtMillis!!)),
+                    "Offline copy · last updated " + java.time.format.DateTimeFormatter.ofPattern("MM-dd-yyyy hh-mm a", Locale.US).withZone(ZoneId.systemDefault()).format(java.time.Instant.ofEpochMilli(cachedAtMillis!!)),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1121,5 +1121,5 @@ private fun dayName(dayOfWeek: Int): String =
 
 private fun formatChurchTime(value: String): String =
     runCatching {
-        java.time.LocalTime.parse(value).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+        java.time.LocalTime.parse(value).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
     }.getOrDefault(value)
