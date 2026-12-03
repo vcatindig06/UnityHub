@@ -521,3 +521,16 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify process recreation, workspace switching, role changes, and sign-out do not restore another identity's UI state.
 
 **Delivery gate:** no eager screen mounting, no persistent cache of private page payloads, no schema migration, no app version bump, and no stable update publication.
+
+### M31 — Pull-to-refresh consistency for Setlists and Team Management (2026-12-03)
+
+**Implemented on the milestone branch; Android build and Compose regression validation are required before merge.**
+
+- [x] Add pull-to-refresh to the Setlists overview and selected-setlist song list using the existing server reload path.
+- [x] Add pull-to-refresh to Team Management while retaining its accessible manual Refresh action.
+- [x] Prevent duplicate gesture refreshes and block refresh while a write is in progress.
+- [x] Keep refresh state separate from initial loading so a refresh does not replace an already visible list with a full-screen loader.
+- [x] Add unit coverage for idle, duplicate, and save-in-progress refresh gating.
+- [ ] Verify pull gestures on compact and large Android devices, including empty lists, error states, and nested list scrolling.
+
+**Delivery gate:** no schema migration, app version bump, release, or stable update publication. Preserve the existing filter, scroll, and saveable screen-state behavior.
