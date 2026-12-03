@@ -41,8 +41,8 @@ class ChurchEventOccurrenceRulesTest {
 
         val wrongDay = expandChurchEventOccurrences(
             listOf(event),
-            LocalDate.of(2026, 12, 11),
-            LocalDate.of(2026, 12, 11),
+            LocalDate.of(2026, 12, 4),
+            LocalDate.of(2026, 12, 4),
             manila
         )
         val afterUntil = expandChurchEventOccurrences(
