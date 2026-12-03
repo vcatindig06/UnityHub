@@ -107,6 +107,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
             }
             .maxByOrNull { it.createdAt }
             ?: throw IllegalStateException("The new service was saved but could not be opened. Refresh the service list.")
+        .also { invalidateServiceSnapshots(organizationId) }
     }
 
     suspend fun updatePlan(
@@ -125,6 +126,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
             }
         }
+        invalidateServiceSnapshots(organizationId)
     }
 
     suspend fun updateStatus(planId: String, organizationId: String, status: String) {
@@ -135,6 +137,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
             }
         }
+        invalidateServiceSnapshots(organizationId)
     }
 
     suspend fun addSongToPlan(
@@ -149,6 +152,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 song.chordpro, itemOrder, null, ""
             )
         )
+        invalidateServiceSnapshots(organizationId)
     }
 
     suspend fun addSongSetlistToPlan(
@@ -192,6 +196,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 )
             }
         )
+        invalidateServiceSnapshots(organizationId)
         return preparedItems.size
     }
 
@@ -238,6 +243,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 )
             }
         )
+        invalidateServiceSnapshots(organizationId)
         return preparedItems.size
     }
 
@@ -259,6 +265,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 "", itemOrder, durationMinutes, ""
             )
         )
+        invalidateServiceSnapshots(organizationId)
     }
 
     suspend fun updateItemNotes(
@@ -278,6 +285,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
             }
         }
+        invalidateServiceSnapshots(organizationId)
     }
 
     suspend fun updateItemDuration(
@@ -297,6 +305,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
             }
         }
+        invalidateServiceSnapshots(organizationId)
     }
 
     suspend fun removeItem(itemId: String, planId: String, organizationId: String) {
@@ -307,6 +316,7 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
             }
         }
+        invalidateServiceSnapshots(organizationId)
     }
 
     suspend fun moveItem(
@@ -319,6 +329,13 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         val target = items[targetIndex]
         updateItemOrder(current.id, planId, organizationId, target.itemOrder)
         updateItemOrder(target.id, planId, organizationId, current.itemOrder)
+        invalidateServiceSnapshots(organizationId)
+    }
+
+    private fun invalidateServiceSnapshots(organizationId: String) {
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "home-services", "service-planning", "community-overview"
+        )
     }
 
     private suspend fun updateItemOrder(
