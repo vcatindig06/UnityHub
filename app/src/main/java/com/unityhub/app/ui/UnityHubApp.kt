@@ -83,6 +83,7 @@ import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.NotificationRules
 import com.unityhub.app.data.NotificationsRepository
 import com.unityhub.app.data.SupabaseClientProvider
+import com.unityhub.app.data.WorkspacePageMemoryCache
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.sync.OfflineSyncScheduler
 import com.unityhub.app.push.UnityHubPushNavigation
@@ -130,8 +131,14 @@ fun UnityHubApp(
     val offlineWorkspaceCache = remember(context) { OfflineWorkspaceCache(context) }
     val scope = rememberCoroutineScope()
 
+    fun handleSignOut() {
+        WorkspacePageMemoryCache.clearAll()
+        onSignOut()
+    }
+
     var workspace by remember { mutableStateOf<OrganizationWorkspace?>(null) }
     var offlineWorkspace by remember { mutableStateOf<OfflineWorkspaceSnapshot?>(null) }
+    var cachedWorkspaceRole by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var actionInProgress by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
@@ -191,12 +198,21 @@ fun UnityHubApp(
         }
     }
 
-    LaunchedEffect(userId, workspace?.organization?.id) {
+    LaunchedEffect(userId, workspace?.organization?.id, workspace?.role) {
         val activeOrganizationId = workspace?.organization?.id
+        val activeRole = workspace?.role
+        if (cachedWorkspaceRole != null && cachedWorkspaceRole != activeRole) {
+            WorkspacePageMemoryCache.clearAll()
+        }
+        cachedWorkspaceRole = activeRole
         if (userId.isNotBlank() && !activeOrganizationId.isNullOrBlank()) {
+            WorkspacePageMemoryCache.retainScope(userId, activeOrganizationId)
             OfflineSyncScheduler.schedule(context, userId, activeOrganizationId)
-        } else if (workspace != null && userId.isNotBlank()) {
-            OfflineSyncScheduler.cancel(context, userId)
+        } else {
+            WorkspacePageMemoryCache.clearAll()
+            if (workspace != null && userId.isNotBlank()) {
+                OfflineSyncScheduler.cancel(context, userId)
+            }
         }
     }
 
@@ -207,12 +223,12 @@ fun UnityHubApp(
             organizationName = offlineWorkspace!!.organizationName,
             userId = userId,
             onRetry = { reload() },
-            onSignOut = onSignOut
+            onSignOut = ::handleSignOut
         )
         workspace == null -> ErrorScreen(
             message = errorMessage.ifBlank { "Your workspace could not be loaded." },
             onRetry = { reload() },
-            onSignOut = onSignOut
+            onSignOut = ::handleSignOut
         )
         workspace?.organization == null -> OrganizationOnboardingScreen(
             workspace = workspace!!,
@@ -226,7 +242,7 @@ fun UnityHubApp(
                 runAction { repository.requestToJoin(organizationId, role) }
             },
             onRefresh = { reload() },
-            onSignOut = onSignOut
+            onSignOut = ::handleSignOut
         )
         else -> WorkspaceDashboard(
             workspace = workspace!!,
@@ -237,7 +253,7 @@ fun UnityHubApp(
                 runAction { repository.reviewJoinRequest(requestId, approve, assignedRole) }
             },
             onRefresh = { reload() },
-            onSignOut = onSignOut,
+            onSignOut = ::handleSignOut,
             pushNavigation = pushNavigation,
             onPushNavigationHandled = onPushNavigationHandled,
             themeMode = themeMode,
@@ -1276,6 +1292,7 @@ private fun WorkspaceDashboard(
             )
             showCommunityHub -> CommunityHubScreen(
                 organizationId = organization.id,
+                userId = userId,
                 memberCount = workspace.members.size,
                 onOpenTeam = {
                     communityOverlayReturn = true

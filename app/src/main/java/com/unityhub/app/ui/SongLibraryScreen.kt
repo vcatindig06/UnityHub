@@ -89,6 +89,7 @@ import com.unityhub.app.data.SongDto
 import com.unityhub.app.data.SongEditorInputLimits
 import com.unityhub.app.data.SongLibraryRules
 import com.unityhub.app.data.SongSortOption
+import com.unityhub.app.data.WorkspacePageMemoryCache
 import com.unityhub.app.data.SongRepository
 import com.unityhub.app.data.OfflineSongCache
 import com.unityhub.app.data.SupabaseClientProvider
@@ -117,6 +118,14 @@ private const val SAMPLE_CHORDPRO = """{title: Sample Worship Song}
 [G]We will [D]sing, we will [Em]praise
 [C]Your name is [G]worthy
 {end_of_chorus}"""
+private const val SONG_LIBRARY_PAGE_CACHE_KEY = "song-library"
+
+private data class SongLibraryPageSnapshot(
+    val songs: List<SongDto>,
+    val favoriteSongIds: Set<String>,
+    val lastSyncedAtMillis: Long?
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongLibraryScreen(
@@ -194,7 +203,22 @@ fun SongLibraryScreen(
         }
     }
 
-    fun reload() {
+    fun reload(force: Boolean = true) {
+        if (!force && !offlineOnly) {
+            val cached = WorkspacePageMemoryCache.read(
+                userId, organizationId, SONG_LIBRARY_PAGE_CACHE_KEY, SongLibraryPageSnapshot::class.java
+            )
+            if (cached != null) {
+                songs = cached.songs
+                favoriteSongIds = cached.favoriteSongIds
+                lastSyncedAtMillis = cached.lastSyncedAtMillis
+                usingOfflineCopy = false
+                favoriteError = ""
+                error = ""
+                loading = false
+                return
+            }
+        }
         scope.launch {
             loading = true
             error = ""
@@ -242,6 +266,13 @@ fun SongLibraryScreen(
                             error = "Could not load songs and no offline copy is saved. Check your internet connection."
                         }
                     }
+                }
+                if (!offlineOnly && !usingOfflineCopy && error.isBlank() && favoriteError.isBlank()) {
+                    WorkspacePageMemoryCache.write(
+                        userId, organizationId, SONG_LIBRARY_PAGE_CACHE_KEY,
+                        SongLibraryPageSnapshot(songs.toList(), favoriteSongIds.toSet(), lastSyncedAtMillis)
+                    )
+                    if (force) WorkspacePageMemoryCache.invalidate(userId, organizationId, "home-getting-started")
                 }
             } catch (_: Exception) {
                 favoriteSongIds = emptySet()
@@ -367,7 +398,7 @@ fun SongLibraryScreen(
         }
     }
 
-    LaunchedEffect(organizationId, userId, offlineOnly) { reload() }
+    LaunchedEffect(organizationId, userId, offlineOnly) { reload(force = false) }
 
     LaunchedEffect(songs, search, favoriteFilter, favoriteSongIds, songSortOption, categoryFilter) {
         filteringSongs = true
@@ -550,7 +581,7 @@ fun SongLibraryScreen(
 
         PullToRefreshBox(
         isRefreshing = loading && songs.isNotEmpty(),
-        onRefresh = { reload() },
+        onRefresh = { reload(force = true) },
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(

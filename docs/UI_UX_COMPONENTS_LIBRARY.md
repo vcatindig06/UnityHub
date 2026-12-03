@@ -473,5 +473,22 @@ These rules extend the shared component library for the M23 implementation. They
 - **Lifecycle correctness:** stop audio/recorders and detach WebViews when the owning feature truly leaves the app lifecycle; hiding a tab is distinct from destroying the player and must be deliberate.
 - **Verification:** measure cold launch, first tab open, repeat tab switch, memory use, realtime subscriptions, and identity switching on physical low-memory and mid-range devices.
 
-**Adoption status:** M23 introduces the first versions of these patterns in the affected screens. Repository-wide adoption, page-warm-state architecture, device validation, and final metronome timing remain explicit roadmap items, not completed capabilities.
+**Adoption status:** M23 introduces the first versions of these patterns in the affected screens. M24 adds a bounded memory snapshot cache for Home, Community overview, Songs, and Services. Remaining page coverage, full UI-state retention, cross-screen invalidation, device validation, and final metronome timing remain explicit roadmap items, not completed capabilities.
+
+---
+
+## 28. Core page warm-data and cache lifecycle
+
+- **Cache only fetched view data:** retain immutable snapshots for Home, Community overview, Songs, and Services; do not cache active media players, WebViews, dialogs, permission results, draft edits, authentication tokens, or chat/realtime subscription objects.
+- **Identity scope:** every cache key includes the authenticated user ID, organization ID, and a stable page key. Never fall back to an unscoped key.
+- **Freshness:** a two-minute freshness window is the default for the in-memory page cache. Expired or future-dated entries are discarded. Explicit pull-to-refresh and successful mutation reloads bypass the cache and update it with the fresh server result.
+- **Bounded memory:** keep a small LRU (24 snapshots maximum in M24). Avoid retaining unbounded lists, raw media bytes, signed URLs, or full attachment payloads in this cache.
+- **Scope changes:** when the authenticated user or active organization changes, retain only the current identity/workspace scope. Clear the cache when there is no valid signed-in workspace.
+- **Mutation policy:** updates to a cached page must write a new immutable snapshot or invalidate the key. Cross-screen writes must invalidate affected Home/Community summary keys; until that audit is complete, the TTL and pull-to-refresh are the fallback consistency mechanisms.
+- **Loading states:** on a valid cache hit, render the cached data immediately and skip the duplicate initial request. Do not show an initial full-page spinner over already available data. Keep separate pull-refresh progress and errors for forced revalidation.
+- **Demand loading:** do not mount every secondary page at startup. Keep chat/realtime channels, microphone/recorder controls, reference players, YouTube WebViews, and permission-gated features demand-loaded; cache only their safe read-only summaries where justified.
+- **Navigation state:** data caching is distinct from retaining Compose state. Scroll, filter, selection, and form state should be retained deliberately with identity scoping and process/lifecycle tests, rather than by invisibly mounting every feature.
+- **Validation:** measure cache hit/miss and page-open timing without logging private payloads. Verify logout, account switch, workspace switch, role change, offline state, TTL expiry, forced refresh, and low-memory process recreation.
+
+**M24 implementation status:** Home, Community overview, Songs, and Services have first-pass memory snapshots. Remaining screens and cross-page invalidation are not complete.
 
