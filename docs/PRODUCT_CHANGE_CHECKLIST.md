@@ -369,3 +369,12 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Applied production migration version `20261203011007` and deployed `send-notification-push` Edge Function version 10.
 - [ ] Verify actual FCM receipt, Android notification permission behavior, and announcement/leave deep links on physical devices with an administrator, worship leader and team member account.
 - Stable update publication remains intentionally held.
+
+
+### M21 — App-wide accessible font scaling
+- [x] Expand the in-app text-size presets through 2.0x, with compact multi-row controls.
+- [x] Normalize older saved preferences without reducing a previously larger setting.
+- [x] Preserve Android's system font scale as a minimum and combine it as an absolute scale rather than multiplying it.
+- [x] Add unit regression coverage for legacy values, range limits, invalid values, and system/app scale interaction.
+- [ ] Verify text clipping, navigation, dialogs, forms, and calendar layouts at 1.3x, 1.6x and 2.0x on compact and large Android devices.
+- Release and stable update publication remain on hold.
