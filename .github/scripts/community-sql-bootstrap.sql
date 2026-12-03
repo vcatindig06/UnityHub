@@ -24,6 +24,43 @@ create table if not exists public.organization_members (
   role text not null,
   primary key (organization_id, user_id)
 );
+
+create schema if not exists private;
+
+-- Small baseline for the existing in-app notification contract. Community
+-- migration tests extend this table with announcement/leave relationship IDs.
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  recipient_user_id uuid not null references auth.users(id) on delete cascade,
+  notification_type text not null check (notification_type in (
+    'assignment_created','assignment_reminder','assignment_response',
+    'rehearsal_assigned','rehearsal_response','team_message'
+  )),
+  title text not null check (char_length(trim(title)) between 1 and 100),
+  message text not null check (char_length(trim(message)) between 1 and 500),
+  service_plan_id uuid,
+  assignment_id uuid,
+  dedupe_key text not null unique,
+  created_at timestamptz not null default now(),
+  read_at timestamptz,
+  rehearsal_id uuid,
+  rehearsal_assignment_id uuid,
+  team_message_id uuid,
+  conversation_id uuid
+);
+alter table public.notifications enable row level security;
+drop policy if exists notifications_read_own on public.notifications;
+create policy notifications_read_own on public.notifications
+  for select to authenticated
+  using (recipient_user_id = (select auth.uid()));
+drop policy if exists notifications_mark_own_read on public.notifications;
+create policy notifications_mark_own_read on public.notifications
+  for update to authenticated
+  using (recipient_user_id = (select auth.uid()))
+  with check (recipient_user_id = (select auth.uid()));
+grant select, update on public.notifications to authenticated;
+revoke all on public.notifications from public, anon;
 create table if not exists storage.buckets (
   id text primary key,
   name text not null,

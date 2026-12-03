@@ -68,7 +68,10 @@ class UnityHubFirebaseMessagingService : FirebaseMessagingService() {
             rehearsalId = message.data["rehearsal_id"],
             teamMessageId = message.data["team_message_id"],
             organizationId = message.data["organization_id"],
-            conversationId = message.data["conversation_id"]
+            conversationId = message.data["conversation_id"],
+            eventId = message.data["event_id"],
+            announcementId = message.data["announcement_id"],
+            leaveRequestId = message.data["leave_request_id"]
         )
     }
 

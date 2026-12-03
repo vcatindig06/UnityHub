@@ -134,10 +134,31 @@ class NotificationRulesTest {
     }
 
     @Test
+    fun communityNotificationsExposeOnlyValidCommunityDestinations() {
+        val announcement = notification().copy(
+            notificationType = "church_announcement",
+            announcementId = "announcement-id"
+        )
+        val leave = notification().copy(
+            notificationType = "leave_request_decision",
+            leaveRequestId = "leave-request-id"
+        )
+
+        assertTrue(NotificationRules.hasChurchAnnouncement(announcement))
+        assertTrue(NotificationRules.hasLeaveRequest(leave))
+        assertFalse(NotificationRules.hasChurchAnnouncement(announcement.copy(announcementId = null)))
+        assertFalse(NotificationRules.hasLeaveRequest(leave.copy(leaveRequestId = null)))
+    }
+
+    @Test
     fun eachNotificationTypeHasAReadableLabel() {
         assertEquals("New assignment", NotificationRules.typeLabel("assignment_created"))
         assertEquals("Response reminder", NotificationRules.typeLabel("assignment_reminder"))
         assertEquals("Team response", NotificationRules.typeLabel("assignment_response"))
+        assertEquals("Church announcement", NotificationRules.typeLabel("church_announcement"))
+        assertEquals("Leave request review", NotificationRules.typeLabel("leave_request_submitted"))
+        assertEquals("Leave request update", NotificationRules.typeLabel("leave_request_decision"))
+        assertEquals("Leave request withdrawn", NotificationRules.typeLabel("leave_request_withdrawn"))
         assertEquals("Notification", NotificationRules.typeLabel("unknown"))
     }
 }

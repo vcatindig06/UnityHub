@@ -88,6 +88,7 @@ fun MyChurchScreen(
     userId: String,
     role: String?,
     memberCount: Int,
+    openAnnouncementId: String? = null,
     onOpenMembers: () -> Unit,
     onOpenServices: () -> Unit,
     onOpenEvents: () -> Unit = {},
@@ -445,6 +446,31 @@ fun MyChurchScreen(
                 title = "My Church",
                 supportingText = "Church information and shared details."
             )
+        }
+        if (!openAnnouncementId.isNullOrBlank()) {
+            item {
+                val focusedAnnouncement = announcements.firstOrNull { it.id == openAnnouncementId }
+                when {
+                    focusedAnnouncement != null -> UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            UnityHubStatusChip(label = "Opened from notification", tone = UnityHubFeedbackTone.Success)
+                            Text(focusedAnnouncement.title, style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold)
+                            Text(focusedAnnouncement.body, style = MaterialTheme.typography.bodyMedium)
+                            focusedAnnouncement.attachmentPath?.let {
+                                Text("Attachment included", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    loading -> UnityHubLoadingState(label = "Opening announcement")
+                    else -> Text(
+                        "This announcement is no longer available to your account.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
         if (showingCachedSnapshot && cachedAtMillis != null) {
             item {

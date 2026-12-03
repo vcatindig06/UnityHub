@@ -56,6 +56,8 @@ fun NotificationsScreen(
     onOpenServicePlan: (NotificationDto) -> Unit = {},
     onOpenRehearsal: (NotificationDto) -> Unit = {},
     onOpenTeamChat: (NotificationDto) -> Unit = {},
+    onOpenChurchAnnouncement: (NotificationDto) -> Unit = {},
+    onOpenLeaveRequest: (NotificationDto) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val repository = remember { NotificationsRepository(SupabaseClientProvider.client) }
@@ -269,7 +271,10 @@ fun NotificationsScreen(
                     onOpenServicePlan = { onOpenServicePlan(notification) },
                     onOpenRehearsal = { onOpenRehearsal(notification) },
                     canOpenTeamChat = notification.organizationId == currentOrganizationId,
-                    onOpenTeamChat = { onOpenTeamChat(notification) }
+                    canOpenCommunity = notification.organizationId == currentOrganizationId,
+                    onOpenTeamChat = { onOpenTeamChat(notification) },
+                    onOpenChurchAnnouncement = { onOpenChurchAnnouncement(notification) },
+                    onOpenLeaveRequest = { onOpenLeaveRequest(notification) }
                 )
             }
         }
@@ -286,7 +291,10 @@ private fun NotificationCard(
     onOpenServicePlan: () -> Unit,
     onOpenRehearsal: () -> Unit,
     canOpenTeamChat: Boolean,
-    onOpenTeamChat: () -> Unit
+    canOpenCommunity: Boolean,
+    onOpenTeamChat: () -> Unit,
+    onOpenChurchAnnouncement: () -> Unit,
+    onOpenLeaveRequest: () -> Unit
 ) {
     val unread = NotificationRules.isUnread(notification)
     val requiresConversationRead = NotificationRules.hasTeamChatMessage(notification) && canOpenTeamChat
@@ -354,6 +362,16 @@ private fun NotificationCard(
             if (NotificationRules.hasTeamChatMessage(notification) && canOpenTeamChat) {
                 TextButton(onClick = onOpenTeamChat, enabled = !saving && !bulkSaving) {
                     Text("Open Team Chat")
+                }
+            }
+            if (NotificationRules.hasChurchAnnouncement(notification) && canOpenCommunity) {
+                TextButton(onClick = onOpenChurchAnnouncement, enabled = !saving && !bulkSaving) {
+                    Text("Open announcement")
+                }
+            }
+            if (NotificationRules.hasLeaveRequest(notification) && canOpenCommunity) {
+                TextButton(onClick = onOpenLeaveRequest, enabled = !saving && !bulkSaving) {
+                    Text("Open My Availability")
                 }
             }
         }
