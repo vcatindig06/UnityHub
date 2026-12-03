@@ -890,27 +890,10 @@ private fun WorkspaceDashboard(
 
     // Drop the previous identity's transient UI state if the signed-in
     // account, workspace or role changes while this dashboard remains composed.
-    // A plain remember value intentionally survives Activity recreation, so
-    // configuration changes do not erase the SaveableStateHolder's own bundle.
-    var previousScreenStateScopeKey by remember { mutableStateOf(screenStateScopeKey) }
-    LaunchedEffect(screenStateScopeKey) {
-        val previousScope = previousScreenStateScopeKey
-        if (previousScope != screenStateScopeKey) {
-            WorkspaceScreenStateRules.destinations.forEach { destination ->
-                screenStateHolder.removeState(
-                    WorkspaceScreenStateRules.stateKey(previousScope, destination)
-                )
-            }
-            previousScreenStateScopeKey = screenStateScopeKey
-        }
-    }
+    ClearStaleWorkspaceScreenStateOnScopeChange(screenStateHolder, screenStateScopeKey)
 
     fun clearWorkspaceScreenState() {
-        WorkspaceScreenStateRules.destinations.forEach { destination ->
-            screenStateHolder.removeState(
-                WorkspaceScreenStateRules.stateKey(screenStateScopeKey, destination)
-            )
-        }
+        removeWorkspaceScreenStatesForScope(screenStateHolder, screenStateScopeKey)
     }
 
     LaunchedEffect(userId) {
