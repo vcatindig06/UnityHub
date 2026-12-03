@@ -91,6 +91,11 @@ class CommunityAvailabilityCache(context: Context) {
             .apply()
     }
 
+    /** Remove personal availability snapshots on sign-out or workspace switch. */
+    fun clearAll() {
+        preferences.edit().clear().apply()
+    }
+
     private fun key(userId: String, organizationId: String, monthKey: String) =
         "$userId:$organizationId:$monthKey"
 }
