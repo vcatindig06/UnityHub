@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
+
 import android.app.DatePickerDialog
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -629,6 +631,7 @@ fun ChurchEventsScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
+        flingBehavior = unityHubSmoothFlingBehavior(),
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
