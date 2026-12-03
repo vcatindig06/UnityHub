@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.CommunityCalendarRules
 import com.unityhub.app.data.CommunityAvailabilityCache
+import com.unityhub.app.data.CommunityMutationCacheInvalidator
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.MemberAvailabilityBlockDto
 import com.unityhub.app.data.MemberLeaveRequestDto
@@ -104,8 +105,15 @@ fun MyAvailabilityScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val availabilityCache = remember(context) { CommunityAvailabilityCache(context) }
+    val mutationCacheInvalidator = remember(availabilityCache) {
+        CommunityMutationCacheInvalidator(
+            invalidateAvailabilitySnapshots = availabilityCache::invalidateUserOrganization
+        )
+    }
+    val repository = remember(mutationCacheInvalidator) {
+        CommunityFeatureRepository(SupabaseClientProvider.client, mutationCacheInvalidator)
+    }
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
     val managementRepository = remember { TeamManagementRepository(SupabaseClientProvider.client) }
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
