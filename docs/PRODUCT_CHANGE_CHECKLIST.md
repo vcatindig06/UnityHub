@@ -11,6 +11,9 @@
 
 ## Product-wide implementation rules
 
+## Navigation shell
+- [x] Keep the top app-bar actions in the order **Chat → Notifications → Settings**; access personal profile from Community and Account settings rather than a duplicate top-bar shortcut.
+
 - [ ] Preserve existing organization scoping, Supabase Row Level Security (RLS), role enforcement, offline caches, queued responses, notification delivery, deep links, and Android back behavior.
 - [ ] Reuse UnityHub's UI/UX component library, butter-cream / forest-green / terracotta / muted-gold theme, Material 3 typography, spacing, shapes, and light/dark palettes.
 - [ ] Prefer task-focused screens over decorative cards, unnecessary helper copy, emoji, or duplicated actions.
