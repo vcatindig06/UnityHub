@@ -63,7 +63,7 @@
 - [ ] Show the signed-in member's availability and other organization members' availability according to privacy settings and role permissions.
 - [ ] Use distinct, accessible states: Available, Busy, Unavailable, Tentative, and Not set.
 - [ ] Support all-day and time-range blocks, timezone display, recurring weekly patterns, and one-off exceptions.
-- [ ] Support conflicts/overlaps with service assignments, rehearsals, church events, personal busy blocks, and leave requests.
+- [~] Detect conflicts for the signed-in member's accepted service assignments, rehearsal invitations, and going/maybe event RSVPs against their own busy/unavailable blocks and active leave requests; ignore other members' private blocks and never surface leave reasons.
 - [ ] Let a user create, edit, and remove their own availability blocks; do not permit users to alter another member's private blocks.
 - [ ] Add filters for ministry, member, availability state, and date range; show a clear legend and no-results state.
 - [ ] Allow a user to choose visibility: private to self/leaders, visible to leaders, or visible to organization members; enforce visibility in RLS, not only in Compose.
@@ -87,7 +87,7 @@
 - [ ] Never automatically decline service assignments or remove a member from a rehearsal without an explicit, authorized workflow.
 
 ### Availability insights
-- [ ] Show availability totals and response coverage for a selected period.
+- [~] Show unique-member availability totals for the selected day; broader period response-coverage dashboards remain open.
 - [ ] Help leaders identify unfilled roles and conflicts without exposing private reasons.
 - [ ] Keep private leave reasons visible only to the member and authorized reviewers.
 
@@ -378,3 +378,14 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Add unit regression coverage for legacy values, range limits, invalid values, and system/app scale interaction.
 - [ ] Verify text clipping, navigation, dialogs, forms, and calendar layouts at 1.3x, 1.6x and 2.0x on compact and large Android devices.
 - Release and stable update publication remain on hold.
+
+
+### M22 — Personal commitment conflict insights
+- [~] Base the commitments list on the signed-in member's service assignments, accepted rehearsal invitations, and owned/Going/Maybe published events rather than every organization commitment.
+- [~] Detect overlaps against only the signed-in member's own Busy / Unavailable blocks and Pending / Approved leave windows.
+- [~] Use half-open instant intervals so adjacent appointments do not create false conflicts; treat service plans without an end time as start-time checks only.
+- [~] Keep other members' private blocks and all leave reasons, notes, handoff notes, and reviewer notes out of personal conflict messages.
+- [~] Change availability coverage counts to unique members by state for the selected day instead of counting duplicate blocks across the entire month.
+- [~] Add unit regression tests for member privacy, interval boundaries, point-time commitments, leave lifecycle, invalid windows, and blank identities.
+- [ ] Run device QA with Admin, Song Leader, Team Member and Guest accounts; confirm assignment/RSVP visibility and conflict copy with real workspace data.
+- No schema changes, production migrations, app version bump, or stable update publication.

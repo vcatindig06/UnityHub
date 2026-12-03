@@ -54,9 +54,11 @@ import com.unityhub.app.data.MemberAvailabilityBlockDto
 import com.unityhub.app.data.MemberLeaveRequestDto
 import com.unityhub.app.data.MemberAvailabilityExceptionDto
 import com.unityhub.app.data.ChurchEventDto
-import com.unityhub.app.data.ServicePlanDto
+import com.unityhub.app.data.ChurchEventRsvpDto
+import com.unityhub.app.data.MyServiceAssignment
+import com.unityhub.app.data.CommunityAvailabilityInsights
+import com.unityhub.app.data.AvailabilityCommitmentWindow
 import com.unityhub.app.data.RehearsalDto
-import com.unityhub.app.data.ServicePlanRepository
 import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.ServiceAssignmentRepository
 import com.unityhub.app.data.TeamManagementRepository
@@ -98,7 +100,6 @@ fun MyAvailabilityScreen(
     val availabilityCache = remember(context) { CommunityAvailabilityCache(context) }
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
     val managementRepository = remember { TeamManagementRepository(SupabaseClientProvider.client) }
-    val serviceRepository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
     val canRespond = TeamAccessRules.canParticipate(role)
     val zone = remember { ZoneId.systemDefault() }
@@ -112,9 +113,11 @@ fun MyAvailabilityScreen(
     var members by remember(organizationId, userId, leaderView) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
     var ministryPositions by remember(organizationId) { mutableStateOf<List<MinistryPositionDto>>(emptyList()) }
     var memberMinistryAssignments by remember(organizationId) { mutableStateOf<List<MemberMinistryPositionDto>>(emptyList()) }
-    var servicePlans by remember(organizationId) { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var rehearsals by remember(organizationId) { mutableStateOf<List<RehearsalDto>>(emptyList()) }
     var events by remember(organizationId) { mutableStateOf<List<ChurchEventDto>>(emptyList()) }
+    var myServiceAssignments by remember(organizationId, userId) { mutableStateOf<List<MyServiceAssignment>>(emptyList()) }
+    var myRehearsalIds by remember(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
+    var myEventRsvps by remember(organizationId, userId) { mutableStateOf<List<ChurchEventRsvpDto>>(emptyList()) }
     var calendarView by rememberSaveable(organizationId) { mutableStateOf("month") }
     var memberFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
     var ministryFilterId by rememberSaveable(organizationId) { mutableStateOf("all") }
@@ -182,9 +185,21 @@ fun MyAvailabilityScreen(
                 val loadedMembers = teamRepository.loadTeamMembers(organizationId)
                 val loadedMinistryPositions = managementRepository.loadMinistryPositions(organizationId)
                 val loadedMemberMinistryAssignments = managementRepository.loadMemberPositions(organizationId)
-                val loadedServices = serviceRepository.loadPlans(organizationId)
                 val loadedRehearsals = rehearsalRepository.loadRehearsals(organizationId)
                 val loadedEvents = repository.loadEvents(organizationId)
+                val loadedMyServiceAssignments = teamRepository.loadMyAssignments(organizationId, userId)
+                val currentMemberId = loadedMembers.firstOrNull { it.userId == userId }?.memberId
+                val loadedMyRehearsalIds = if (currentMemberId == null) {
+                    emptySet()
+                } else {
+                    rehearsalRepository.loadAssignmentsForOrganization(organizationId)
+                        .asSequence()
+                        .filter { it.memberId == currentMemberId }
+                        .filter { it.responseStatus !in setOf("unavailable", "absent") }
+                        .map { it.rehearsalId }
+                        .toSet()
+                }
+                val loadedMyEventRsvps = repository.loadMyEventRsvps(organizationId, userId)
                 val loadedExceptions = repository.loadAvailabilityExceptions(
                     organizationId, userId, displayedMonth.atDay(1).toString(),
                     displayedMonth.plusMonths(1).atDay(1).toString()
@@ -195,9 +210,11 @@ fun MyAvailabilityScreen(
                 members = loadedMembers
                 ministryPositions = loadedMinistryPositions
                 memberMinistryAssignments = loadedMemberMinistryAssignments
-                servicePlans = loadedServices
                 rehearsals = loadedRehearsals
                 events = loadedEvents
+                myServiceAssignments = loadedMyServiceAssignments
+                myRehearsalIds = loadedMyRehearsalIds
+                myEventRsvps = loadedMyEventRsvps
                 val savedAt = System.currentTimeMillis()
                 availabilityCache.saveScoped(userId, organizationId, monthKey, loadedBlocks.filter { it.userId == userId }, savedAt)
                 cachedAvailabilityAtMillis = savedAt
@@ -301,71 +318,133 @@ fun MyAvailabilityScreen(
         memberMatches && ministryMatches && statusMatches && nameMatches
     }
 
-    val commitmentsForSelectedDate = remember(selectedDate, servicePlans, rehearsals, events, zone) {
+    val myEventOccurrences = remember(selectedDate, events, myEventRsvps, userId, zone) {
+        val rsvpByEventId = myEventRsvps.associateBy { it.eventId }
+        val eligibleEvents = events.filter { event ->
+            val response = rsvpByEventId[event.id]?.response
+            event.status == "published" &&
+                (event.organizerId == userId || response in setOf("going", "maybe"))
+        }
+        expandChurchEventOccurrences(eligibleEvents, selectedDate, selectedDate, zone)
+    }
+
+    val commitmentsForSelectedDate = remember(
+        selectedDate,
+        myServiceAssignments,
+        myRehearsalIds,
+        myEventOccurrences,
+        rehearsals
+    ) {
         buildList {
-            servicePlans.filter { it.serviceDate == selectedDate.toString() }.forEach {
-                add(Triple(it.id, "Service", it.title))
-            }
-            rehearsals.filter { it.rehearsalDate == selectedDate.toString() }.forEach {
-                add(Triple(it.id, "Rehearsal", it.title))
-            }
-            events.filter {
-                runCatching { Instant.parse(it.startsAt).atZone(zone).toLocalDate() == selectedDate }.getOrDefault(false)
-            }.forEach { add(Triple(it.id, "Event", it.title)) }
-        }
-    }
-    val commitmentWindows = remember(selectedDate, servicePlans, rehearsals, events, zone) {
-        buildList<Triple<String, String, Pair<Instant, Instant?>>>() {
-            servicePlans.filter { it.serviceDate == selectedDate.toString() }.forEach { plan ->
-                val start = plan.startTime?.let { raw ->
-                    runCatching { selectedDate.atTime(LocalTime.parse(raw.take(5))).atZone(zone).toInstant() }.getOrNull()
+            myServiceAssignments
+                .filter { it.assignment.responseStatus != "declined" }
+                .filter { it.servicePlan.status !in setOf("completed", "cancelled") }
+                .filter { it.servicePlan.serviceDate == selectedDate.toString() }
+                .distinctBy { it.servicePlan.id }
+                .forEach { assignment ->
+                    add(Triple(assignment.servicePlan.id, "Service", assignment.servicePlan.title))
                 }
-                if (start != null) add(Triple(plan.id, plan.title, start to null))
-            }
-            rehearsals.filter { it.rehearsalDate == selectedDate.toString() }.forEach { rehearsal ->
-                val start = runCatching { selectedDate.atTime(LocalTime.parse(rehearsal.startTime.take(5))).atZone(zone).toInstant() }.getOrNull()
-                val end = rehearsal.endTime?.let { raw ->
-                    runCatching { selectedDate.atTime(LocalTime.parse(raw.take(5))).atZone(zone).toInstant() }.getOrNull()
+
+            rehearsals
+                .filter { it.id in myRehearsalIds }
+                .filter { it.status !in setOf("completed", "cancelled") }
+                .filter { it.rehearsalDate == selectedDate.toString() }
+                .forEach { rehearsal ->
+                    add(Triple(rehearsal.id, "Rehearsal", rehearsal.title))
                 }
-                if (start != null) add(Triple(rehearsal.id, rehearsal.title, start to end))
-            }
-            events.forEach { event ->
-                val start = runCatching { Instant.parse(event.startsAt) }.getOrNull() ?: return@forEach
-                val end = runCatching { Instant.parse(event.endsAt) }.getOrNull()
-                val eventZone = runCatching { ZoneId.of(event.timeZone) }.getOrDefault(zone)
-                val visibleDate = start.atZone(eventZone).toLocalDate()
-                val eventEndDate = (end ?: start).atZone(eventZone).toLocalDate()
-                if (selectedDate >= visibleDate && selectedDate <= eventEndDate) {
-                    add(Triple(event.id, event.title, start to end))
-                }
+
+            myEventOccurrences.forEach { event ->
+                add(Triple(event.id, "Event", event.title))
             }
         }
     }
-    val potentialConflicts = remember(commitmentWindows, allSelectedBlocks) {
-        val blocking = allSelectedBlocks.filter { it.status == "busy" || it.status == "unavailable" }
-        commitmentWindows.filter { (_, _, window) ->
-            val (commitmentStart, commitmentEnd) = window
-            blocking.any { block ->
-                val blockStart = runCatching { Instant.parse(block.startsAt) }.getOrNull()
-                val blockEnd = runCatching { Instant.parse(block.endsAt) }.getOrNull()
-                if (blockStart == null || blockEnd == null) false
-                else if (commitmentEnd == null || commitmentEnd == commitmentStart) {
-                    !commitmentStart.isBefore(blockStart) && commitmentStart.isBefore(blockEnd)
-                } else {
-                    commitmentStart.isBefore(blockEnd) && commitmentEnd.isAfter(blockStart)
+
+    val commitmentWindows = remember(
+        selectedDate,
+        commitmentsForSelectedDate,
+        myServiceAssignments,
+        rehearsals,
+        myEventOccurrences,
+        zone
+    ) {
+        buildList {
+            commitmentsForSelectedDate.forEach { (id, type, title) ->
+                when (type) {
+                    "Service" -> {
+                        val plan = myServiceAssignments.firstOrNull { it.servicePlan.id == id }?.servicePlan
+                        val start = plan?.startTime?.let { raw ->
+                            runCatching {
+                                selectedDate.atTime(LocalTime.parse(raw.take(5))).atZone(zone).toInstant()
+                            }.getOrNull()
+                        }
+                        if (start != null) {
+                            add(AvailabilityCommitmentWindow(id, type, title, start))
+                        }
+                    }
+
+                    "Rehearsal" -> {
+                        val rehearsal = rehearsals.firstOrNull { it.id == id }
+                        val start = rehearsal?.let {
+                            runCatching {
+                                selectedDate.atTime(LocalTime.parse(it.startTime.take(5))).atZone(zone).toInstant()
+                            }.getOrNull()
+                        }
+                        val end = rehearsal?.endTime?.let { raw ->
+                            runCatching {
+                                selectedDate.atTime(LocalTime.parse(raw.take(5))).atZone(zone).toInstant()
+                            }.getOrNull()
+                        }
+                        if (start != null) {
+                            add(
+                                AvailabilityCommitmentWindow(
+                                    id = id,
+                                    type = type,
+                                    title = title,
+                                    startInclusive = start,
+                                    endExclusive = end?.takeIf { it.isAfter(start) }
+                                )
+                            )
+                        }
+                    }
+
+                    "Event" -> {
+                        val event = myEventOccurrences.firstOrNull { it.id == id } ?: return@forEach
+                        val start = runCatching { Instant.parse(event.startsAt) }.getOrNull()
+                            ?: return@forEach
+                        val end = runCatching { Instant.parse(event.endsAt) }.getOrNull()
+                        add(
+                            AvailabilityCommitmentWindow(
+                                id = id,
+                                type = type,
+                                title = title,
+                                startInclusive = start,
+                                endExclusive = end?.takeIf { it.isAfter(start) }
+                            )
+                        )
+                    }
                 }
             }
-        }.distinctBy { it.first }
+        }
+    }
+
+    val potentialConflicts = remember(commitmentWindows, allSelectedBlocks, leaveRequests, userId) {
+        CommunityAvailabilityInsights.findConflicts(
+            commitments = commitmentWindows,
+            availabilityBlocks = allSelectedBlocks,
+            leaveRequests = leaveRequests,
+            userId = userId
+        )
     }
     val matchingLeaveRequests = leaveRequests.filter { request ->
         val requestZone = runCatching { ZoneId.of(request.timeZone) }.getOrDefault(zone)
         val range = CommunityCalendarRules.inclusiveLocalDateRange(request.startsAt, request.endsAt, requestZone)
         range?.let { selectedDate >= it.first && selectedDate <= it.second } == true
     }
-    val coverageAvailable = blocks.count { it.status == "available" }
-    val coverageBusy = blocks.count { it.status == "busy" }
-    val coverageUnavailable = blocks.count { it.status == "unavailable" }
-    val coverageTentative = blocks.count { it.status == "tentative" }
+    val coverageAvailable = allSelectedBlocks.filter { it.status == "available" }.map { it.userId }.distinct().size
+    val coverageBusy = allSelectedBlocks.filter { it.status == "busy" }.map { it.userId }.distinct().size
+    val coverageUnavailable = allSelectedBlocks.filter { it.status == "unavailable" }.map { it.userId }.distinct().size
+    val coverageTentative = allSelectedBlocks.filter { it.status == "tentative" }.map { it.userId }.distinct().size
+    val coverageRecordedMembers = allSelectedBlocks.map { it.userId }.distinct().size
 
     fun saveBlock() {
         val startTime = if (blockAllDay) LocalTime.MIDNIGHT else runCatching { LocalTime.parse(blockStart) }.getOrNull()
@@ -796,14 +875,14 @@ fun MyAvailabilityScreen(
         item {
             UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Availability coverage", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Text("Availability coverage · selected day", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("$coverageAvailable available", style = MaterialTheme.typography.labelSmall)
                         Text("$coverageBusy busy", style = MaterialTheme.typography.labelSmall)
                         Text("$coverageUnavailable unavailable", style = MaterialTheme.typography.labelSmall)
                         Text("$coverageTentative tentative", style = MaterialTheme.typography.labelSmall)
                     }
-                    Text("${members.size} members · ${blocks.map { it.userId }.distinct().size} with availability recorded this month",
+                    Text("$coverageRecordedMembers of ${members.size} members have availability recorded on $selectedDate",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -811,16 +890,17 @@ fun MyAvailabilityScreen(
         item {
             UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Commitments on this date", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Text("Your commitments on this date", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     if (commitmentsForSelectedDate.isEmpty() && matchingLeaveRequests.isEmpty()) {
                         Text("No services, rehearsals, events or leave requests are scheduled for this day.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (potentialConflicts.isNotEmpty()) {
                         UnityHubInlineFeedback(
-                            message = "Potential conflicts with busy or unavailable time: " +
-                                potentialConflicts.joinToString { it.second } +
-                                ". Review the exact times before confirming assignments.",
+                            message = "Some of your commitments overlap your busy or unavailable time, or an active leave request: " +
+                                potentialConflicts.joinToString { conflict ->
+                                    conflict.title + " (" + conflict.conflictSources.joinToString() + ")"
+                                } + ". Review these before confirming attendance.",
                             tone = UnityHubFeedbackTone.Warning
                         )
                     }
