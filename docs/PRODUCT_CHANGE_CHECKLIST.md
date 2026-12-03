@@ -459,9 +459,11 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Add organization-scoped invalidation for selected page snapshots across all users in that organization; do not invalidate other organizations or unrelated page keys.
 - [x] Invalidate Home and Songs snapshots after song create/update/delete, practice-reference update, and tempo update.
 - [x] Invalidate Home, Services, and Community overview snapshots after service plan and setlist-item mutations.
+- [x] Invalidate Home and Community overview snapshots after service assignment creation, response, and removal.
+- [x] Invalidate Community overview after ministry position create/update/delete and member-position assignment/removal.
 - [x] Invalidate Home church and Community summary snapshots after church profile, service schedule, and announcement mutations.
 - [x] Add a regression test proving organization-wide invalidation removes only the selected page keys and preserves other organizations and unrelated snapshots.
-- [ ] Extend invalidation to service assignments, ministry positions, events/RSVPs, availability/leave requests, and member/profile changes.
+- [ ] Extend invalidation to events/RSVPs, availability/leave requests, and member/profile changes.
 - [ ] Add repository mutation tests with a fake data gateway; current cache tests validate invalidation behavior but not Supabase write outcomes.
 - [ ] Audit every mutation entry point and add explicit tests that a failed write does not invalidate or mutate the cache prematurely.
 
