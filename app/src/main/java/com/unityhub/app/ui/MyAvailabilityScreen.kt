@@ -32,6 +32,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -89,6 +91,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyAvailabilityScreen(
     organizationId: String,
@@ -629,8 +632,13 @@ fun MyAvailabilityScreen(
         leaveDialogOpen = true
     }
 
+    PullToRefreshBox(
+        isRefreshing = loading && blocks.isNotEmpty(),
+        onRefresh = { loadMonth() },
+        modifier = modifier.fillMaxWidth()
+    ) {
     LazyColumn(
-        modifier = modifier,
+        modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1084,6 +1092,7 @@ fun MyAvailabilityScreen(
                 }
             }
         }
+    }
     }
 
     if (availabilityFiltersDialogOpen) {
