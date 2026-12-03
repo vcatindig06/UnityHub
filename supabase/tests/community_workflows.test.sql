@@ -1,5 +1,5 @@
 begin;
-select plan(28);
+select plan(32);
 
 select ok((select relrowsecurity from pg_class where oid='public.church_contacts'::regclass),
   'church contacts have row-level security enabled');
@@ -90,6 +90,15 @@ select ok(exists(select 1 from storage.buckets where id='community-assets' and p
 select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='community_assets_member_read' and cmd='SELECT')
   and exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='community_assets_leader_insert' and cmd='INSERT'),
   'community Storage access is organization-scoped and leader-write restricted');
+
+select ok(not has_function_privilege('authenticated', 'public.enforce_church_event_capacity()', 'EXECUTE'),
+  'authenticated users cannot invoke the event capacity trigger function as an RPC');
+select ok(not has_function_privilege('authenticated', 'public.offer_next_church_event_waitlist_places()', 'EXECUTE'),
+  'authenticated users cannot invoke the event waitlist trigger function as an RPC');
+select ok(not has_function_privilege('anon', 'public.enforce_church_event_capacity()', 'EXECUTE'),
+  'anonymous users cannot invoke the event capacity trigger function');
+select ok(not has_function_privilege('anon', 'public.offer_next_church_event_waitlist_places()', 'EXECUTE'),
+  'anonymous users cannot invoke the event waitlist trigger function');
 
 select * from finish();
 rollback;
