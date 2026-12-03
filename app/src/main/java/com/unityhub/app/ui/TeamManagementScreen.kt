@@ -69,6 +69,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,6 +100,7 @@ import com.unityhub.app.data.TeamDirectoryRules
 import com.unityhub.app.data.TeamManagementRepository
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeamManagementScreen(
     workspace: OrganizationWorkspace,
@@ -207,7 +210,7 @@ fun TeamManagementScreen(
     }
 
     fun refresh() {
-        if (refreshInProgress || saving) return
+        if (!WorkspaceRefreshRules.canStart(refreshInProgress, saving)) return
         refreshInProgress = true
         scope.launch {
             dataLoading = true
@@ -446,9 +449,14 @@ fun TeamManagementScreen(
         )
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
+    PullToRefreshBox(
+        isRefreshing = refreshInProgress,
+        onRefresh = { refresh() },
+        modifier = modifier.fillMaxSize()
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -456,7 +464,7 @@ fun TeamManagementScreen(
                 title = "Members",
                 supportingText = "${members.size} team members",
                 actionLabel = "Refresh",
-                actionEnabled = !dataLoading && !saving,
+                actionEnabled = !dataLoading && !saving && !refreshInProgress,
                 onAction = { refresh() }
             )
         }
@@ -824,7 +832,7 @@ fun TeamManagementScreen(
                 }
             }
         }
-
+        }
     }
 }
 
