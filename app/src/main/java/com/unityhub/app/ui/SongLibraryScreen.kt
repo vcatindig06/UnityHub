@@ -794,21 +794,7 @@ fun SongLibraryScreen(
                     }
                 }
             }
-            item {
-                if (!offlineOnly) {
-                    TextButton(onClick = { reload() }, enabled = !loading && !saving, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (usingOfflineCopy) "Retry online sync" else "Refresh song library")
-                    }
-                } else {
-                    Text(
-                        "Reconnect and refresh your workspace to sync the latest songs.",
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-            }
+            item { Spacer(Modifier.height(12.dp)) }
         }
     }
 }
