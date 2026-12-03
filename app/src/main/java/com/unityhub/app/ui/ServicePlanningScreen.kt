@@ -527,7 +527,7 @@ fun ServicePlanningScreen(
                             Text(
                                 lastSyncedAtMillis?.let { timestamp ->
                                     "Last synced " + java.time.format.DateTimeFormatter
-                                        .ofPattern("MMM d, yyyy · h:mm a", Locale.getDefault())
+                                        .ofPattern("MM-dd-yyyy · hh-mm a", Locale.US)
                                         .withZone(java.time.ZoneId.systemDefault())
                                         .format(java.time.Instant.ofEpochMilli(timestamp))
                                 } ?: "This device has a saved copy of your service plans.",
@@ -1947,7 +1947,7 @@ private fun serviceDateTimeLabel(date: String?, time: String?): String {
     } ?: "Date not set"
     val timeLabel = time?.let {
         runCatching {
-            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
         }.getOrDefault(it.take(5))
     }
     return if (timeLabel == null) dateLabel else "$dateLabel · $timeLabel"
@@ -2075,7 +2075,7 @@ private fun NativeTimePickerField(
     ) {
         Icon(Icons.Default.CalendarMonth, contentDescription = null)
         Text("$label · " + runCatching {
-            LocalTime.parse(value).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            LocalTime.parse(value).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
         }.getOrDefault("Select time"))
     }
 }
