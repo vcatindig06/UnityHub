@@ -3,8 +3,6 @@ import com.unityhub.app.ui.components.UnityHubPrimaryButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.zIndex
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -805,7 +803,6 @@ private fun WorkspaceDashboard(
     onFontScaleChanged: (Float) -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(HOME_TAB_INDEX) }
-    var retainedCoreTabs by rememberSaveable(workspace.organization?.id, userId) { mutableStateOf(listOf(HOME_TAB_INDEX)) }
     var tabHistory by rememberSaveable { mutableStateOf(emptyList<Int>()) }
     var showNotifications by rememberSaveable { mutableStateOf(false) }
     var showTeamManagement by rememberSaveable { mutableStateOf(false) }
@@ -848,17 +845,8 @@ private fun WorkspaceDashboard(
 
     fun navigateToTab(destination: Int) {
         tabHistory = AppBackNavigationRules.recordTabChange(tabHistory, selectedTab, destination)
-        if (destination in listOf(HOME_TAB_INDEX, SONGS_TAB_INDEX, SERVICES_TAB_INDEX)) {
-            retainedCoreTabs = (retainedCoreTabs + destination).distinct()
-        }
         selectedTab = destination
         showCommunityHub = destination == COMMUNITY_TAB_INDEX
-    }
-
-    LaunchedEffect(selectedTab) {
-        if (selectedTab in listOf(HOME_TAB_INDEX, SONGS_TAB_INDEX, SERVICES_TAB_INDEX)) {
-            retainedCoreTabs = (retainedCoreTabs + selectedTab).distinct()
-        }
     }
 
     fun returnFromTeamChat() {
@@ -1319,14 +1307,24 @@ private fun WorkspaceDashboard(
                     showCommunityHub = false
                     requestedServicePlanId = planId
                     serviceNavigationRequestId = null
-       else -> Box(modifier = Modifier.fillMaxSize()) {
-                if (HOME_TAB_INDEX in retainedCoreTabs || selectedTab == HOME_TAB_INDEX) {
-                    val pageSelected = selectedTab == HOME_TAB_INDEX
-                    Box(
-                        modifier = Modifier.fillMaxSize()
-                            .zIndex(if (pageSelected) 1f else 0f)
-                            .graphicsLayer { alpha = if (pageSelected) 1f else 0f }
-                    ) { HomeDashboardScreen(
+                    navigateToTab(SERVICES_TAB_INDEX)
+                },
+                onOpenMyChurch = {
+                    communityFeature = "church"
+                    showCommunityHub = false
+                },
+                onOpenAvailability = {
+                    communityFeature = "availability"
+                    showCommunityHub = false
+                },
+                onOpenEvents = {
+                    communityFeature = "events"
+                    showCommunityHub = false
+                },
+                modifier = Modifier.padding(innerPadding)
+            )
+            else -> when (selectedTab) {
+                HOME_TAB_INDEX -> HomeDashboardScreen(
                     organizationId = organization.id,
                     userId = userId,
                     role = workspace.role,
@@ -1368,15 +1366,8 @@ private fun WorkspaceDashboard(
                         navigateToTab(SONGS_TAB_INDEX)
                     },
                     modifier = Modifier.padding(innerPadding)
-                ) }
-                }
-                if (SONGS_TAB_INDEX in retainedCoreTabs || selectedTab == SONGS_TAB_INDEX) {
-                    val pageSelected = selectedTab == SONGS_TAB_INDEX
-                    Box(
-                        modifier = Modifier.fillMaxSize()
-                            .zIndex(if (pageSelected) 1f else 0f)
-                            .graphicsLayer { alpha = if (pageSelected) 1f else 0f }
-                    ) { SongLibraryScreen(
+                )
+                SONGS_TAB_INDEX -> SongLibraryScreen(
                     organizationId = organization.id,
                     userId = userId,
                     role = workspace.role,
@@ -1384,17 +1375,9 @@ private fun WorkspaceDashboard(
                     onSongEditorRequestHandled = { songEditorRequestId = 0 },
                     openCreateSetlistRequestId = createSetlistRequestId,
                     onCreateSetlistRequestHandled = { createSetlistRequestId = 0 },
-                    pageActive = pageSelected,
                     modifier = Modifier.padding(innerPadding)
-                ) }
-                }
-                if (SERVICES_TAB_INDEX in retainedCoreTabs || selectedTab == SERVICES_TAB_INDEX) {
-                    val pageSelected = selectedTab == SERVICES_TAB_INDEX
-                    Box(
-                        modifier = Modifier.fillMaxSize()
-                            .zIndex(if (pageSelected) 1f else 0f)
-                            .graphicsLayer { alpha = if (pageSelected) 1f else 0f }
-                    ) { ServicePlanningScreen(
+                )
+                SERVICES_TAB_INDEX -> ServicePlanningScreen(
                     organizationId = organization.id,
                     userId = userId,
                     role = workspace.role,
@@ -1410,11 +1393,29 @@ private fun WorkspaceDashboard(
                         requestedRehearsalId = null
                         rehearsalNavigationRequestId = null
                     },
-                    pageActive = pageSelected,
                     modifier = Modifier.padding(innerPadding)
-                ) }
-                }
-            }pace = onRefresh,
+                )
+                else -> HomeDashboardScreen(
+                    organizationId = organization.id,
+                    userId = userId,
+                    role = workspace.role,
+                    memberCount = workspace.members.size,
+                    pendingCount = workspace.pendingRequests.size,
+                    onOpenSongs = { navigateToTab(SONGS_TAB_INDEX) },
+                    onOpenServices = { navigateToTab(SERVICES_TAB_INDEX) },
+                    onOpenServicePlan = { planId ->
+                        requestedServicePlanId = planId
+                        serviceNavigationRequestId = "dashboard-$planId"
+                        navigateToTab(SERVICES_TAB_INDEX)
+                    },
+                    onOpenRehearsal = { rehearsalId ->
+                        requestedRehearsalId = rehearsalId
+                        rehearsalNavigationRequestId = "dashboard-$rehearsalId"
+                        requestedServicePlanId = null
+                        serviceNavigationRequestId = null
+                        navigateToTab(SERVICES_TAB_INDEX)
+                    },
+                    onRefreshWorkspace = onRefresh,
                     onOpenTeam = {
                         showCommunityHub = false
                         showTeamManagement = true
