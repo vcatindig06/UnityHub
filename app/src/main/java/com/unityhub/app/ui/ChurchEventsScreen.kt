@@ -1092,7 +1092,7 @@ fun ChurchEventsScreen(
     }
 }
 
-private fun expandChurchEventOccurrences(
+internal fun expandChurchEventOccurrences(
     events: List<ChurchEventDto>,
     windowStart: LocalDate,
     windowEnd: LocalDate,
