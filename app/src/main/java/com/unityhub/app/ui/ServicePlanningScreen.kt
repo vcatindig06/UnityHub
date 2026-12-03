@@ -59,6 +59,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -109,6 +111,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServicePlanningScreen(
     organizationId: String,
@@ -457,7 +460,12 @@ fun ServicePlanningScreen(
         )
     }
 
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = loading && plans.isNotEmpty(),
+        onRefresh = { reload() },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
