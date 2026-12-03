@@ -725,7 +725,7 @@ fun ChurchEventsScreen(
                                 }
                             }
                         }
-                        Text("Selected · ${selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))}",
+                        Text("Selected · ${selectedDate.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))}",
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                     }
                 }
@@ -1143,6 +1143,6 @@ internal fun expandChurchEventOccurrences(
 private fun formatEventDate(value: String, zone: ZoneId, displayTimeZone: String): String =
     runCatching {
         java.time.Instant.parse(value).atZone(zone)
-            .format(DateTimeFormatter.ofPattern("EEE, MMM d · h:mm a", Locale.getDefault())) +
+            .format(DateTimeFormatter.ofPattern("MM-dd-yyyy · hh-mm a", Locale.US)) +
             " · " + displayTimeZone
     }.getOrDefault(value)
