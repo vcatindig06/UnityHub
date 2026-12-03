@@ -276,6 +276,7 @@ fun SongPracticeModeDialog(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
+            Box(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -570,6 +571,7 @@ fun SongPracticeModeDialog(
                                         metronomeRunning = false
                                         metronomeBeat = 0
                                         toneGenerator?.stopTone()
+                                        downbeatToneGenerator?.stopTone()
                                     } else if (tappedBpm in 20..300 && toneGenerator != null) {
                                         metronomeBeat = 0
                                         metronomeRunning = true
@@ -597,22 +599,22 @@ fun SongPracticeModeDialog(
                         ) UnityHubFeedbackTone.Error else UnityHubFeedbackTone.Success
                     )
                 }                }
-                if (!practiceEntryReady) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CircularProgressIndicator()
-                            Text("Preparing practice mode", style = MaterialTheme.typography.bodyMedium)
-                        }
+            }
+            if (!practiceEntryReady) {
+                Box(
+                    modifier = Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator()
+                        Text("Preparing practice mode", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
-
             }
         }
     }
+}
 }
 
 @Composable
