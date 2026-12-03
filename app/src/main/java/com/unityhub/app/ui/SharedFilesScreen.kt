@@ -73,8 +73,10 @@ import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.ChatFileRepository
 import com.unityhub.app.data.ChatSharedFileDto
 import com.unityhub.app.data.ServiceAssignmentRepository
-import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.SharedFileCategory
+import com.unityhub.app.data.SharedFilesPageCacheRules
+import com.unityhub.app.data.SharedFilesPageSnapshot
+import com.unityhub.app.data.WorkspacePageMemoryCache
 import com.unityhub.app.data.SharedFileLibraryRules
 import com.unityhub.app.data.SharedFilePreviewRules
 import com.unityhub.app.data.TeamAccessRules
@@ -99,11 +101,23 @@ fun SharedFilesScreen(
     val fileRepository = remember { ChatFileRepository(SupabaseClientProvider.client) }
     val memberRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
 
-    var files by remember(organizationId) { mutableStateOf<List<ChatSharedFileDto>>(emptyList()) }
-    var membersByUserId by remember(organizationId) {
-        mutableStateOf<Map<String, ServiceMemberOption>>(emptyMap())
+    val initialSnapshot = remember(userId, organizationId) {
+        WorkspacePageMemoryCache.read(
+            userId = userId,
+            organizationId = organizationId,
+            pageKey = SharedFilesPageCacheRules.PAGE_KEY,
+            type = SharedFilesPageSnapshot::class.java
+        )
     }
-    var loading by remember(organizationId) { mutableStateOf(true) }
+    var files by remember(userId, organizationId) {
+        mutableStateOf(initialSnapshot?.files.orEmpty())
+    }
+    var uploaderNames by remember(userId, organizationId) {
+        mutableStateOf(initialSnapshot?.uploaderNames.orEmpty())
+    }
+    var loading by remember(userId, organizationId) {
+        mutableStateOf(initialSnapshot == null)
+    }
     var refreshing by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
@@ -129,9 +143,6 @@ fun SharedFilesScreen(
     var deletingFileId by remember { mutableStateOf<String?>(null) }
     var openingFileId by remember { mutableStateOf<String?>(null) }
     var statusMessage by remember { mutableStateOf("") }
-    val uploaderNames = remember(membersByUserId) {
-        membersByUserId.mapValues { (_, member) -> member.displayName }
-    }
     val visibleFiles = remember(files, searchQuery, selectedCategory, sortOrder, uploaderNames) {
         SharedFileLibraryRules.filterAndSort(
             files = files,
@@ -148,6 +159,32 @@ fun SharedFilesScreen(
         SharedFileLibraryRules.SORT_NAME to "Name A–Z"
     )
 
+    suspend fun loadSnapshotFromServer(): SharedFilesPageSnapshot {
+        val loadedFiles = fileRepository.loadSharedFiles(organizationId)
+        val members = memberRepository.loadTeamMembers(organizationId)
+        return SharedFilesPageCacheRules.createSnapshot(
+            organizationId = organizationId,
+            files = loadedFiles,
+            uploaderNames = members.associate { it.userId to it.displayName }
+        )
+    }
+
+    fun applySnapshot(snapshot: SharedFilesPageSnapshot) {
+        val safeSnapshot = SharedFilesPageCacheRules.createSnapshot(
+            organizationId = organizationId,
+            files = snapshot.files,
+            uploaderNames = snapshot.uploaderNames
+        )
+        files = safeSnapshot.files
+        uploaderNames = safeSnapshot.uploaderNames
+        WorkspacePageMemoryCache.write(
+            userId = userId,
+            organizationId = organizationId,
+            pageKey = SharedFilesPageCacheRules.PAGE_KEY,
+            value = safeSnapshot
+        )
+    }
+
     fun refresh(showIndicator: Boolean = false) {
         scope.launch {
             refreshing = showIndicator
@@ -155,10 +192,7 @@ fun SharedFilesScreen(
             errorMessage = ""
             statusMessage = ""
             try {
-                val loadedFiles = fileRepository.loadSharedFiles(organizationId)
-                val members = memberRepository.loadTeamMembers(organizationId)
-                files = loadedFiles
-                membersByUserId = members.associateBy { it.userId }
+                applySnapshot(loadSnapshotFromServer())
             } catch (error: Exception) {
                 errorMessage = error.message ?: "Shared files could not be loaded. Try again."
             } finally {
@@ -185,7 +219,10 @@ fun SharedFilesScreen(
                     uploaderId = userId,
                     category = category
                 )
-                files = fileRepository.loadSharedFiles(organizationId)
+                WorkspacePageMemoryCache.invalidate(
+                    userId, organizationId, SharedFilesPageCacheRules.PAGE_KEY
+                )
+                applySnapshot(loadSnapshotFromServer())
                 selectedCategory = category.key
                 searchQuery = ""
                 sortOrder = SharedFileLibraryRules.SORT_NEWEST
@@ -241,7 +278,10 @@ fun SharedFilesScreen(
                     fileName = editFileName,
                     category = SharedFileCategory.fromKey(editCategory)
                 )
-                files = fileRepository.loadSharedFiles(organizationId)
+                WorkspacePageMemoryCache.invalidate(
+                    userId, organizationId, SharedFilesPageCacheRules.PAGE_KEY
+                )
+                applySnapshot(loadSnapshotFromServer())
                 selectedCategory = editCategory
                 searchQuery = ""
                 editingFile = null
@@ -266,7 +306,10 @@ fun SharedFilesScreen(
                     fileId = file.id,
                     storagePath = file.storagePath
                 )
-                files = fileRepository.loadSharedFiles(organizationId)
+                WorkspacePageMemoryCache.invalidate(
+                    userId, organizationId, SharedFilesPageCacheRules.PAGE_KEY
+                )
+                applySnapshot(loadSnapshotFromServer())
                 pendingDelete = null
                 statusMessage = "File deleted."
             } catch (error: Exception) {
@@ -283,8 +326,9 @@ fun SharedFilesScreen(
         if (uri != null) upload(uri, SharedFileCategory.fromKey(uploadCategory))
     }
 
-    LaunchedEffect(organizationId) {
-        refresh()
+    LaunchedEffect(userId, organizationId) {
+        if (initialSnapshot == null) refresh()
+        else loading = false
     }
 
     PullToRefreshBox(
@@ -494,7 +538,7 @@ fun SharedFilesScreen(
                     ) {
                         UnityHubListItem(
                             title = file.fileName,
-                            subtitle = "${SharedFileCategory.fromKey(file.category).label} · ${formatSharedFileSize(file.fileSize)} · ${membersByUserId[file.uploaderId]?.displayName ?: "Team member"}",
+                            subtitle = "${SharedFileCategory.fromKey(file.category).label} · ${formatSharedFileSize(file.fileSize)} · ${uploaderNames[file.uploaderId] ?: "Team member"}",
                             onClick = { openFile(file) },
                             leadingContent = {
                                 Box(

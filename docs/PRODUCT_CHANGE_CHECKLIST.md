@@ -442,7 +442,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Hydrate Songs and Services library lists from fresh memory snapshots when screens are recreated.
 - [x] Bypass warm snapshots on explicit pull-to-refresh and normal mutation reload paths; successful refreshes write the new data back to cache.
 - [~] Add cache invalidation for every cross-screen mutation (church schedules/announcements, events/RSVPs, services/assignments, and songs) so affected summaries update immediately instead of waiting for the TTL or a manual refresh.
-- [ ] Extend scoped snapshots to My Church, My Availability, Events, Shared Files, Member Profile, Notifications, Chat, and secondary feature pages.
+- [~] Extend scoped snapshots to My Church, My Availability, Events, Shared Files, Member Profile, Notifications, Chat, and secondary feature pages. M29 adds a short-lived Shared Files metadata snapshot; sensitive member activity, notifications, chat, signed URLs, and file bytes remain live-loaded.
 - [x] Preserve `rememberSaveable`-backed scroll position, selected filters, and form drafts on workspace destination switches with a bounded `SaveableStateHolder`; screens remain demand-composed rather than permanently mounted.
 - [ ] Add navigation instrumentation and physical-device measurements for cold launch, first page open, repeat tab open, cache hit/miss, memory use, and account/workspace switching.
 - [ ] Verify cache behavior after sign-out, user switch, organization switch, role change, offline transitions, and background/foreground lifecycle.

@@ -188,6 +188,7 @@ class OrganizationRepository(
                     WorkspacePageMemoryCache.invalidateOrganizationPages(
                         organizationId, "community-overview"
                     )
+                    SharedFilesPageCacheInvalidator.organizationAccessChanged(organizationId)
                 }
             }
         )
