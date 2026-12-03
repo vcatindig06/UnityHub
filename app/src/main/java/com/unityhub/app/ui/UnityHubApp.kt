@@ -86,6 +86,7 @@ import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.data.WorkspacePageMemoryCache
 import com.unityhub.app.data.CommunityEventsCache
 import com.unityhub.app.data.CommunityAvailabilityCache
+import com.unityhub.app.data.CommunityCacheLifecycleRules
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.sync.OfflineSyncScheduler
 import com.unityhub.app.push.UnityHubPushNavigation
@@ -216,7 +217,7 @@ fun UnityHubApp(
             WorkspacePageMemoryCache.clearAll()
         }
         cachedWorkspaceRole = activeRole
-        if (cachedWorkspaceOrganizationId != null && cachedWorkspaceOrganizationId != activeOrganizationId) {
+        if (CommunityCacheLifecycleRules.shouldClearForWorkspaceChange(cachedWorkspaceOrganizationId, activeOrganizationId)) {
             clearLocalCommunitySnapshots()
         }
         cachedWorkspaceOrganizationId = activeOrganizationId
