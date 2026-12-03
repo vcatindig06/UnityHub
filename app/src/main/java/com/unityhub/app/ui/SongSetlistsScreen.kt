@@ -408,16 +408,24 @@ fun SongSetlistsScreen(
             )
         } else if (selectedSetlist == null) {
             if (setlists.isEmpty()) {
-                UnityHubEmptyState(
-                    title = "No setlists yet",
-                    description = if (canManage) {
-                        "Create a setlist and choose at least two songs from your team library."
-                    } else {
-                        "Your team’s saved song collections will appear here."
-                    },
-                    actionLabel = if (canManage) "Create setlist" else null,
-                    onAction = if (canManage) ::openCreateDialog else null
-                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        UnityHubEmptyState(
+                            title = "No setlists yet",
+                            description = if (canManage) {
+                                "Create a setlist and choose at least two songs from your team library."
+                            } else {
+                                "Your team’s saved song collections will appear here."
+                            },
+                            actionLabel = if (canManage) "Create setlist" else null,
+                            onAction = if (canManage) ::openCreateDialog else null
+                        )
+                    }
+                }
             } else {
                 LazyColumn(
                     flingBehavior = unityHubSmoothFlingBehavior(),
