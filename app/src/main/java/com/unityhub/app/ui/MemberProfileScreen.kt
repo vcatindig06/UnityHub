@@ -346,7 +346,6 @@ private fun MemberRehearsalActivityCard(activity: MemberRehearsalActivity) {
         }
     }
     }
-}
 
 private fun memberRoleLabel(role: String): String = when (role) {
     "admin" -> "Administrator"
