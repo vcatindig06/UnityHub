@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -199,11 +200,15 @@ fun AppUpdateController() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Version ${release.versionName} is ready for your device.")
-                    if (release.summary.isNotBlank()) {
-                        Text(release.summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    release.changes.forEach { change ->
-                        Text("• $change", style = MaterialTheme.typography.bodySmall)
+                    val releaseOneLiner = release.oneLineSummary()
+                    if (releaseOneLiner.isNotBlank()) {
+                        Text(
+                            releaseOneLiner,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     if (downloading) {
                         LinearProgressIndicator(
@@ -288,11 +293,14 @@ fun AppUpdateController() {
                     items(newReleases, key = { it.versionCode }) { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Version ${item.versionName}", fontWeight = FontWeight.SemiBold)
-                            if (item.summary.isNotBlank()) {
-                                Text(item.summary, style = MaterialTheme.typography.bodyMedium)
-                            }
-                            item.changes.forEach { change ->
-                                Text("• $change", style = MaterialTheme.typography.bodySmall)
+                            val oneLiner = item.oneLineSummary()
+                            if (oneLiner.isNotBlank()) {
+                                Text(
+                                    oneLiner,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -312,3 +320,11 @@ fun AppUpdateController() {
         )
     }
 }
+
+
+private fun AppUpdateRelease.oneLineSummary(): String =
+    (listOf(summary) + changes)
+        .map { it.replace(Regex("\\s+"), " ").trim() }
+        .filter(String::isNotBlank)
+        .distinct()
+        .joinToString(" · ")
