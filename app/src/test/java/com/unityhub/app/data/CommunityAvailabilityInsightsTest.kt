@@ -143,7 +143,7 @@ class CommunityAvailabilityInsightsTest {
             type = "Service",
             title = "Test commitment",
             startInclusive = java.time.Instant.parse(start),
-            endExclusive = end?.let(java.time.Instant::parse)
+            endExclusive = end?.let { java.time.Instant.parse(it) }
         )
 
     private fun block(
