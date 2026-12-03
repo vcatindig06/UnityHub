@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.FilterChip
@@ -137,6 +138,7 @@ fun MyChurchScreen(
     var youtube by rememberSaveable(organizationId) { mutableStateOf("") }
     var memberSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     var memberRoleFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var memberFiltersDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
     var contactDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
     var editingContact by remember { mutableStateOf<ChurchContactDto?>(null) }
     var contactName by rememberSaveable { mutableStateOf("") }
@@ -738,18 +740,9 @@ fun MyChurchScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TextButton(onClick = onOpenMembers) { Text("Manage") }
-                        }
-                        OutlinedTextField(
-                            value = memberSearch,
-                            onValueChange = { memberSearch = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Search members") },
-                            singleLine = true
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = memberRoleFilter == "all", onClick = { memberRoleFilter = "all" }, label = { Text("All") })
-                            FilterChip(selected = memberRoleFilter == "leaders", onClick = { memberRoleFilter = "leaders" }, label = { Text("Leaders") })
-                            FilterChip(selected = memberRoleFilter == "members", onClick = { memberRoleFilter = "members" }, label = { Text("Members") })
+                            IconButton(onClick = { memberFiltersDialogOpen = true }) {
+                                Icon(Icons.Default.FilterList, contentDescription = "Member filters")
+                            }
                         }
                         val visibleMembers = members.filter { member ->
                             val roleMatches = when (memberRoleFilter) {
@@ -1092,6 +1085,47 @@ fun MyChurchScreen(
                 }
             },
             dismissButton = { TextButton(onClick = { announcementDialogOpen = false }, enabled = !saving && !uploadingMedia) { Text("Cancel") } }
+        )
+    }
+    if (memberFiltersDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { memberFiltersDialogOpen = false },
+            title = { Text("Member filters") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = memberSearch,
+                        onValueChange = { memberSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Search members") },
+                        singleLine = true
+                    )
+                    listOf("all", "leaders", "members").forEach { roleFilter ->
+                        FilterChip(
+                            selected = memberRoleFilter == roleFilter,
+                            onClick = { memberRoleFilter = roleFilter },
+                            label = {
+                                Text(
+                                    when (roleFilter) {
+                                        "all" -> "All members"
+                                        "leaders" -> "Leaders"
+                                        else -> "Members"
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { memberFiltersDialogOpen = false }) { Text("Done") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    memberSearch = ""
+                    memberRoleFilter = "all"
+                }) { Text("Clear") }
+            }
         )
     }
 }
