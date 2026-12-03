@@ -1846,7 +1846,7 @@ private fun NativeTimePickerField(
     ) {
         Icon(Icons.Default.CalendarMonth, contentDescription = null)
         Text("$label · " + runCatching {
-            LocalTime.parse(value).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            LocalTime.parse(value).format(java.time.format.DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
         }.getOrDefault("Select time"))
     }
 }
