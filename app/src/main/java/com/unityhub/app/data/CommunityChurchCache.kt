@@ -73,6 +73,11 @@ class CommunityChurchCache(context: Context) {
         }
     }
 
+    /** Remove all locally retained church information on sign-out or workspace change. */
+    fun clearAll() {
+        preferences.edit().clear().apply()
+    }
+
     fun saveScoped(userId: String, organizationId: String, snapshot: CommunityChurchSnapshot) {
         save(userId, organizationId, snapshot)
         val key = key(userId, organizationId)
