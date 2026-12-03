@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(20);
 
 insert into auth.users(id) values
  ('00000000-0000-0000-0000-000000000001'),
