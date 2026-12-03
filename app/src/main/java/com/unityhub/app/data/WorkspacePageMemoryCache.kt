@@ -106,6 +106,19 @@ object WorkspacePageMemoryCache {
         }
     }
 
+    /** Invalidate selected shared page snapshots for an organization across all cached users. */
+    @Synchronized
+    fun invalidateOrganizationPages(organizationId: String, vararg pageKeys: String) {
+        if (organizationId.isBlank() || pageKeys.isEmpty()) return
+        val keys = pageKeys.filter(String::isNotBlank).toSet()
+        if (keys.isEmpty()) return
+        val iterator = entries.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next().value
+            if (entry.organizationId == organizationId && entry.pageKey in keys) iterator.remove()
+        }
+    }
+
     @Synchronized
     fun clearUser(userId: String) {
         if (userId.isBlank()) return

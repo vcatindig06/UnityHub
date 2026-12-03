@@ -450,3 +450,21 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 **Delivery gate:** no eager mounting of every screen and no stable release. Keep audio/media, chat subscriptions, availability/leave details, and permission-sensitive screens demand-loaded. M24's memory cache is a fast re-entry layer, not persistent storage or a replacement for server authorization.
 
+
+
+### M25 — Cross-screen cache consistency (2026-12-03)
+
+**Implemented on the milestone branch; Android unit/build and emulator validation are required before merge.**
+
+- [x] Add organization-scoped invalidation for selected page snapshots across all users in that organization; do not invalidate other organizations or unrelated page keys.
+- [x] Invalidate Home and Songs snapshots after song create/update/delete, practice-reference update, and tempo update.
+- [x] Invalidate Home, Services, and Community overview snapshots after service plan and setlist-item mutations.
+- [x] Invalidate Home and Community overview snapshots after service assignment creation, response, and removal.
+- [x] Invalidate Community overview after ministry position create/update/delete and member-position assignment/removal.
+- [x] Invalidate Home church and Community summary snapshots after church profile, service schedule, and announcement mutations.
+- [x] Add a regression test proving organization-wide invalidation removes only the selected page keys and preserves other organizations and unrelated snapshots.
+- [ ] Extend invalidation to events/RSVPs, availability/leave requests, and member/profile changes.
+- [ ] Add repository mutation tests with a fake data gateway; current cache tests validate invalidation behavior but not Supabase write outcomes.
+- [ ] Audit every mutation entry point and add explicit tests that a failed write does not invalidate or mutate the cache prematurely.
+
+**Delivery gate:** this milestone only makes existing Home/Community/Songs/Services snapshots consistent with the repository writes covered above. Events, availability, announcements, member data and other secondary screens remain demand-loaded; no release or stable update publication is authorized.

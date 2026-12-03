@@ -407,6 +407,9 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 filter { eq("organization_id", organizationId) }
             }
         }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "home-church", "community-overview"
+        )
     }
 
     suspend fun loadServiceSchedules(organizationId: String): List<ChurchServiceScheduleDto> =
@@ -514,6 +517,9 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 filter { eq("id", scheduleId); eq("organization_id", organizationId) }
             }
         }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "home-church", "home-services", "community-overview"
+        )
     }
 
     suspend fun deleteServiceSchedule(organizationId: String, scheduleId: String) {
@@ -523,6 +529,9 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         }) {
             filter { eq("id", scheduleId); eq("organization_id", organizationId) }
         }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "home-church", "home-services", "community-overview"
+        )
     }
 
     suspend fun saveAnnouncement(
@@ -565,6 +574,9 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 filter { eq("id", announcementId); eq("organization_id", organizationId) }
             }
         }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "home-church", "community-overview"
+        )
     }
 
     suspend fun loadAvailabilityBlocks(

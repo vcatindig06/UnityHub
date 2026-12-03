@@ -238,6 +238,9 @@ class ServiceAssignmentRepository(private val client: SupabaseClient) {
                 assignedBy = assignedBy
             )
         )
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "home-services", "community-overview"
+        )
     }
 
     suspend fun respond(
@@ -266,9 +269,15 @@ class ServiceAssignmentRepository(private val client: SupabaseClient) {
                 eq("member_id", memberId)
             }
         }.decodeList<ServiceAssignmentDto>()
-        return updated.any {
+        val saved = updated.any {
             it.responseStatus == response && it.responseNote == normalizedNote
         }
+        if (saved) {
+            WorkspacePageMemoryCache.invalidateOrganizationPages(
+                organizationId, "home-services", "community-overview"
+            )
+        }
+        return saved
     }
 
     suspend fun removeAssignment(assignmentId: String, organizationId: String) {
@@ -278,5 +287,8 @@ class ServiceAssignmentRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
             }
         }
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "home-services", "community-overview"
+        )
     }
 }
