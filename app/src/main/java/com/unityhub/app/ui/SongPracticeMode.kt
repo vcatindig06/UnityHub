@@ -615,7 +615,6 @@ fun SongPracticeModeDialog(
         }
     }
 }
-}
 
 @Composable
 private fun ReferenceAudioPlayer(url: String, modifier: Modifier = Modifier) {
