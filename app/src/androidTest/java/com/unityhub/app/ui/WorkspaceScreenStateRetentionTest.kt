@@ -41,6 +41,61 @@ class WorkspaceScreenStateRetentionTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun switchingAccountWorkspaceOrRoleClearsThePreviousScopeDraft() {
+        composeRule.setContent {
+            MaterialTheme {
+                var userScope by remember {
+                    mutableStateOf(WorkspaceScreenStateRules.scopeKey("user-a", "church-a", "admin"))
+                }
+                val stateHolder = rememberSaveableStateHolder()
+                ClearStaleWorkspaceScreenStateOnScopeChange(stateHolder, userScope)
+
+                Column(Modifier.fillMaxSize()) {
+                    Button(
+                        onClick = {
+                            userScope = if (userScope.contains("user-a")) {
+                                WorkspaceScreenStateRules.scopeKey("user-b", "church-a", "admin")
+                            } else {
+                                WorkspaceScreenStateRules.scopeKey("user-a", "church-a", "admin")
+                            }
+                        }
+                    ) { Text("Switch identity") }
+
+                    Button(
+                        onClick = { removeWorkspaceScreenStatesForScope(stateHolder, userScope) }
+                    ) { Text("Sign out and clear") }
+
+                    WorkspaceScreenStateProvider(
+                        stateHolder,
+                        WorkspaceScreenStateRules.stateKey(userScope, WorkspaceScreenStateRules.HOME)
+                    ) {
+                        var draft by rememberSaveable { mutableStateOf("") }
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            modifier = Modifier.testTag("identity-draft"),
+                            label = { Text("Private draft") }
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("identity-draft").performTextInput("private leave note")
+        composeRule.onNodeWithText("Switch identity").performClick()
+        composeRule.onNodeWithTag("identity-draft").assertTextEquals("")
+        composeRule.onNodeWithTag("identity-draft").performTextInput("new member draft")
+        composeRule.onNodeWithText("Switch identity").performClick()
+        composeRule.onNodeWithTag("identity-draft").assertTextEquals("")
+
+        composeRule.onNodeWithTag("identity-draft").performTextInput("sign-out draft")
+        composeRule.onNodeWithText("Sign out and clear").performClick()
+        composeRule.onNodeWithText("Switch identity").performClick()
+        composeRule.onNodeWithText("Switch identity").performClick()
+        composeRule.onNodeWithTag("identity-draft").assertTextEquals("")
+    }
+
+    @Test
     fun searchDraftAndLazyListPositionSurviveWhenTabLeavesComposition() {
         composeRule.setContent {
             MaterialTheme {
