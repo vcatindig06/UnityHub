@@ -108,12 +108,14 @@ fun MyChurchScreen(
     val context = LocalContext.current
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
     val managementRepository = remember { TeamManagementRepository(SupabaseClientProvider.client) }
-    val assetRepository = remember { CommunityAssetRepository(SupabaseClientProvider.client) }
     val churchCache = remember(context) { CommunityChurchCache(context) }
     val mutationCacheInvalidator = remember(churchCache) {
         CommunityMutationCacheInvalidator(
             invalidateChurchSnapshots = churchCache::invalidateOrganization
         )
+    }
+    val assetRepository = remember(mutationCacheInvalidator) {
+        CommunityAssetRepository(SupabaseClientProvider.client, mutationCacheInvalidator)
     }
     val repository = remember(mutationCacheInvalidator) {
         CommunityFeatureRepository(SupabaseClientProvider.client, mutationCacheInvalidator)
