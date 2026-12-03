@@ -1065,7 +1065,7 @@ private fun importedFileTitle(uri: Uri): String {
 
 
 private fun formatOfflineSyncTime(timestamp: Long): String {
-    val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a", java.util.Locale.getDefault())
+    val formatter = DateTimeFormatter.ofPattern("MM-dd-yyyy · hh-mm a", java.util.Locale.US)
         .withZone(ZoneId.systemDefault())
     return "Last synced ${formatter.format(Instant.ofEpochMilli(timestamp))}"
 }
