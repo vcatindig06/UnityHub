@@ -798,6 +798,8 @@ fun SongLibraryScreen(
     }
 }
 
+}
+
 @Composable
 private fun SongEditor(
     modifier: Modifier = Modifier,
@@ -1034,7 +1036,6 @@ private fun SongEditor(
         item(key = "song-editor-item-9") { Spacer(Modifier.height(16.dp)) }
     }
     }
-}
 }
 
 private fun readLimitedText(input: InputStream): String {
