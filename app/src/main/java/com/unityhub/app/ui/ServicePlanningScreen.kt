@@ -254,6 +254,10 @@ fun ServicePlanningScreen(
                 }
                 hasLoadedPlans = true
                 if (!offlineOnly && !usingOfflineCopy && error.isBlank()) {
+                    if (force) {
+                        WorkspacePageMemoryCache.invalidate(userId, organizationId, "home-services")
+                        WorkspacePageMemoryCache.invalidate(userId, organizationId, "community-overview")
+                    }
                     WorkspacePageMemoryCache.write(
                         userId, organizationId, SERVICE_PLANNING_PAGE_CACHE_KEY,
                         ServicePlanningPageSnapshot(plans.toList(), lastSyncedAtMillis)
