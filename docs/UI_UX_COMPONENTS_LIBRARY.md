@@ -431,3 +431,47 @@ The roadmap splash is based on the AndroidX SplashScreen API, with restrained br
 - **Fresh manifest check:** bypass stale manifest cache on each explicit check and on app-start check; immutable versioned APK paths may remain CDN-cached.
 - **Safe install:** validate size, SHA-256, package, version, and signing certificate before handing the APK to Android. Keep the standard Android install confirmation.
 - **First install boundary:** users on the stable channel must sideload one signed test APK before the installed app can check the separate test bucket; subsequent preview updates install through the in-app flow.
+
+---
+
+## 27. Practice, Chat, and cross-app interaction refinements (2026-12-03)
+
+These rules extend the shared component library for the M23 implementation. They preserve the existing UnityHub visual identity and reuse existing Compose Material 3 and UnityHub component primitives.
+
+### Songs / Practice Mode
+- **Practice entry state:** render a restrained, branded loading overlay while the practice surface reaches its first usable frame. Do not hold the user on an artificial timer; remove the overlay when the UI is ready.
+- **Dedicated practice chart navigation:** a section chip requests scroll-to-line inside the Practice Mode chart. It must not close Practice Mode, mutate the library chart's scroll position, or route back to the source song screen.
+- **Sticky practice control header:** keep the performance settings, reference MP3 player, YouTube player, and edit/save actions in one top control surface. The chart below owns its own vertical scroll region.
+- **Collapse behavior:** collapse the header's visible height and clip its content, but do not remove the player composables from composition. Hiding controls must not dispose a playing MediaPlayer or WebView. Test lifecycle/background transitions separately.
+- **Metronome accent:** distinguish beat one with a stronger timbre/level than subsequent beats, and reflect the beat count visually. The downbeat should be unmistakable but never clip or startle at normal device volume.
+- **Timing integrity:** a louder ToneGenerator click is an audible-accent improvement, not a precision timing guarantee. For tight timing, evaluate AudioTrack low-latency output with native sink sample rate, pre-generated click buffers, bounded writes, underrun monitoring, and physical-device latency measurement. Gracefully fall back on unsupported devices.
+
+### Chat
+- **Quick reaction tray:** default hidden. A long press on one specific message reveals the tray anchored to that message; dismiss after selection, an ordinary tap, or an outside interaction. Do not render the tray persistently under every message.
+- **Default reaction set:** use ❤️ 😂 😮 😢 😡 👍, matching the familiar Love/Laugh/Wow/Sad/Angry/Like set. Keep the full picker available for other Unicode emoji.
+- **Swipe-to-reply:** the target message bubble follows the user's finger with a bounded horizontal translation. On release, cross the reply threshold to quote the message; animate the bubble back with a short spring. Cancel and reset on gesture cancellation. Do not block vertical list scrolling.
+- **Accessible reply path:** preserve a menu/button reply action so swipe is never the only way to reply.
+- **Expanding composer:** grow naturally from one to several lines with a short size transition, preserve multiline keyboard behavior, and place a send-icon button beside the input. Keep voice, file, image, and editing states mutually consistent.
+
+### Filters and refresh
+- **Filter icon pattern:** show a single filter icon in the screen toolbar. Place all filter dimensions, search, selected values, and Clear/Done actions in a compact dialog or bottom sheet. Do not leave a horizontal row of filter chips visible in the page body.
+- **Active-filter state:** indicate when filters are active (badge or selected icon treatment) and support one-tap Clear All; preserve role-based filter availability.
+- **Pull-to-refresh:** use Material 3 PullToRefreshBox around the screen's primary scroll container. Wire the gesture to the existing refresh action, retain initial loading and error states, and never duplicate refresh requests.
+- **No redundant refresh icon:** remove a manual refresh action only after verifying pull-to-refresh is reachable and accessible. Keep an explicit retry action in an error state.
+
+### Compact content and dates
+- **Notification row:** combine title and supporting message into one line with ellipsis; preserve the timestamp and existing navigation/action affordances.
+- **What's New:** render one concise line per release in both Account → About and the startup update dialog. Keep the version identifier separate and preserve the update/install workflow.
+- **About metadata:** show only App version and Build number under app details; keep update controls and legal links in their existing functional sections.
+- **Date/time tokens:** target MM-DD-YYYY for dates and hh-mm AM/PM for 12-hour times, with leading zeroes and a space before AM/PM. Format instants in the explicitly selected workspace timezone or the device timezone by screen contract; never treat UTC text as a local time without conversion.
+- **Content minimization:** remove repeated onboarding hints, explanatory paragraphs, and decorative placeholder labels. Retain essential privacy disclosures, accessibility labels, legal notices, permission explanations, validation, and error recovery copy.
+
+### Page warm-state and preload architecture
+- **Keep core pages warm after first entry:** prefer a bounded, identity-scoped cache for fetched models and stable state for scroll/filter/selection, keyed by user ID and organization ID. A previously visited Home/Songs/Services/Community page should return without repeating its full initial data request when its cache is still valid.
+- **Avoid eager mounting everything:** mounting every page at launch can trigger parallel network loads, duplicate realtime subscriptions, permission prompts, media players, and excessive memory use. Preload only lightweight, permission-safe resources; instantiate heavyweight feature screens on demand and retain their data/state afterwards.
+- **Cache invalidation:** clear sensitive caches and page state on sign-out, account switch, organization switch, access-role change, or expired/stale data. Never reuse one user's private availability, leave details, or chat data for another identity.
+- **Lifecycle correctness:** stop audio/recorders and detach WebViews when the owning feature truly leaves the app lifecycle; hiding a tab is distinct from destroying the player and must be deliberate.
+- **Verification:** measure cold launch, first tab open, repeat tab switch, memory use, realtime subscriptions, and identity switching on physical low-memory and mid-range devices.
+
+**Adoption status:** M23 introduces the first versions of these patterns in the affected screens. Repository-wide adoption, page-warm-state architecture, device validation, and final metronome timing remain explicit roadmap items, not completed capabilities.
+
