@@ -22,7 +22,7 @@ class CommunityEventMutationCoordinatorTest {
         coordinator.updateStatus("org-1", "event-7", "published")
 
         assertEquals(listOf(Triple("org-1", "event-7", "published")), gateway.calls)
-        assertEquals(listOf("write-started", "write-committed"), trace)
+        assertEquals(listOf("write-started", "write-finished"), trace)
         assertEquals(listOf("org-1"), invalidatedOrganizations)
     }
 
@@ -45,6 +45,31 @@ class CommunityEventMutationCoordinatorTest {
         assertTrue(failure is IllegalStateException)
         assertEquals("write rejected", failure?.message)
         assertEquals(listOf("write-started"), trace)
+        assertTrue(invalidatedOrganizations.isEmpty())
+    }
+
+    @Test
+    fun zeroRowStatusWriteIsRejectedAndDoesNotInvalidateSnapshots() = runBlocking {
+        val trace = mutableListOf<String>()
+        val invalidatedOrganizations = mutableListOf<String>()
+        val coordinator = CommunityEventMutationCoordinator(
+            gateway = FakeEventStatusGateway(
+                trace = trace,
+                shouldFail = false,
+                affectedRows = 0
+            ),
+            cacheInvalidator = CommunityMutationCacheInvalidator(
+                invalidateEventSnapshots = invalidatedOrganizations::add
+            )
+        )
+
+        val failure = runCatching {
+            coordinator.updateStatus("org-1", "event-7", "published")
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("could not be updated"))
+        assertEquals(listOf("write-started", "write-finished"), trace)
         assertTrue(invalidatedOrganizations.isEmpty())
     }
 
@@ -87,15 +112,17 @@ class CommunityEventMutationCoordinatorTest {
 
     private class FakeEventStatusGateway(
         private val trace: MutableList<String>,
-        private val shouldFail: Boolean
+        private val shouldFail: Boolean,
+        private val affectedRows: Int = 1
     ) : CommunityEventStatusGateway {
         val calls = mutableListOf<Triple<String, String, String>>()
 
-        override suspend fun updateStatus(organizationId: String, eventId: String, status: String) {
+        override suspend fun updateStatus(organizationId: String, eventId: String, status: String): Int {
             calls += Triple(organizationId, eventId, status)
             trace += "write-started"
             if (shouldFail) throw IllegalStateException("write rejected")
-            trace += "write-committed"
+            trace += "write-finished"
+            return affectedRows
         }
     }
 }
