@@ -28,6 +28,8 @@ data class NotificationDto(
     @SerialName("rehearsal_assignment_id") val rehearsalAssignmentId: String? = null,
     @SerialName("team_message_id") val teamMessageId: String? = null,
     @SerialName("conversation_id") val conversationId: String? = null,
+    @SerialName("announcement_id") val announcementId: String? = null,
+    @SerialName("leave_request_id") val leaveRequestId: String? = null,
     @SerialName("created_at") val createdAt: String,
     @SerialName("read_at") val readAt: String? = null
 )
@@ -44,6 +46,17 @@ internal object NotificationRules {
     fun hasTeamChatMessage(notification: NotificationDto): Boolean =
         notification.notificationType == "team_message" &&
             !notification.teamMessageId.isNullOrBlank()
+
+    fun hasChurchAnnouncement(notification: NotificationDto): Boolean =
+        notification.notificationType == "church_announcement" &&
+            !notification.announcementId.isNullOrBlank()
+
+    fun hasLeaveRequest(notification: NotificationDto): Boolean =
+        notification.notificationType in setOf(
+            "leave_request_submitted",
+            "leave_request_decision",
+            "leave_request_withdrawn"
+        ) && !notification.leaveRequestId.isNullOrBlank()
 
     fun filterNotifications(
         notifications: List<NotificationDto>,
@@ -78,6 +91,10 @@ internal object NotificationRules {
         "rehearsal_assigned" -> "Rehearsal invitation"
         "rehearsal_response" -> "Rehearsal response"
         "team_message" -> "Team Chat message"
+        "church_announcement" -> "Church announcement"
+        "leave_request_submitted" -> "Leave request review"
+        "leave_request_decision" -> "Leave request update"
+        "leave_request_withdrawn" -> "Leave request withdrawn"
         else -> "Notification"
     }
 
