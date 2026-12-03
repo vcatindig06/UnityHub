@@ -88,3 +88,10 @@ class CommunityEventsCache(context: Context) {
 
     private fun key(userId: String, organizationId: String) = "$userId:$organizationId"
 }
+
+
+/** Pure lifecycle rule shared by event and personal-availability cache cleanup. */
+internal object CommunityCacheLifecycleRules {
+    fun shouldClearForWorkspaceChange(previousOrganizationId: String?, activeOrganizationId: String?): Boolean =
+        previousOrganizationId != null && previousOrganizationId != activeOrganizationId
+}
