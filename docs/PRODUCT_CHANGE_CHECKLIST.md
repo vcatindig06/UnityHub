@@ -561,6 +561,20 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Centralize allowed-status validation and invalidate the target organization's Events snapshots only after the remote write returns successfully.
 - [x] Add fake-gateway tests proving commit-before-invalidation ordering, failure propagation without invalidation, invalid-status rejection before a write, and blank-organization invalidation safety.
 - [ ] Extend the same fake-gateway coverage to event create/edit, church profile/schedule/announcement writes, availability mutations, and Team Management mutations.
-- [ ] Add repository-level tests for RLS-scoped zero-row updates/deletes and ensure UI success is not reported when no authorized row was changed.
+- [~] Add repository-level tests for RLS-scoped zero-row writes. M33 now covers event status and the signed-in member's availability-block update; remaining Community update/delete paths still need the same acknowledgement.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Existing Supabase filters and RLS remain authoritative.
+
+### M33 — Community mutation affected-row acknowledgement (2026-12-04)
+
+**Implemented on the milestone branch; Android unit/build, emulator, and Community SQL/RLS validation are required before merge.**
+
+- [x] Add a shared mutation guard that treats a zero-row PostgREST response as a failed operation rather than a successful no-op.
+- [x] Make event-status updates request returned rows and invalidate Events snapshots only after at least one authorized event row is confirmed.
+- [x] Make availability-block edits request returned rows while preserving the existing block ID, organization ID, and signed-in user filters.
+- [x] Invalidate only the signed-in user's Availability snapshot after the update returns an affected row; failed/zero-row writes leave the existing snapshot untouched.
+- [x] Add unit coverage for positive affected-row responses, zero-row authorization/missing-record responses, backend exceptions, validation ordering, and cache invalidation ordering.
+- [ ] Extend affected-row acknowledgement to the remaining My Church profile/contact/schedule/announcement edits, leave lifecycle, event editing, RSVP/waitlist, and Team Management mutations.
+- [ ] Add integration-level checks for the returned-row behavior against the actual Supabase RLS policies and verify the UI surfaces a non-success state when no row was changed.
+
+**Delivery gate:** no RLS policy change, schema migration, production data change, app version bump, stable update publication, or release. Existing organization/user filters and server-side authorization remain authoritative.
