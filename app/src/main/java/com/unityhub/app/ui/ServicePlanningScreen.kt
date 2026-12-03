@@ -83,6 +83,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import com.unityhub.app.data.OfflineServiceCache
+import com.unityhub.app.data.WorkspacePageMemoryCache
 import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.ServicePlanFilterRules
 import com.unityhub.app.data.ServicePlanStatusFilter
@@ -110,6 +111,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private const val SERVICE_PLANNING_PAGE_CACHE_KEY = "service-planning"
+
+private data class ServicePlanningPageSnapshot(
+    val plans: List<ServicePlanDto>,
+    val lastSyncedAtMillis: Long?
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -189,8 +197,22 @@ fun ServicePlanningScreen(
         scope.launch { loadTemplateLibrary() }
     }
 
-    fun reload() {
+    fun reload(force: Boolean = true) {
         if (reloadInProgress) return
+        if (!force && !offlineOnly) {
+            val cached = WorkspacePageMemoryCache.read(
+                userId, organizationId, SERVICE_PLANNING_PAGE_CACHE_KEY, ServicePlanningPageSnapshot::class.java
+            )
+            if (cached != null) {
+                plans = cached.plans
+                lastSyncedAtMillis = cached.lastSyncedAtMillis
+                usingOfflineCopy = false
+                hasLoadedPlans = true
+                error = ""
+                loading = false
+                return
+            }
+        }
         reloadInProgress = true
         scope.launch {
             loading = true
@@ -231,6 +253,16 @@ fun ServicePlanningScreen(
                     }
                 }
                 hasLoadedPlans = true
+                if (!offlineOnly && !usingOfflineCopy && error.isBlank()) {
+                    if (force) {
+                        WorkspacePageMemoryCache.invalidate(userId, organizationId, "home-services")
+                        WorkspacePageMemoryCache.invalidate(userId, organizationId, "community-overview")
+                    }
+                    WorkspacePageMemoryCache.write(
+                        userId, organizationId, SERVICE_PLANNING_PAGE_CACHE_KEY,
+                        ServicePlanningPageSnapshot(plans.toList(), lastSyncedAtMillis)
+                    )
+                }
             } catch (_: Exception) {
                 error = "The saved service plans could not be opened on this device."
             } finally {
@@ -301,7 +333,7 @@ fun ServicePlanningScreen(
     LaunchedEffect(organizationId, openServicePlanRequestId) {
         if (openServicePlanRequestId.isNullOrBlank()) {
             consumedNavigationRequestId = null
-            if (!hasLoadedPlans) reload()
+            if (!hasLoadedPlans) reload(force = false)
         } else if (consumedNavigationRequestId != openServicePlanRequestId) {
             consumedNavigationRequestId = openServicePlanRequestId
             loading = true
@@ -318,6 +350,10 @@ fun ServicePlanningScreen(
                     offlineCache.saveServiceData(userId, organizationId, loadedPlans, loadedItems)
                 }.getOrNull()
                 hasLoadedPlans = true
+                WorkspacePageMemoryCache.write(
+                    userId, organizationId, SERVICE_PLANNING_PAGE_CACHE_KEY,
+                    ServicePlanningPageSnapshot(loadedPlans.toList(), lastSyncedAtMillis)
+                )
                 selectedPlan = loadedPlans.firstOrNull { it.id == openServicePlanId }
                 error = if (selectedPlan == null) {
                     "The service linked to this notification is no longer available."
@@ -462,7 +498,7 @@ fun ServicePlanningScreen(
 
     PullToRefreshBox(
         isRefreshing = loading && plans.isNotEmpty(),
-        onRefresh = { reload() },
+        onRefresh = { reload(force = true) },
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
