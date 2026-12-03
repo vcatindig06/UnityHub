@@ -480,8 +480,8 @@ private fun communityDateLabel(dateValue: String?, timeValue: String?, today: Lo
     val dateLabel = when {
         date == today -> "Today"
         date == today.plusDays(1) -> "Tomorrow"
-        else -> date.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.getDefault()))
+        else -> date.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))
     }
-    val timeLabel = timeValue?.let { runCatching { java.time.LocalTime.parse(it).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())) }.getOrNull() }
+    val timeLabel = timeValue?.let { runCatching { java.time.LocalTime.parse(it).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US)) }.getOrNull() }
     return if (timeLabel.isNullOrBlank()) dateLabel else dateLabel + " · " + timeLabel
 }

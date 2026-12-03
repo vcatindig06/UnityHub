@@ -59,6 +59,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -109,6 +111,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServicePlanningScreen(
     organizationId: String,
@@ -121,6 +124,7 @@ fun ServicePlanningScreen(
     openRehearsalRequestId: String? = null,
     onOpenRehearsalHandled: () -> Unit = {},
     offlineOnly: Boolean = false,
+    pageActive: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
@@ -236,7 +240,7 @@ fun ServicePlanningScreen(
         }
     }
 
-    BackHandler(enabled = rehearsalsOpen || selectedPlan != null || assignmentOverviewOpen) {
+    BackHandler(enabled = pageActive && (rehearsalsOpen || selectedPlan != null || assignmentOverviewOpen)) {
         when {
             rehearsalsOpen -> rehearsalsOpen = false
             selectedPlan != null -> {
@@ -456,7 +460,12 @@ fun ServicePlanningScreen(
         )
     }
 
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = loading && plans.isNotEmpty(),
+        onRefresh = { reload() },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -518,7 +527,7 @@ fun ServicePlanningScreen(
                             Text(
                                 lastSyncedAtMillis?.let { timestamp ->
                                     "Last synced " + java.time.format.DateTimeFormatter
-                                        .ofPattern("MMM d, yyyy · h:mm a", Locale.getDefault())
+                                        .ofPattern("MM-dd-yyyy · hh-mm a", Locale.US)
                                         .withZone(java.time.ZoneId.systemDefault())
                                         .format(java.time.Instant.ofEpochMilli(timestamp))
                                 } ?: "This device has a saved copy of your service plans.",
@@ -658,20 +667,7 @@ fun ServicePlanningScreen(
             }
         }
 
-        item {
-            if (!offlineOnly) {
-                TextButton(onClick = { reload() }, enabled = !loading && !saving) {
-                    Text(if (usingOfflineCopy) "Retry online sync" else "Refresh services")
-                }
-            } else {
-                Text(
-                    "Offline · refresh when connected.",
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
+    }
     }
 }
 
@@ -1952,7 +1948,7 @@ private fun serviceDateTimeLabel(date: String?, time: String?): String {
     } ?: "Date not set"
     val timeLabel = time?.let {
         runCatching {
-            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
         }.getOrDefault(it.take(5))
     }
     return if (timeLabel == null) dateLabel else "$dateLabel · $timeLabel"
@@ -2080,7 +2076,7 @@ private fun NativeTimePickerField(
     ) {
         Icon(Icons.Default.CalendarMonth, contentDescription = null)
         Text("$label · " + runCatching {
-            LocalTime.parse(value).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            LocalTime.parse(value).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
         }.getOrDefault("Select time"))
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -18,6 +19,8 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +33,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.background
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,10 +53,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.unityhub.app.data.SongDto
@@ -113,17 +122,35 @@ fun SongPracticeModeDialog(
     // Audio playback is transient and must never be restored after process recreation.
     var metronomeRunning by remember(song.id) { mutableStateOf(false) }
     var metronomeBeat by remember { mutableIntStateOf(0) }
+    var practiceHeaderVisible by rememberSaveable(song.id) { mutableStateOf(true) }
+    var practiceEntryReady by remember(song.id) { mutableStateOf(false) }
+    val practiceHeaderHeight by animateDpAsState(
+        targetValue = if (practiceHeaderVisible) 340.dp else 0.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "practice-header"
+    )
+    val chartLineRequesters = remember(chartDocument) {
+        chartDocument?.lines?.indices?.associateWith { BringIntoViewRequester() }.orEmpty()
+    }
+    LaunchedEffect(song.id) {
+        withFrameNanos { }
+        practiceEntryReady = true
+    }
     val toneGenerator = remember(song.id) {
-        runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 75) }.getOrNull()
+        runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 64) }.getOrNull()
+    }
+    val downbeatToneGenerator = remember(song.id) {
+        runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 100) }.getOrNull()
     }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    DisposableEffect(toneGenerator, lifecycleOwner) {
+    DisposableEffect(toneGenerator, downbeatToneGenerator, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 metronomeRunning = false
                 metronomeBeat = 0
                 toneGenerator?.stopTone()
+                downbeatToneGenerator?.stopTone()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -131,6 +158,8 @@ fun SongPracticeModeDialog(
             lifecycleOwner.lifecycle.removeObserver(observer)
             toneGenerator?.stopTone()
             toneGenerator?.release()
+            downbeatToneGenerator?.stopTone()
+            downbeatToneGenerator?.release()
         }
     }
 
@@ -145,7 +174,8 @@ fun SongPracticeModeDialog(
             val now = SystemClock.elapsedRealtimeNanos()
             if (now >= nextTickNanos) {
                 val isDownbeat = beat % 4 == 0
-                generator.startTone(
+                val tickGenerator = if (isDownbeat) downbeatToneGenerator ?: generator else generator
+                tickGenerator.startTone(
                     if (isDownbeat) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_BEEP,
                     65
                 )
@@ -246,11 +276,10 @@ fun SongPracticeModeDialog(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
+            Box(Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -268,6 +297,24 @@ fun SongPracticeModeDialog(
                     }) { Text("Back to chart") }
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = { practiceHeaderVisible = !practiceHeaderVisible }) {
+                        Text(if (practiceHeaderVisible) "Hide controls" else "Show controls")
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(practiceHeaderHeight)
+                        .clipToBounds()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                 UnityHubSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(14.dp)
@@ -314,6 +361,81 @@ fun SongPracticeModeDialog(
                     }
                 }
 
+                Text("Reference recording", style = MaterialTheme.typography.titleMedium)
+                when {
+                    signedAudioUrl != null -> ReferenceAudioPlayer(
+                        url = signedAudioUrl!!,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    !audioPath.isNullOrBlank() -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator()
+                        Text("Preparing your saved audio…", modifier = Modifier.padding(start = 10.dp))
+                    }
+                    else -> Text(
+                        "Upload an MP3 reference recording (up to 20 MB) to play and loop it alongside the chart.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (canManage) {
+                    OutlinedButton(
+                        onClick = { audioPicker.launch(arrayOf("audio/*")) },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (audioPath.isNullOrBlank()) "Upload reference audio" else "Replace reference audio")
+                    }
+                }
+
+                Text("YouTube reference", style = MaterialTheme.typography.titleMedium)
+                UnityHubLabeledTextField(
+                    value = youtubeDraft,
+                    onValueChange = { youtubeDraft = it.take(512) },
+                    label = "YouTube video link",
+                    enabled = canManage && !busy,
+                    placeholder = "https://youtu.be/…"
+                )
+                if (canManage) {
+                    Button(
+                        onClick = {
+                            val candidate = youtubeDraft.trim()
+                            if (candidate.isNotBlank() && SongPracticeRules.youtubeVideoId(candidate) == null) {
+                                feedback = "Enter a valid YouTube video link."
+                            } else {
+                                scope.launch {
+                                    busy = true
+                                    runCatching {
+                                        repository.updatePracticeReference(
+                                            organizationId, song.id, userId, audioPath,
+                                            candidate.takeIf(String::isNotBlank)
+                                        )
+                                    }.onSuccess {
+                                        youtubeUrl = candidate
+                                        val updated = song.copy(
+                                            referenceAudioPath = audioPath,
+                                            referenceYoutubeUrl = candidate.takeIf(String::isNotBlank)
+                                        )
+                                        onSongUpdated(updated)
+                                        feedback = "YouTube reference saved."
+                                    }.onFailure {
+                                        feedback = it.message ?: "YouTube reference could not be saved."
+                                    }
+                                    busy = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy && youtubeDraft.trim() != song.referenceYoutubeUrl.orEmpty()
+                    ) { Text("Save YouTube link") }
+                }
+                SongPracticeYouTubePlayer(url = youtubeUrl)
+
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 if (sections.isNotEmpty()) {
                     Text("Song sections", style = MaterialTheme.typography.titleMedium)
                     Row(
@@ -330,9 +452,9 @@ fun SongPracticeModeDialog(
                                 label = section.label,
                                 tone = tone,
                                 onClick = {
-                                    metronomeRunning = false
-                                    onDismiss()
-                                    onJumpToSection(section.firstLineIndex)
+                                    chartLineRequesters[section.firstLineIndex]?.let { requester ->
+                                        scope.launch { requester.bringIntoView() }
+                                    }
                                 }
                             )
                         }
@@ -354,12 +476,17 @@ fun SongPracticeModeDialog(
                             )
                         } else {
                             chartDocument!!.lines.forEachIndexed { index, line ->
+                                val requester = chartLineRequesters[index]
                                 key("practice-chart-line-$index") {
-                                    ChordProChartLine(
-                                        line = line,
-                                        transpose = practiceTranspose,
-                                        scale = practiceChartScale
-                                    )
+                                    if (requester != null) {
+                                        Box(Modifier.bringIntoViewRequester(requester)) {
+                                            ChordProChartLine(
+                                                line = line,
+                                                transpose = practiceTranspose,
+                                                scale = practiceChartScale
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -444,6 +571,7 @@ fun SongPracticeModeDialog(
                                         metronomeRunning = false
                                         metronomeBeat = 0
                                         toneGenerator?.stopTone()
+                                        downbeatToneGenerator?.stopTone()
                                     } else if (tappedBpm in 20..300 && toneGenerator != null) {
                                         metronomeBeat = 0
                                         metronomeRunning = true
@@ -456,75 +584,6 @@ fun SongPracticeModeDialog(
                         }
                     }
                 }
-
-                Text("Reference recording", style = MaterialTheme.typography.titleMedium)
-                when {
-                    signedAudioUrl != null -> ReferenceAudioPlayer(
-                        url = signedAudioUrl!!,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    !audioPath.isNullOrBlank() -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator()
-                        Text("Preparing your saved audio…", modifier = Modifier.padding(start = 10.dp))
-                    }
-                    else -> Text(
-                        "Upload an MP3 reference recording (up to 20 MB) to play and loop it alongside the chart.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (canManage) {
-                    OutlinedButton(
-                        onClick = { audioPicker.launch(arrayOf("audio/*")) },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (audioPath.isNullOrBlank()) "Upload reference audio" else "Replace reference audio")
-                    }
-                }
-
-                Text("YouTube reference", style = MaterialTheme.typography.titleMedium)
-                UnityHubLabeledTextField(
-                    value = youtubeDraft,
-                    onValueChange = { youtubeDraft = it.take(512) },
-                    label = "YouTube video link",
-                    enabled = canManage && !busy,
-                    placeholder = "https://youtu.be/…"
-                )
-                if (canManage) {
-                    Button(
-                        onClick = {
-                            val candidate = youtubeDraft.trim()
-                            if (candidate.isNotBlank() && SongPracticeRules.youtubeVideoId(candidate) == null) {
-                                feedback = "Enter a valid YouTube video link."
-                            } else {
-                                scope.launch {
-                                    busy = true
-                                    runCatching {
-                                        repository.updatePracticeReference(
-                                            organizationId, song.id, userId, audioPath,
-                                            candidate.takeIf(String::isNotBlank)
-                                        )
-                                    }.onSuccess {
-                                        youtubeUrl = candidate
-                                        val updated = song.copy(
-                                            referenceAudioPath = audioPath,
-                                            referenceYoutubeUrl = candidate.takeIf(String::isNotBlank)
-                                        )
-                                        onSongUpdated(updated)
-                                        feedback = "YouTube reference saved."
-                                    }.onFailure {
-                                        feedback = it.message ?: "YouTube reference could not be saved."
-                                    }
-                                    busy = false
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !busy && youtubeDraft.trim() != song.referenceYoutubeUrl.orEmpty()
-                    ) { Text("Save YouTube link") }
-                }
-                SongPracticeYouTubePlayer(url = youtubeUrl)
 
                 if (busy) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -539,7 +598,19 @@ fun SongPracticeModeDialog(
                             feedback.contains("valid", ignoreCase = true) || feedback.contains("must be", ignoreCase = true)
                         ) UnityHubFeedbackTone.Error else UnityHubFeedbackTone.Success
                     )
+                }                }
+            }
+            if (!practiceEntryReady) {
+                Box(
+                    modifier = Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator()
+                        Text("Preparing practice mode", style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
+            }
             }
         }
     }

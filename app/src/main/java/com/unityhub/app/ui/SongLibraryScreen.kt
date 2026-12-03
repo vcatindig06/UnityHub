@@ -55,6 +55,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -116,6 +117,7 @@ private const val SAMPLE_CHORDPRO = """{title: Sample Worship Song}
 [G]We will [D]sing, we will [Em]praise
 [C]Your name is [G]worthy
 {end_of_chorus}"""
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongLibraryScreen(
     organizationId: String,
@@ -126,6 +128,7 @@ fun SongLibraryScreen(
     onSongEditorRequestHandled: () -> Unit = {},
     openCreateSetlistRequestId: Int = 0,
     onCreateSetlistRequestHandled: () -> Unit = {},
+    pageActive: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { SongRepository(SupabaseClientProvider.client) }
@@ -183,7 +186,7 @@ fun SongLibraryScreen(
     var error by remember { mutableStateOf("") }
     var importMessage by remember { mutableStateOf("") }
 
-    BackHandler(enabled = selectedSong != null || editorOpen || showSetlists) {
+    BackHandler(enabled = pageActive && (selectedSong != null || editorOpen || showSetlists)) {
         when {
             selectedSong != null -> selectedSong = null
             editorOpen && !saving -> editorOpen = false
@@ -545,6 +548,11 @@ fun SongLibraryScreen(
     } else {
         val favoriteCount = songs.count { it.id in favoriteSongIds }
 
+        PullToRefreshBox(
+        isRefreshing = loading && songs.isNotEmpty(),
+        onRefresh = { reload() },
+        modifier = Modifier.fillMaxSize()
+    ) {
         LazyColumn(
             modifier = modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -785,23 +793,11 @@ fun SongLibraryScreen(
                     }
                 }
             }
-            item {
-                if (!offlineOnly) {
-                    TextButton(onClick = { reload() }, enabled = !loading && !saving, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (usingOfflineCopy) "Retry online sync" else "Refresh song library")
-                    }
-                } else {
-                    Text(
-                        "Reconnect and refresh your workspace to sync the latest songs.",
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-            }
+            item { Spacer(Modifier.height(12.dp)) }
         }
     }
+}
+
 }
 
 @Composable
@@ -1070,7 +1066,7 @@ private fun importedFileTitle(uri: Uri): String {
 
 
 private fun formatOfflineSyncTime(timestamp: Long): String {
-    val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a", java.util.Locale.getDefault())
+    val formatter = DateTimeFormatter.ofPattern("MM-dd-yyyy · hh-mm a", java.util.Locale.US)
         .withZone(ZoneId.systemDefault())
     return "Last synced ${formatter.format(Instant.ofEpochMilli(timestamp))}"
 }

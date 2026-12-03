@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.FilterChip
@@ -35,6 +37,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -78,9 +82,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.time.DayOfWeek
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyChurchScreen(
     organizationId: String,
@@ -133,6 +139,7 @@ fun MyChurchScreen(
     var youtube by rememberSaveable(organizationId) { mutableStateOf("") }
     var memberSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     var memberRoleFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var memberFiltersDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
     var contactDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
     var editingContact by remember { mutableStateOf<ChurchContactDto?>(null) }
     var contactName by rememberSaveable { mutableStateOf("") }
@@ -436,7 +443,12 @@ fun MyChurchScreen(
         }
     }
 
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = loading && (profile != null || schedules.isNotEmpty() || announcements.isNotEmpty()),
+        onRefresh = { reload() },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -475,7 +487,7 @@ fun MyChurchScreen(
         if (showingCachedSnapshot && cachedAtMillis != null) {
             item {
                 Text(
-                    "Offline copy · last updated " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(cachedAtMillis!!)),
+                    "Offline copy · last updated " + java.time.format.DateTimeFormatter.ofPattern("MM-dd-yyyy hh-mm a", Locale.US).withZone(ZoneId.systemDefault()).format(java.time.Instant.ofEpochMilli(cachedAtMillis!!)),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -729,18 +741,9 @@ fun MyChurchScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TextButton(onClick = onOpenMembers) { Text("Manage") }
-                        }
-                        OutlinedTextField(
-                            value = memberSearch,
-                            onValueChange = { memberSearch = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Search members") },
-                            singleLine = true
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = memberRoleFilter == "all", onClick = { memberRoleFilter = "all" }, label = { Text("All") })
-                            FilterChip(selected = memberRoleFilter == "leaders", onClick = { memberRoleFilter = "leaders" }, label = { Text("Leaders") })
-                            FilterChip(selected = memberRoleFilter == "members", onClick = { memberRoleFilter = "members" }, label = { Text("Members") })
+                            IconButton(onClick = { memberFiltersDialogOpen = true }) {
+                                Icon(Icons.Default.FilterList, contentDescription = "Member filters")
+                            }
                         }
                         val visibleMembers = members.filter { member ->
                             val roleMatches = when (memberRoleFilter) {
@@ -1085,6 +1088,49 @@ fun MyChurchScreen(
             dismissButton = { TextButton(onClick = { announcementDialogOpen = false }, enabled = !saving && !uploadingMedia) { Text("Cancel") } }
         )
     }
+    if (memberFiltersDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { memberFiltersDialogOpen = false },
+            title = { Text("Member filters") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = memberSearch,
+                        onValueChange = { memberSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Search members") },
+                        singleLine = true
+                    )
+                    listOf("all", "leaders", "members").forEach { roleFilter ->
+                        FilterChip(
+                            selected = memberRoleFilter == roleFilter,
+                            onClick = { memberRoleFilter = roleFilter },
+                            label = {
+                                Text(
+                                    when (roleFilter) {
+                                        "all" -> "All members"
+                                        "leaders" -> "Leaders"
+                                        else -> "Members"
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { memberFiltersDialogOpen = false }) { Text("Done") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    memberSearch = ""
+                    memberRoleFilter = "all"
+                }) { Text("Clear") }
+            }
+        )
+    }
+}
+
 }
 
 @Composable
@@ -1112,5 +1158,5 @@ private fun dayName(dayOfWeek: Int): String =
 
 private fun formatChurchTime(value: String): String =
     runCatching {
-        java.time.LocalTime.parse(value).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+        java.time.LocalTime.parse(value).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
     }.getOrDefault(value)

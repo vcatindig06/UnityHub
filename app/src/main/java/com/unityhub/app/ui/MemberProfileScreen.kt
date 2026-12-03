@@ -33,13 +33,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,7 +66,9 @@ import com.unityhub.app.data.SupabaseClientProvider
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MemberProfileScreen(
     organizationId: String,
@@ -108,8 +111,13 @@ fun MemberProfileScreen(
         reload()
     }
 
+    PullToRefreshBox(
+        isRefreshing = loading && profile != null,
+        onRefresh = { reload() },
+        modifier = modifier.fillMaxSize()
+    ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -130,9 +138,6 @@ fun MemberProfileScreen(
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
-                }
-                IconButton(onClick = { reload() }, enabled = !loading) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh member profile")
                 }
             }
         }
@@ -265,6 +270,8 @@ fun MemberProfileScreen(
     }
 }
 
+}
+
 @Composable
 private fun MemberProfileMetricCard(
     label: String,
@@ -338,7 +345,7 @@ private fun MemberRehearsalActivityCard(activity: MemberRehearsalActivity) {
             )
         }
     }
-}
+    }
 
 private fun memberRoleLabel(role: String): String = when (role) {
     "admin" -> "Administrator"
@@ -349,11 +356,13 @@ private fun memberRoleLabel(role: String): String = when (role) {
 
 private fun formatMemberDate(value: String): String {
     val date = runCatching { LocalDate.parse(value.take(10)) }.getOrNull() ?: return value.take(10)
-    return date.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+    return date.format(DateTimeFormatter.ofPattern("MM-dd-yyyy"))
 }
 
 private fun activityDateTime(date: String?, time: String?): String {
     val formattedDate = date?.takeIf(String::isNotBlank)?.let(::formatMemberDate) ?: "Date not set"
-    val formattedTime = time?.takeIf(String::isNotBlank)?.take(5)
+    val formattedTime = time?.takeIf(String::isNotBlank)?.let {
+        runCatching { java.time.LocalTime.parse(it.take(5)).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US)) }.getOrNull()
+    }
     return if (formattedTime == null) formattedDate else "$formattedDate · $formattedTime"
 }

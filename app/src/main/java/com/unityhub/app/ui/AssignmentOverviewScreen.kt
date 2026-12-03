@@ -27,7 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,8 +36,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +66,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssignmentOverviewScreen(
     organizationId: String,
@@ -76,6 +81,7 @@ fun AssignmentOverviewScreen(
     var error by remember { mutableStateOf("") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf(AssignmentResponseFilter.ALL) }
+    var filterDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     fun reload() {
         scope.launch {
@@ -104,8 +110,13 @@ fun AssignmentOverviewScreen(
     val confirmedCount = upcomingEntries.count { it.assignment.responseStatus == "confirmed" }
     val declinedCount = upcomingEntries.count { it.assignment.responseStatus == "declined" }
 
+    PullToRefreshBox(
+        isRefreshing = loading && entries.isNotEmpty(),
+        onRefresh = { reload() },
+        modifier = modifier.fillMaxSize()
+    ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
@@ -126,8 +137,8 @@ fun AssignmentOverviewScreen(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                IconButton(onClick = { reload() }, enabled = !loading) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh assignments")
+                IconButton(onClick = { filterDialogOpen = true }) {
+                    Icon(Icons.Default.FilterList, contentDescription = "Assignment filters")
                 }
             }
         }
@@ -150,29 +161,6 @@ fun AssignmentOverviewScreen(
                         AssignmentSummaryValue("Confirmed", confirmedCount, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                         AssignmentSummaryValue("Can't serve", declinedCount, MaterialTheme.colorScheme.error, Modifier.weight(1f))
                     }
-                }
-            }
-        }
-
-        item {
-            UnityHubSearchField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                label = "Search member, role or service"
-            )
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AssignmentResponseFilter.values().forEach { filter ->
-                    UnityHubFilterChip(
-                        label = filter.label,
-                        selected = selectedFilter == filter,
-                        onClick = { selectedFilter = filter }
-                    )
                 }
             }
         }
@@ -206,7 +194,7 @@ fun AssignmentOverviewScreen(
             item {
                 UnityHubEmptyState(
                     title = "No matching assignments",
-                    description = "Try a different search or response filter.",
+                    description = "Try another search or response filter.",
                     centered = false
                 )
             }
@@ -230,6 +218,39 @@ fun AssignmentOverviewScreen(
             }
         }
     }
+    if (filterDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { filterDialogOpen = false },
+            title = { Text("Assignment filters") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    UnityHubSearchField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        label = "Search member, role or service"
+                    )
+                    AssignmentResponseFilter.values().forEach { filter ->
+                        UnityHubFilterChip(
+                            label = filter.label,
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { filterDialogOpen = false }) { Text("Done") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    searchQuery = ""
+                    selectedFilter = AssignmentResponseFilter.ALL
+                }) { Text("Clear") }
+            }
+        )
+    }
+}
+
 }
 
 @Composable
@@ -306,15 +327,15 @@ private fun AssignmentOverviewCard(
             }
         }
     }
-}
+    }
 
 private fun assignmentDateTimeLabel(dateValue: String?, timeValue: String?): String {
     val date = dateValue?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         ?: return "Date to be confirmed"
-    val dateLabel = date.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.getDefault()))
+    val dateLabel = date.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))
     val timeLabel = timeValue?.let {
         runCatching {
-            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
         }.getOrNull()
     }
     return if (timeLabel.isNullOrBlank()) dateLabel else "$dateLabel · $timeLabel"
