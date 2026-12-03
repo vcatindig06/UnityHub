@@ -33,10 +33,10 @@ internal object WorkspaceScreenStateRules {
     )
 
     fun scopeKey(userId: String, organizationId: String, role: String?): String =
-        "workspace|$" + "userId|$" + "organizationId|$" + "(role.orEmpty())"
+        "workspace|$userId|$organizationId|${role.orEmpty()}"
 
     fun stateKey(scopeKey: String, destination: String): String =
-        "$" + "scopeKey::$" + "destination"
+        "$scopeKey::$destination"
 
     fun destination(
         selectedTab: Int,
