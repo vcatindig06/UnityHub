@@ -1,4 +1,6 @@
 package com.unityhub.app.ui
+
+import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSectionHeader
@@ -482,6 +484,7 @@ fun HomeDashboardScreen(
         modifier = modifier.fillMaxSize()
     ) {
     LazyColumn(
+        flingBehavior = unityHubSmoothFlingBehavior(),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)

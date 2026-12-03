@@ -1,4 +1,6 @@
 package com.unityhub.app.ui
+
+import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
 import com.unityhub.app.ui.components.UnityHubListItem
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import com.unityhub.app.ui.components.UnityHubPrimaryButton
@@ -291,6 +293,7 @@ fun SharedFilesScreen(
         modifier = modifier.fillMaxSize()
     ) {
         LazyColumn(
+            flingBehavior = unityHubSmoothFlingBehavior(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)

@@ -1,4 +1,6 @@
 package com.unityhub.app.ui
+
+import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import com.unityhub.app.ui.components.UnityHubListItem
@@ -206,6 +208,7 @@ fun CommunityHubScreen(
         modifier = modifier.fillMaxSize()
     ) {
         LazyColumn(
+            flingBehavior = unityHubSmoothFlingBehavior(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

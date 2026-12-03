@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
+
 import com.unityhub.app.ui.components.UnityHubConfirmDialog
 
 import com.unityhub.app.ui.components.UnityHubLabeledTextField
@@ -397,6 +399,7 @@ fun SongSetlistsScreen(
                 )
             } else {
                 LazyColumn(
+                    flingBehavior = unityHubSmoothFlingBehavior(),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)

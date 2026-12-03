@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
+
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -638,6 +640,7 @@ fun MyAvailabilityScreen(
         modifier = modifier.fillMaxWidth()
     ) {
     LazyColumn(
+        flingBehavior = unityHubSmoothFlingBehavior(),
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)

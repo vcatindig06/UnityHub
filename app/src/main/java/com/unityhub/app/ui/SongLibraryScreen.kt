@@ -1,4 +1,6 @@
 package com.unityhub.app.ui
+
+import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
 import com.unityhub.app.ui.components.UnityHubPrimaryButton
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
@@ -585,6 +587,7 @@ fun SongLibraryScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
+            flingBehavior = unityHubSmoothFlingBehavior(),
             modifier = modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
