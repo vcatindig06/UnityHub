@@ -23,6 +23,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -74,6 +78,7 @@ import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Reply
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
@@ -92,6 +97,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -102,6 +108,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -1442,36 +1449,31 @@ fun TeamChatScreen(
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { if (it.length <= TeamChatRules.MAX_MESSAGE_LENGTH) draft = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text("Write a message…") },
-                        label = { Text(if (editingMessageId != null) "Edit message" else "Message") },
+                        modifier = Modifier.weight(1f).animateContentSize(),
+                        placeholder = { Text(if (editingMessageId != null) "Edit message…" else "Message…") },
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
                             imeAction = ImeAction.Send
                         ),
                         keyboardActions = KeyboardActions(onSend = { sendDraft() }),
                         minLines = 1,
-                        maxLines = 4,
+                        maxLines = 5,
                         enabled = !sending
                     )
-                    Button(
+                    IconButton(
                         onClick = { sendDraft() },
-                        modifier = Modifier.heightIn(min = 48.dp),
                         enabled = normalizedDraft.isNotEmpty() &&
                             normalizedDraft.length <= TeamChatRules.MAX_MESSAGE_LENGTH &&
                             !sending
                     ) {
-                        Text(if (sending) "Saving" else if (editingMessageId != null) "Save" else "Send")
+                        Icon(
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = if (editingMessageId != null) "Save edited message" else "Send message"
+                        )
                     }
     
                 }
             }
-            Text(
-                "${normalizedDraft.length} of ${TeamChatRules.MAX_MESSAGE_LENGTH} characters",
-                modifier = Modifier.align(Alignment.End),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         } else if (!showConversationList) {
             Text(
                 "Guest access · You can read messages and open shared attachments, but sending, reacting and editing are disabled.",
@@ -2090,6 +2092,13 @@ private fun TeamChatMessageBubble(
     onSeekVoice: (Float) -> Unit
 ) {
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
+    var showQuickReactionTray by remember(message.id) { mutableStateOf(false) }
+    var swipeOffsetPx by remember(message.id) { mutableFloatStateOf(0f) }
+    val animatedSwipeOffset by animateFloatAsState(
+        targetValue = swipeOffsetPx,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "chat-reply-swipe"
+    )
     var showEmojiPicker by remember(message.id) { mutableStateOf(false) }
     var showDeleteConfirmation by remember(message.id) { mutableStateOf(false) }
     var emojiSearch by remember(message.id) { mutableStateOf("") }
@@ -2121,18 +2130,20 @@ private fun TeamChatMessageBubble(
             Column(
                 modifier = Modifier
                     .widthIn(max = 320.dp)
-                    .pointerInput(message.id) {
+                    .graphicsLayer { translationX = animatedSwipeOffset }
+                    .pointerInput(message.id, canInteract, isDeleted) {
                         var horizontalDrag = 0f
                         detectHorizontalDragGestures(
                             onHorizontalDrag = { change, dragAmount ->
                                 horizontalDrag += dragAmount
+                                swipeOffsetPx = (swipeOffsetPx + dragAmount).coerceIn(-88f, 88f)
                                 change.consume()
                             },
                             onDragEnd = {
                                 if (canInteract && kotlin.math.abs(horizontalDrag) > 72f && !isDeleted) onReply()
-                                horizontalDrag = 0f
+                                swipeOffsetPx = 0f
                             },
-                            onDragCancel = { horizontalDrag = 0f }
+                            onDragCancel = { swipeOffsetPx = 0f }
                         )
                     }
             ) {
@@ -2140,8 +2151,8 @@ private fun TeamChatMessageBubble(
                     modifier = Modifier
                         .fillMaxWidth()
                         .combinedClickable(
-                            onClick = {},
-                            onLongClick = { if (canInteract) menuExpanded = true }
+                            onClick = { showQuickReactionTray = false },
+                            onLongClick = { if (canInteract) showQuickReactionTray = true }
                         ),
                     shape = RoundedCornerShape(
                         topStart = 16.dp,
@@ -2291,7 +2302,7 @@ private fun TeamChatMessageBubble(
                     }
                 }
 
-                if (canInteract && !isDeleted) {
+                if (canInteract && !isDeleted && showQuickReactionTray) {
                     Card(
                         modifier = Modifier.padding(top = 5.dp),
                         shape = RoundedCornerShape(20.dp),
@@ -2302,15 +2313,21 @@ private fun TeamChatMessageBubble(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            listOf("❤️", "😆", "😯", "😥", "😡", "👍").forEach { emoji ->
+                            listOf("❤️", "😂", "😮", "😢", "😡", "👍").forEach { emoji ->
                                 TextButton(
-                                    onClick = { onReact(emoji) },
+                                    onClick = {
+                                        showQuickReactionTray = false
+                                        onReact(emoji)
+                                    },
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                                     modifier = Modifier.heightIn(min = 32.dp)
                                 ) { Text(emoji) }
                             }
                             TextButton(
-                                onClick = { showEmojiPicker = true },
+                                onClick = {
+                                    showQuickReactionTray = false
+                                    showEmojiPicker = true
+                                },
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 0.dp),
                                 modifier = Modifier.heightIn(min = 32.dp)
                             ) { Text("+") }
@@ -2644,7 +2661,7 @@ private fun formatChatFileSize(bytes: Long): String = when {
 
 private fun formatChatTime(value: String): String {
     val instant = runCatching { Instant.parse(value) }.getOrNull() ?: return value
-    return DateTimeFormatter.ofPattern("MMM d · h:mm a", Locale.getDefault())
+    return DateTimeFormatter.ofPattern("MM-dd-yyyy hh-mm a", Locale.US)
         .withZone(ZoneId.systemDefault())
         .format(instant)
 }
