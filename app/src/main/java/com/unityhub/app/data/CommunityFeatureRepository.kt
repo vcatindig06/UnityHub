@@ -325,6 +325,20 @@ class CommunityFeatureRepository(
     private val client: SupabaseClient,
     private val mutationCacheInvalidator: CommunityMutationCacheInvalidator = CommunityMutationCacheInvalidator()
 ) {
+    private val eventMutationCoordinator = CommunityEventMutationCoordinator(
+        gateway = CommunityEventStatusGateway { organizationId, eventId, status ->
+            client.from("church_events").update({
+                set("status", status)
+                set("updated_at", Instant.now().toString())
+            }) {
+                filter {
+                    eq("id", eventId)
+                    eq("organization_id", organizationId)
+                }
+            }
+        },
+        cacheInvalidator = mutationCacheInvalidator
+    )
     suspend fun loadChurchProfile(organizationId: String): ChurchProfileDto? {
         require(organizationId.isNotBlank())
         return client.from("church_profiles").select {
@@ -1001,17 +1015,7 @@ class CommunityFeatureRepository(
     }
 
     suspend fun updateEventStatus(organizationId: String, eventId: String, status: String) {
-        require(status in setOf("draft", "published", "completed", "cancelled", "archived"))
-        client.from("church_events").update({
-            set("status", status)
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter {
-                eq("id", eventId)
-                eq("organization_id", organizationId)
-            }
-        }
-        mutationCacheInvalidator.eventsChanged(organizationId)
+        eventMutationCoordinator.updateStatus(organizationId, eventId, status)
     }
 
     suspend fun loadEvents(organizationId: String): List<ChurchEventDto> =
