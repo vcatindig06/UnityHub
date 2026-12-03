@@ -352,6 +352,10 @@ fun HomeDashboardScreen(
                 )
             } else current
         }
+        WorkspacePageMemoryCache.write(
+            userId, organizationId, HOME_SERVICE_PAGE_CACHE_KEY,
+            HomeServicePageSnapshot(plans.toList(), rehearsals.toList(), myAssignments.toList())
+        )
     }
 
     fun respondToAssignment(
