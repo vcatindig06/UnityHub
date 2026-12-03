@@ -25,7 +25,10 @@ private data class ChurchMediaRecord(
  * Private Community media. Every object path is rooted at the organization UUID,
  * matching the Storage RLS policies installed by the Community completion migration.
  */
-class CommunityAssetRepository(private val client: SupabaseClient) {
+class CommunityAssetRepository(
+    private val client: SupabaseClient,
+    private val mutationCacheInvalidator: CommunityMutationCacheInvalidator = CommunityMutationCacheInvalidator()
+) {
     suspend fun uploadChurchImage(
         organizationId: String,
         target: String,
@@ -131,6 +134,10 @@ class CommunityAssetRepository(private val client: SupabaseClient) {
             filter { eq("organization_id", organizationId) }
         }.decodeList<ChurchMediaRecord>()
         check(updated.isNotEmpty()) { "The church image could not be saved." }
+        mutationCacheInvalidator.churchChanged(organizationId)
+        WorkspacePageMemoryCache.invalidateOrganizationPages(
+            organizationId, "home-church", "community-overview"
+        )
         val oldPath = if (target == "logo") existing.logoPath else existing.coverPath
         oldPath?.takeIf { it != path }?.let { runCatching { deleteAsset(organizationId, it) } }
     }
