@@ -1,9 +1,15 @@
 package com.unityhub.app.data
 
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SharedFilesPageCacheRulesTest {
+    @After
+    fun clearCache() {
+        WorkspacePageMemoryCache.clearAll()
+    }
+
     @Test
     fun snapshotKeepsOnlySharedLibraryMetadataForTheActiveOrganization() {
         val snapshot = SharedFilesPageCacheRules.createSnapshot(
@@ -78,7 +84,6 @@ class SharedFilesPageCacheRulesTest {
                 "user-a", "org-a", "song-library", String::class.java, now
             )
         )
-        WorkspacePageMemoryCache.clearAll()
     }
 
     private fun file(
