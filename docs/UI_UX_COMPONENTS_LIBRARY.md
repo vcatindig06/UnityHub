@@ -506,3 +506,17 @@ These rules extend the shared component library for the M23 implementation. They
 - **Testing:** test selected-key eviction, cross-user invalidation within one organization, isolation across organizations, and no invalidation when a repository write throws.
 
 **M25 implementation status:** song, service-plan/setlist, service assignment, ministry position/member-position, and selected church mutations invalidate the current core snapshots. This is not yet a repository-wide invalidation audit.
+
+
+---
+
+## 30. Community calendar cache lifecycle and privacy
+
+- **Event snapshots:** cache only published organization-wide events. Never persist drafts, leader-only events, cancelled/archived events, RSVP records, attendance, waitlist state, or reminders in the offline event snapshot.
+- **Availability snapshots:** persist only the signed-in member's own availability blocks for the active organization/month. Do not persist other members' blocks, leave requests, reasons, reviewer notes, or team-wide availability aggregates in this cache.
+- **Sign-out:** clear both Community event and personal-availability preference stores before invoking the sign-out handoff.
+- **Workspace switch/removal:** clear both stores when the active organization changes or is removed. Do not clear on first workspace resolution or a refresh that stays in the same organization.
+- **Offline behavior:** keep same-workspace snapshots available during ordinary offline refresh failures; cleanup must not be used as a substitute for TTL or identity checks.
+- **Validation:** test lifecycle decisions and, on Android instrumentation, verify persisted preferences are actually removed. Test sign-out/re-authentication and organization switching on a physical device.
+
+**M26 implementation status:** sign-out and organization-switch cleanup is implemented for the two Community cache stores; physical-device and instrumentation validation remain open.
