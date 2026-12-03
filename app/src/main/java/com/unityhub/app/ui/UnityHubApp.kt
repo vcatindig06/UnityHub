@@ -266,7 +266,10 @@ fun UnityHubApp(
             loading = actionInProgress,
             errorMessage = errorMessage,
             onReviewRequest = { requestId, approve, assignedRole ->
-                runAction { repository.reviewJoinRequest(requestId, approve, assignedRole) }
+                val activeOrganizationId = workspace?.organization?.id.orEmpty()
+                runAction {
+                    repository.reviewJoinRequest(activeOrganizationId, requestId, approve, assignedRole)
+                }
             },
             onRefresh = { reload() },
             onSignOut = ::handleSignOut,
