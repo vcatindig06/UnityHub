@@ -823,6 +823,8 @@ private fun WorkspaceDashboard(
     var requestedRehearsalId by remember { mutableStateOf<String?>(null) }
     var rehearsalNavigationRequestId by remember { mutableStateOf<String?>(null) }
     var requestedChurchEventId by remember { mutableStateOf<String?>(null) }
+    var requestedChurchAnnouncementId by remember { mutableStateOf<String?>(null) }
+    var requestedLeaveRequestId by remember { mutableStateOf<String?>(null) }
     var songEditorRequestId by rememberSaveable { mutableIntStateOf(0) }
     var createSetlistRequestId by rememberSaveable { mutableIntStateOf(0) }
     val notificationsRepository = remember { NotificationsRepository(SupabaseClientProvider.client) }
@@ -910,7 +912,9 @@ private fun WorkspaceDashboard(
         pushNavigation?.teamMessageId,
         pushNavigation?.organizationId,
         pushNavigation?.conversationId,
-        pushNavigation?.eventId
+        pushNavigation?.eventId,
+        pushNavigation?.announcementId,
+        pushNavigation?.leaveRequestId
     ) {
         val navigation = pushNavigation ?: return@LaunchedEffect
         showNotifications = false
@@ -947,8 +951,28 @@ private fun WorkspaceDashboard(
                 navigateToTab(SERVICES_TAB_INDEX)
             }
             !navigation.eventId.isNullOrBlank() -> {
-                requestedChurchEventId = navigation.eventId
-                communityFeature = "events"
+                if (navigation.organizationId == organization.id) {
+                    requestedChurchEventId = navigation.eventId
+                    communityFeature = "events"
+                } else {
+                    showNotifications = true
+                }
+            }
+            !navigation.announcementId.isNullOrBlank() -> {
+                if (navigation.organizationId == organization.id) {
+                    requestedChurchAnnouncementId = navigation.announcementId
+                    communityFeature = "church"
+                } else {
+                    showNotifications = true
+                }
+            }
+            !navigation.leaveRequestId.isNullOrBlank() -> {
+                if (navigation.organizationId == organization.id) {
+                    requestedLeaveRequestId = navigation.leaveRequestId
+                    communityFeature = "availability"
+                } else {
+                    showNotifications = true
+                }
             }
             else -> showNotifications = true
         }
@@ -1133,6 +1157,24 @@ private fun WorkspaceDashboard(
                         showTeamChat = true
                     }
                 },
+                onOpenChurchAnnouncement = { notification ->
+                    if (notification.organizationId == organization.id &&
+                        !notification.announcementId.isNullOrBlank()
+                    ) {
+                        requestedChurchAnnouncementId = notification.announcementId
+                        communityFeature = "church"
+                        showNotifications = false
+                    }
+                },
+                onOpenLeaveRequest = { notification ->
+                    if (notification.organizationId == organization.id &&
+                        !notification.leaveRequestId.isNullOrBlank()
+                    ) {
+                        requestedLeaveRequestId = notification.leaveRequestId
+                        communityFeature = "availability"
+                        showNotifications = false
+                    }
+                },
                 modifier = Modifier.padding(innerPadding)
             )
             showMemberProfile -> selectedMemberProfile?.let { member ->
@@ -1189,6 +1231,7 @@ private fun WorkspaceDashboard(
                 userId = userId,
                 role = workspace.role,
                 memberCount = workspace.members.size,
+                openAnnouncementId = requestedChurchAnnouncementId,
                 onOpenMembers = {
                     communityFeature = null
                     showTeamManagement = true
@@ -1214,6 +1257,7 @@ private fun WorkspaceDashboard(
                 organizationId = organization.id,
                 userId = userId,
                 role = workspace.role,
+                openLeaveRequestId = requestedLeaveRequestId,
                 modifier = Modifier.padding(innerPadding)
             )
             communityFeature == "events" -> ChurchEventsScreen(
