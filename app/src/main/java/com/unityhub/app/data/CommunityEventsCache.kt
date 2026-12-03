@@ -81,5 +81,17 @@ class CommunityEventsCache(context: Context) {
             .apply()
     }
 
+    /** Remove all locally retained event snapshots when the signed-in account/workspace is cleared. */
+    fun clearAll() {
+        preferences.edit().clear().apply()
+    }
+
     private fun key(userId: String, organizationId: String) = "$userId:$organizationId"
+}
+
+
+/** Pure lifecycle rule shared by event and personal-availability cache cleanup. */
+internal object CommunityCacheLifecycleRules {
+    fun shouldClearForWorkspaceChange(previousOrganizationId: String?, activeOrganizationId: String?): Boolean =
+        previousOrganizationId != null && previousOrganizationId != activeOrganizationId
 }

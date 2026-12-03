@@ -84,6 +84,9 @@ import com.unityhub.app.data.NotificationRules
 import com.unityhub.app.data.NotificationsRepository
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.data.WorkspacePageMemoryCache
+import com.unityhub.app.data.CommunityEventsCache
+import com.unityhub.app.data.CommunityAvailabilityCache
+import com.unityhub.app.data.CommunityCacheLifecycleRules
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.sync.OfflineSyncScheduler
 import com.unityhub.app.push.UnityHubPushNavigation
@@ -129,16 +132,25 @@ fun UnityHubApp(
     val repository = remember { OrganizationRepository(client) }
     val context = LocalContext.current
     val offlineWorkspaceCache = remember(context) { OfflineWorkspaceCache(context) }
+    val communityEventsCache = remember(context) { CommunityEventsCache(context) }
+    val communityAvailabilityCache = remember(context) { CommunityAvailabilityCache(context) }
     val scope = rememberCoroutineScope()
+
+    fun clearLocalCommunitySnapshots() {
+        communityEventsCache.clearAll()
+        communityAvailabilityCache.clearAll()
+    }
 
     fun handleSignOut() {
         WorkspacePageMemoryCache.clearAll()
+        clearLocalCommunitySnapshots()
         onSignOut()
     }
 
     var workspace by remember { mutableStateOf<OrganizationWorkspace?>(null) }
     var offlineWorkspace by remember { mutableStateOf<OfflineWorkspaceSnapshot?>(null) }
     var cachedWorkspaceRole by remember { mutableStateOf<String?>(null) }
+    var cachedWorkspaceOrganizationId by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var actionInProgress by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
@@ -205,6 +217,10 @@ fun UnityHubApp(
             WorkspacePageMemoryCache.clearAll()
         }
         cachedWorkspaceRole = activeRole
+        if (CommunityCacheLifecycleRules.shouldClearForWorkspaceChange(cachedWorkspaceOrganizationId, activeOrganizationId)) {
+            clearLocalCommunitySnapshots()
+        }
+        cachedWorkspaceOrganizationId = activeOrganizationId
         if (userId.isNotBlank() && !activeOrganizationId.isNullOrBlank()) {
             WorkspacePageMemoryCache.retainScope(userId, activeOrganizationId)
             OfflineSyncScheduler.schedule(context, userId, activeOrganizationId)

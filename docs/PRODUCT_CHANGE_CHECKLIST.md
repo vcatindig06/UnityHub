@@ -468,3 +468,19 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Audit every mutation entry point and add explicit tests that a failed write does not invalidate or mutate the cache prematurely.
 
 **Delivery gate:** this milestone only makes existing Home/Community/Songs/Services snapshots consistent with the repository writes covered above. Events, availability, announcements, member data and other secondary screens remain demand-loaded; no release or stable update publication is authorized.
+
+
+### M26 — Community calendar cache lifecycle (2026-12-03)
+
+**Implemented on the milestone branch; validation is pending.**
+
+- [x] Add explicit purge operations for the persisted event and personal-availability snapshots.
+- [x] Clear both Community snapshots on sign-out before handing off to the authentication flow.
+- [x] Clear both Community snapshots when the active organization changes or is removed.
+- [x] Keep first workspace resolution and same-organization refreshes from unnecessarily deleting usable offline snapshots.
+- [x] Add unit tests for first resolution, same-organization retention, organization switch, and leaving an organization.
+- [x] Preserve privacy boundaries: event snapshots still contain only published organization-wide events; availability snapshots still contain only the signed-in user's own blocks; RSVP records, team schedules, leave requests, and private reasons remain excluded.
+- [ ] Add Android instrumentation coverage proving persisted preferences are physically removed after sign-out/workspace change.
+- [ ] Verify offline behavior on a physical device after sign-out, re-authentication, and organization switching.
+
+**Delivery gate:** the cleanup is scoped to the two Community calendar cache stores and does not clear the separate workspace/offline sync data. No stable release publication is authorized.
