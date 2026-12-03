@@ -69,6 +69,7 @@ import com.unityhub.app.data.ChurchProfileDto
 import com.unityhub.app.data.ChurchServiceScheduleDto
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.CommunityChurchCache
+import com.unityhub.app.data.CommunityMutationCacheInvalidator
 import com.unityhub.app.data.CommunityChurchSnapshot
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.ui.components.UnityHubEmptyState
@@ -105,11 +106,18 @@ fun MyChurchScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
     val managementRepository = remember { TeamManagementRepository(SupabaseClientProvider.client) }
     val assetRepository = remember { CommunityAssetRepository(SupabaseClientProvider.client) }
     val churchCache = remember(context) { CommunityChurchCache(context) }
+    val mutationCacheInvalidator = remember(churchCache) {
+        CommunityMutationCacheInvalidator(
+            invalidateChurchSnapshots = churchCache::invalidateOrganization
+        )
+    }
+    val repository = remember(mutationCacheInvalidator) {
+        CommunityFeatureRepository(SupabaseClientProvider.client, mutationCacheInvalidator)
+    }
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
     var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
