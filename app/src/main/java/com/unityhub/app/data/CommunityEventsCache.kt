@@ -81,5 +81,10 @@ class CommunityEventsCache(context: Context) {
             .apply()
     }
 
+    /** Remove all locally retained event snapshots when the signed-in account/workspace is cleared. */
+    fun clearAll() {
+        preferences.edit().clear().apply()
+    }
+
     private fun key(userId: String, organizationId: String) = "$userId:$organizationId"
 }
