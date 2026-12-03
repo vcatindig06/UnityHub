@@ -217,13 +217,20 @@ class AccountRepository(
      */
     private suspend fun invalidateProfileSnapshots(userId: String) {
         WorkspacePageMemoryCache.clearUser(userId)
-        val organizationIds = runCatching {
+        val organizationIds = try {
             client.from("organization_members").select {
                 filter { eq("user_id", userId) }
             }.decodeList<OrganizationMemberDto>()
                 .map { it.organizationId }
                 .distinct()
-        }.getOrDefault(emptyList())
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The profile write already succeeded. If membership lookup is
+            // unavailable, evict the process cache rather than risk stale public cards.
+            WorkspacePageMemoryCache.clearAll()
+            return
+        }
         organizationIds.forEach { organizationId ->
             WorkspacePageMemoryCache.invalidateOrganizationPages(
                 organizationId, "community-overview"
