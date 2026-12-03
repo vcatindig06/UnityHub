@@ -65,6 +65,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -107,6 +109,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongSetlistsScreen(
     organizationId: String,
@@ -154,6 +157,7 @@ fun SongSetlistsScreen(
     var notesEditingItem by remember { mutableStateOf<SongSetlistItemDto?>(null) }
     val setlistListState = remember(selectedSetlist?.id) { LazyListState() }
     var loading by remember(organizationId) { mutableStateOf(true) }
+    var refreshing by remember(organizationId, userId) { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
 
@@ -203,6 +207,18 @@ fun SongSetlistsScreen(
                 ?: "Setlists could not be loaded. Check your connection and try again."
         } finally {
             if (showLoader) loading = false
+        }
+    }
+
+    fun refresh() {
+        if (loading || !WorkspaceRefreshRules.canStart(refreshing, saving)) return
+        scope.launch {
+            refreshing = true
+            try {
+                reloadData(selectedId = selectedSetlist?.id)
+            } finally {
+                refreshing = false
+            }
         }
     }
 
@@ -325,10 +341,15 @@ fun SongSetlistsScreen(
         }
     }
 
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { refresh() },
+        modifier = modifier.fillMaxSize()
     ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -387,16 +408,24 @@ fun SongSetlistsScreen(
             )
         } else if (selectedSetlist == null) {
             if (setlists.isEmpty()) {
-                UnityHubEmptyState(
-                    title = "No setlists yet",
-                    description = if (canManage) {
-                        "Create a setlist and choose at least two songs from your team library."
-                    } else {
-                        "Your team’s saved song collections will appear here."
-                    },
-                    actionLabel = if (canManage) "Create setlist" else null,
-                    onAction = if (canManage) ::openCreateDialog else null
-                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        UnityHubEmptyState(
+                            title = "No setlists yet",
+                            description = if (canManage) {
+                                "Create a setlist and choose at least two songs from your team library."
+                            } else {
+                                "Your team’s saved song collections will appear here."
+                            },
+                            actionLabel = if (canManage) "Create setlist" else null,
+                            onAction = if (canManage) ::openCreateDialog else null
+                        )
+                    }
+                }
             } else {
                 LazyColumn(
                     flingBehavior = unityHubSmoothFlingBehavior(),
@@ -915,6 +944,7 @@ fun SongSetlistsScreen(
                 }
             }
         }
+    }
     }
 
     if (notesEditingItem != null) {
