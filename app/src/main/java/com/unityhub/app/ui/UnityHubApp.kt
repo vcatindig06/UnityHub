@@ -56,12 +56,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -865,6 +867,39 @@ private fun WorkspaceDashboard(
     val notificationsRepository = remember { NotificationsRepository(SupabaseClientProvider.client) }
     var unreadNotificationCount by remember(userId) { mutableStateOf(0) }
     val organization = workspace.organization ?: return
+    val screenStateHolder = rememberSaveableStateHolder()
+    val screenStateScopeKey = WorkspaceScreenStateRules.scopeKey(
+        userId = userId,
+        organizationId = organization.id,
+        role = workspace.role
+    )
+    val screenDestination = WorkspaceScreenStateRules.destination(
+        selectedTab = selectedTab,
+        showSettings = showSettings,
+        showNotifications = showNotifications,
+        showMemberProfile = showMemberProfile,
+        showPersonalProfile = showPersonalProfile,
+        showTeamManagement = showTeamManagement,
+        showTeamChat = showTeamChat,
+        showSharedFiles = showSharedFiles,
+        communityFeature = communityFeature,
+        showCommunityHub = showCommunityHub
+    )
+    val screenStateKey = WorkspaceScreenStateRules.stateKey(
+        screenStateScopeKey, screenDestination
+    )
+
+    // Drop transient UI state when the authenticated account, workspace or role
+    // changes. Screen data itself continues to follow repository/RLS rules.
+    DisposableEffect(screenStateScopeKey, screenStateHolder) {
+        onDispose {
+            WorkspaceScreenStateRules.destinations.forEach { destination ->
+                screenStateHolder.removeState(
+                    WorkspaceScreenStateRules.stateKey(screenStateScopeKey, destination)
+                )
+            }
+        }
+    }
 
     LaunchedEffect(userId) {
         if (userId.isBlank()) return@LaunchedEffect
@@ -1135,7 +1170,8 @@ private fun WorkspaceDashboard(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        when {
+        WorkspaceScreenStateProvider(screenStateHolder, screenStateKey) {
+            when {
             showSettings -> AccountSettingsScreen(
                 organizationName = organization.name,
                 role = roleLabel(workspace.role),
@@ -1466,6 +1502,7 @@ private fun WorkspaceDashboard(
                     },
                     modifier = Modifier.padding(innerPadding)
                 )
+            }
             }
         }
     }
