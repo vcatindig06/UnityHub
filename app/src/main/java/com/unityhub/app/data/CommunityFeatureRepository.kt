@@ -331,11 +331,12 @@ class CommunityFeatureRepository(
                 set("status", status)
                 set("updated_at", Instant.now().toString())
             }) {
+                select()
                 filter {
                     eq("id", eventId)
                     eq("organization_id", organizationId)
                 }
-            }
+            }.decodeList<ChurchEventDto>().size
         },
         cacheInvalidator = mutationCacheInvalidator
     )
@@ -987,7 +988,8 @@ class CommunityFeatureRepository(
         require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt))
         require(audience in setOf("organization", "leaders"))
         require(capacity == null || capacity in 1..100_000)
-        client.from("church_events").update({
+        require(organizationId.isNotBlank() && eventId.isNotBlank())
+        val updated = client.from("church_events").update({
             set("title", title.trim())
             set("summary", summary.trim())
             set("description", description.trim())
@@ -1009,8 +1011,13 @@ class CommunityFeatureRepository(
             set("linked_shared_file_id", linkedSharedFileId)
             set("updated_at", Instant.now().toString())
         }) {
+            select()
             filter { eq("id", eventId); eq("organization_id", organizationId) }
-        }
+        }.decodeList<ChurchEventDto>()
+        requireCommunityMutationApplied(
+            updated.size,
+            "This event could not be updated. It may no longer exist or you may not have permission."
+        )
         mutationCacheInvalidator.eventsChanged(organizationId)
     }
 
