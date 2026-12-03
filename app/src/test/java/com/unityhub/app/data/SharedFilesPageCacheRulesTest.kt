@@ -53,9 +53,8 @@ class SharedFilesPageCacheRulesTest {
         WorkspacePageMemoryCache.write("user-a", "org-b", SharedFilesPageCacheRules.PAGE_KEY, snapshot, now)
         WorkspacePageMemoryCache.write("user-a", "org-a", "song-library", "unrelated", now)
 
-        WorkspacePageMemoryCache.invalidateOrganizationPages(
-            "org-a", SharedFilesPageCacheRules.PAGE_KEY
-        )
+        SharedFilesPageCacheInvalidator.organizationAccessChanged("org-a")
+        SharedFilesPageCacheInvalidator.organizationAccessChanged(" ")
 
         assertEquals(
             null,
