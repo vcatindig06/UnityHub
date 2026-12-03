@@ -21,7 +21,7 @@ class CommunityEventMutationCoordinatorTest {
 
         coordinator.updateStatus("org-1", "event-7", "published")
 
-        assertEquals(listOf("org-1" to "event-7" to "published"), gateway.calls)
+        assertEquals(listOf(Triple("org-1", "event-7", "published")), gateway.calls)
         assertEquals(listOf("write-started", "write-committed"), trace)
         assertEquals(listOf("org-1"), invalidatedOrganizations)
     }
