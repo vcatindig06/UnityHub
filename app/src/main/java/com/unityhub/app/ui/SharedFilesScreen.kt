@@ -392,7 +392,6 @@ fun SharedFilesScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                         TextButton(onClick = { refresh() }) {
-                            Icon(Icons.Default.Refresh, contentDescription = null)
                             Text("Try again")
                         }
                     }
