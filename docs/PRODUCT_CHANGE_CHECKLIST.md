@@ -482,7 +482,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Keep first workspace resolution and same-organization refreshes from unnecessarily deleting usable offline snapshots.
 - [x] Add unit tests for first resolution, same-organization retention, organization switch, and leaving an organization.
 - [x] Preserve privacy boundaries: event snapshots still contain only published organization-wide events; availability snapshots still contain only the signed-in user's own blocks; RSVP records, team schedules, leave requests, and private reasons remain excluded.
-- [ ] Add Android instrumentation coverage proving persisted preferences are physically removed after sign-out/workspace change.
+- [x] Add Android emulator instrumentation coverage proving event and personal-availability preference entries are physically removed by sign-out cleanup.
 - [ ] Verify offline behavior on a physical device after sign-out, re-authentication, and organization switching.
 
 **Delivery gate:** the cleanup is scoped to the two Community calendar cache stores and does not clear the separate workspace/offline sync data. No stable release publication is authorized.
@@ -497,7 +497,8 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Invalidate in-memory Community overview snapshots after member role changes, member removal, ownership transfer, approved join requests, and profile edits.
 - [x] Keep cache invalidation after successful repository writes; a failed write leaves the existing snapshot untouched.
 - [x] Preserve data minimization: RSVP, waitlist, reminder, attendance, and leave-request detail rows are not included in these persisted snapshots and remain server-loaded.
-- [x] Add unit tests for organization/user key scoping and successful/failed fake mutation boundaries.
+- [x] Add unit tests for organization/user key scoping, invalidator callback dispatch, and successful/failed fake mutation boundaries.
+- [x] Add Android emulator instrumentation proving organization-scoped event/church invalidation, member-scoped availability invalidation, and sign-out preference cleanup physically remove the expected stored keys.
 - [ ] Run physical-device checks with two or more member accounts for event edits, availability edits, role changes, profile edits, and offline re-entry.
 - [ ] Complete the M26 instrumentation test that verifies SharedPreferences keys are physically removed after workspace switch and sign-out.
 
