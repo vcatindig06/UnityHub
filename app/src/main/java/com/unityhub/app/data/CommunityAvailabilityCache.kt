@@ -91,6 +91,18 @@ class CommunityAvailabilityCache(context: Context) {
             .apply()
     }
 
+    /** Remove every saved month for one member in one organization. */
+    fun invalidateUserOrganization(userId: String, organizationId: String) {
+        val matchingKeys = preferences.all.keys.filter {
+            CommunitySnapshotCacheKeyRules.belongsToUserOrganization(it, userId, organizationId)
+        }
+        if (matchingKeys.isNotEmpty()) {
+            preferences.edit().apply {
+                matchingKeys.forEach { remove(it) }
+            }.apply()
+        }
+    }
+
     /** Remove personal availability snapshots on sign-out or workspace switch. */
     fun clearAll() {
         preferences.edit().clear().apply()
