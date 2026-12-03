@@ -653,7 +653,7 @@ fun MyAvailabilityScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         "Offline copy · Your availability only · last updated " +
-                            java.text.DateFormat.getDateTimeInstance().format(java.util.Date(cachedAvailabilityAtMillis!!)),
+                            java.time.format.DateTimeFormatter.ofPattern("MM-dd-yyyy hh-mm a", Locale.US).withZone(zone).format(java.time.Instant.ofEpochMilli(cachedAvailabilityAtMillis!!)),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -908,7 +908,7 @@ fun MyAvailabilityScreen(
             UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     UnityHubSectionHeader(
-                        title = selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault())),
+                        title = selectedDate.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US)),
                         supportingText = "Availability shown here follows each member's privacy choice."
                     )
                     if (loading && !showingCachedAvailability) {
@@ -1012,7 +1012,7 @@ fun MyAvailabilityScreen(
                                     requestZone
                                 )
                                 val requestDateLabel = requestDateRange?.let { (firstDay, lastDay) ->
-                                    val dateFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
+                                    val dateFormatter = DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US)
                                     val firstLabel = firstDay.format(dateFormatter)
                                     val lastLabel = lastDay.format(dateFormatter)
                                     if (firstDay == lastDay) firstLabel else "$firstLabel – $lastLabel"
