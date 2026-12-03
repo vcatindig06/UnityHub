@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
+
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubFilterChip
@@ -116,6 +118,7 @@ fun AssignmentOverviewScreen(
         modifier = modifier.fillMaxSize()
     ) {
     LazyColumn(
+        flingBehavior = unityHubSmoothFlingBehavior(),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
