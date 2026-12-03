@@ -126,6 +126,7 @@ fun SongLibraryScreen(
     onSongEditorRequestHandled: () -> Unit = {},
     openCreateSetlistRequestId: Int = 0,
     onCreateSetlistRequestHandled: () -> Unit = {},
+    pageActive: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { SongRepository(SupabaseClientProvider.client) }
@@ -183,7 +184,7 @@ fun SongLibraryScreen(
     var error by remember { mutableStateOf("") }
     var importMessage by remember { mutableStateOf("") }
 
-    BackHandler(enabled = selectedSong != null || editorOpen || showSetlists) {
+    BackHandler(enabled = pageActive && (selectedSong != null || editorOpen || showSetlists)) {
         when {
             selectedSong != null -> selectedSong = null
             editorOpen && !saving -> editorOpen = false
