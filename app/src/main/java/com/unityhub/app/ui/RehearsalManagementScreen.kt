@@ -859,6 +859,7 @@ fun RehearsalManagementScreen(
         }
     }
 }
+}
 
 @Composable
 internal fun RehearsalListCard(
