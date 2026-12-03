@@ -995,7 +995,7 @@ fun AccountSettingsScreen(
                 ) {
                     Text(
                         when (selectedLegalDocument) {
-                            "terms" -> "Review copy · Operator, effective date and governing law must be confirmed before production use."
+                            "terms" -> "Review copy · Operator, contact, effective date, governing law and Privacy Notice must be confirmed before production use."
                             "license" -> "Applies to first-party UnityHub source code. UnityHub brand assets are reserved separately."
                             else -> "Direct dependency summary. The resolved Gradle dependency graph must be checked before every public release."
                         },
