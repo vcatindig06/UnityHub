@@ -450,7 +450,7 @@ fun TeamManagementScreen(
     }
 
     PullToRefreshBox(
-        isRefreshing = refreshInProgress && members.isNotEmpty(),
+        isRefreshing = refreshInProgress,
         onRefresh = { refresh() },
         modifier = modifier.fillMaxSize()
     ) {
@@ -464,7 +464,7 @@ fun TeamManagementScreen(
                 title = "Members",
                 supportingText = "${members.size} team members",
                 actionLabel = "Refresh",
-                actionEnabled = !dataLoading && !saving,
+                actionEnabled = !dataLoading && !saving && !refreshInProgress,
                 onAction = { refresh() }
             )
         }
