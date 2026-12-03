@@ -469,7 +469,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Add repository mutation tests with a fake data gateway; current cache tests validate invalidation behavior but not Supabase write outcomes.
 - [~] Continue the full mutation-entry-point audit; the church, event, availability-block, membership, and profile paths above now invalidate only after success. Leave/RSVP/waitlist/reminder/attendance records are not cached by these snapshots and remain server-loaded.
 
-**Delivery gate:** this milestone only makes existing Home/Community/Songs/Services snapshots consistent with the repository writes covered above. Events, availability, announcements, member data and other secondary screens remain demand-loaded; no release or stable update publication is authorized.
+**Delivery gate:** M25 covers the existing Home/Community/Songs/Services memory snapshots; M27 adds targeted persisted Community cache invalidation for church, events, and personal availability plus member/profile invalidation. The broader repository fake-gateway audit and physical-device QA remain open; no release or stable update publication is authorized.
 
 
 ### M26 — Community calendar cache lifecycle (2026-12-03)
