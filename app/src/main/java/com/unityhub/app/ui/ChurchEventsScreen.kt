@@ -72,6 +72,7 @@ import com.unityhub.app.data.CommunityAssetRepository
 import com.unityhub.app.data.SongSetlistRepository
 import com.unityhub.app.data.CommunityFeatureRepository
 import com.unityhub.app.data.CommunityEventsCache
+import com.unityhub.app.data.CommunityMutationCacheInvalidator
 import com.unityhub.app.data.CommunityEventsSnapshot
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.data.TeamAccessRules
@@ -109,8 +110,15 @@ fun ChurchEventsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val repository = remember { CommunityFeatureRepository(SupabaseClientProvider.client) }
     val eventsCache = remember(context) { CommunityEventsCache(context) }
+    val mutationCacheInvalidator = remember(eventsCache) {
+        CommunityMutationCacheInvalidator(
+            invalidateEventSnapshots = eventsCache::invalidateOrganization
+        )
+    }
+    val repository = remember(mutationCacheInvalidator) {
+        CommunityFeatureRepository(SupabaseClientProvider.client, mutationCacheInvalidator)
+    }
     val assets = remember { CommunityAssetRepository(SupabaseClientProvider.client) }
     val serviceRepository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
