@@ -131,6 +131,11 @@ fun UnityHubApp(
     val offlineWorkspaceCache = remember(context) { OfflineWorkspaceCache(context) }
     val scope = rememberCoroutineScope()
 
+    fun handleSignOut() {
+        WorkspacePageMemoryCache.clearAll()
+        onSignOut()
+    }
+
     var workspace by remember { mutableStateOf<OrganizationWorkspace?>(null) }
     var offlineWorkspace by remember { mutableStateOf<OfflineWorkspaceSnapshot?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -212,12 +217,12 @@ fun UnityHubApp(
             organizationName = offlineWorkspace!!.organizationName,
             userId = userId,
             onRetry = { reload() },
-            onSignOut = onSignOut
+            onSignOut = ::handleSignOut
         )
         workspace == null -> ErrorScreen(
             message = errorMessage.ifBlank { "Your workspace could not be loaded." },
             onRetry = { reload() },
-            onSignOut = onSignOut
+            onSignOut = ::handleSignOut
         )
         workspace?.organization == null -> OrganizationOnboardingScreen(
             workspace = workspace!!,
@@ -231,7 +236,7 @@ fun UnityHubApp(
                 runAction { repository.requestToJoin(organizationId, role) }
             },
             onRefresh = { reload() },
-            onSignOut = onSignOut
+            onSignOut = ::handleSignOut
         )
         else -> WorkspaceDashboard(
             workspace = workspace!!,
@@ -242,7 +247,7 @@ fun UnityHubApp(
                 runAction { repository.reviewJoinRequest(requestId, approve, assignedRole) }
             },
             onRefresh = { reload() },
-            onSignOut = onSignOut,
+            onSignOut = ::handleSignOut,
             pushNavigation = pushNavigation,
             onPushNavigationHandled = onPushNavigationHandled,
             themeMode = themeMode,
