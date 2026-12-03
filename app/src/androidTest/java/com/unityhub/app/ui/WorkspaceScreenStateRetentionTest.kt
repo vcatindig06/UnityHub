@@ -20,8 +20,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -82,16 +84,16 @@ class WorkspaceScreenStateRetentionTest {
 
         composeRule.onNodeWithTag("identity-draft").performTextInput("private leave note")
         composeRule.onNodeWithText("Switch identity").performClick()
-        composeRule.onNodeWithTag("identity-draft").assertTextEquals("")
+        composeRule.onNodeWithTag("identity-draft").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
         composeRule.onNodeWithTag("identity-draft").performTextInput("new member draft")
         composeRule.onNodeWithText("Switch identity").performClick()
-        composeRule.onNodeWithTag("identity-draft").assertTextEquals("")
+        composeRule.onNodeWithTag("identity-draft").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
 
         composeRule.onNodeWithTag("identity-draft").performTextInput("sign-out draft")
         composeRule.onNodeWithText("Sign out and clear").performClick()
         composeRule.onNodeWithText("Switch identity").performClick()
         composeRule.onNodeWithText("Switch identity").performClick()
-        composeRule.onNodeWithTag("identity-draft").assertTextEquals("")
+        composeRule.onNodeWithTag("identity-draft").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
     }
 
     @Test
@@ -152,7 +154,7 @@ class WorkspaceScreenStateRetentionTest {
         composeRule.onNodeWithText("Services page").assertIsDisplayed()
 
         composeRule.onNodeWithText("Back to Songs").performClick()
-        composeRule.onNodeWithTag("retention-search").assertTextEquals("Worship set")
+        composeRule.onNodeWithTag("retention-search").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Worship set")))
         composeRule.onNodeWithText("Song 25").assertIsDisplayed()
     }
 }
