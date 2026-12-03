@@ -78,6 +78,21 @@ class WorkspacePageMemoryCacheTest {
     }
 
     @Test
+    fun invalidatesOnlySelectedPagesWithinAnOrganizationAcrossUsers() {
+        WorkspacePageMemoryCache.write("user-a", "org-a", "home-services", TestSnapshot("home"), now)
+        WorkspacePageMemoryCache.write("user-b", "org-a", "community-overview", TestSnapshot("community"), now)
+        WorkspacePageMemoryCache.write("user-a", "org-a", "song-library", TestSnapshot("songs"), now)
+        WorkspacePageMemoryCache.write("user-a", "org-b", "home-services", TestSnapshot("other-org"), now)
+
+        WorkspacePageMemoryCache.invalidateOrganizationPages("org-a", "home-services", "community-overview")
+
+        assertNull(WorkspacePageMemoryCache.read("user-a", "org-a", "home-services", TestSnapshot::class.java, now))
+        assertNull(WorkspacePageMemoryCache.read("user-b", "org-a", "community-overview", TestSnapshot::class.java, now))
+        assertTrue(WorkspacePageMemoryCache.read("user-a", "org-a", "song-library", TestSnapshot::class.java, now) != null)
+        assertTrue(WorkspacePageMemoryCache.read("user-a", "org-b", "home-services", TestSnapshot::class.java, now) != null)
+    }
+
+    @Test
     fun evictsLeastRecentlyUsedEntriesWhenBoundIsExceeded() {
         repeat(WorkspacePageCacheRules.MAX_ENTRY_COUNT + 1) { index ->
             WorkspacePageMemoryCache.write("user-a", "org-a", "page-$index", TestSnapshot(index.toString()), now)
