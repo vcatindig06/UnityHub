@@ -188,7 +188,9 @@ class TeamManagementRepository(private val client: SupabaseClient) {
                 )
             },
             afterSuccess = {
-                WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+                WorkspacePageMemoryCache.invalidateOrganizationPages(
+                    organizationId, "community-overview", SharedFilesPageCacheRules.PAGE_KEY
+                )
             }
         )
     }
