@@ -2313,7 +2313,7 @@ private fun TeamChatMessageBubble(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            listOf("❤️", "😂", "😮", "😢", "😡", "👍").forEach { emoji ->
+                            listOf("❤️", "😆", "😮", "😢", "😠", "👍").forEach { emoji ->
                                 TextButton(
                                     onClick = {
                                         showQuickReactionTray = false
