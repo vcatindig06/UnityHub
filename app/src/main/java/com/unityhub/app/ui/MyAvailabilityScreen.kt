@@ -324,16 +324,23 @@ fun MyAvailabilityScreen(
         memberMatches && ministryMatches && statusMatches && nameMatches
     }
 
+    val myEventOccurrences = remember(selectedDate, events, myEventRsvps, userId, zone) {
+        val rsvpByEventId = myEventRsvps.associateBy { it.eventId }
+        val eligibleEvents = events.filter { event ->
+            val response = rsvpByEventId[event.id]?.response
+            event.status == "published" &&
+                (event.organizerId == userId || response in setOf("going", "maybe"))
+        }
+        expandChurchEventOccurrences(eligibleEvents, selectedDate, selectedDate, zone)
+    }
+
     val commitmentsForSelectedDate = remember(
         selectedDate,
         myServiceAssignments,
         myRehearsalIds,
-        myEventRsvps,
-        rehearsals,
-        events,
-        userId
+        myEventOccurrences,
+        rehearsals
     ) {
-        val rsvpByEventId = myEventRsvps.associateBy { it.eventId }
         buildList {
             myServiceAssignments
                 .filter { it.assignment.responseStatus != "declined" }
@@ -352,24 +359,9 @@ fun MyAvailabilityScreen(
                     add(Triple(rehearsal.id, "Rehearsal", rehearsal.title))
                 }
 
-            events
-                .filter { event ->
-                    val response = rsvpByEventId[event.id]?.response
-                    event.status == "published" &&
-                        (event.organizerId == userId || response in setOf("going", "maybe")) &&
-                        runCatching {
-                            val start = Instant.parse(event.startsAt)
-                            val end = Instant.parse(event.endsAt)
-                            val eventZone = runCatching { ZoneId.of(event.timeZone) }.getOrDefault(zone)
-                            val firstDay = start.atZone(eventZone).toLocalDate()
-                            val lastDay = (if (end.isAfter(start)) end.minusNanos(1) else start)
-                                .atZone(eventZone).toLocalDate()
-                            selectedDate >= firstDay && selectedDate <= lastDay
-                        }.getOrDefault(false)
-                }
-                .forEach { event ->
-                    add(Triple(event.id, "Event", event.title))
-                }
+            myEventOccurrences.forEach { event ->
+                add(Triple(event.id, "Event", event.title))
+            }
         }
     }
 
@@ -378,7 +370,7 @@ fun MyAvailabilityScreen(
         commitmentsForSelectedDate,
         myServiceAssignments,
         rehearsals,
-        events,
+        myEventOccurrences,
         zone
     ) {
         buildList {
@@ -422,7 +414,7 @@ fun MyAvailabilityScreen(
                     }
 
                     "Event" -> {
-                        val event = events.firstOrNull { it.id == id } ?: return@forEach
+                        val event = myEventOccurrences.firstOrNull { it.id == id } ?: return@forEach
                         val start = runCatching { Instant.parse(event.startsAt) }.getOrNull()
                             ?: return@forEach
                         val end = runCatching { Instant.parse(event.endsAt) }.getOrNull()
