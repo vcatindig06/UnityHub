@@ -83,6 +83,7 @@ import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.NotificationRules
 import com.unityhub.app.data.NotificationsRepository
 import com.unityhub.app.data.SupabaseClientProvider
+import com.unityhub.app.data.WorkspacePageMemoryCache
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.sync.OfflineSyncScheduler
 import com.unityhub.app.push.UnityHubPushNavigation
@@ -194,9 +195,13 @@ fun UnityHubApp(
     LaunchedEffect(userId, workspace?.organization?.id) {
         val activeOrganizationId = workspace?.organization?.id
         if (userId.isNotBlank() && !activeOrganizationId.isNullOrBlank()) {
+            WorkspacePageMemoryCache.retainScope(userId, activeOrganizationId)
             OfflineSyncScheduler.schedule(context, userId, activeOrganizationId)
-        } else if (workspace != null && userId.isNotBlank()) {
-            OfflineSyncScheduler.cancel(context, userId)
+        } else {
+            WorkspacePageMemoryCache.clearAll()
+            if (workspace != null && userId.isNotBlank()) {
+                OfflineSyncScheduler.cancel(context, userId)
+            }
         }
     }
 
@@ -1276,6 +1281,7 @@ private fun WorkspaceDashboard(
             )
             showCommunityHub -> CommunityHubScreen(
                 organizationId = organization.id,
+                userId = userId,
                 memberCount = workspace.members.size,
                 onOpenTeam = {
                     communityOverlayReturn = true
