@@ -58,9 +58,7 @@ import com.unityhub.app.data.ChurchEventRsvpDto
 import com.unityhub.app.data.MyServiceAssignment
 import com.unityhub.app.data.CommunityAvailabilityInsights
 import com.unityhub.app.data.AvailabilityCommitmentWindow
-import com.unityhub.app.data.ServicePlanDto
 import com.unityhub.app.data.RehearsalDto
-import com.unityhub.app.data.ServicePlanRepository
 import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.ServiceAssignmentRepository
 import com.unityhub.app.data.TeamManagementRepository
@@ -102,7 +100,6 @@ fun MyAvailabilityScreen(
     val availabilityCache = remember(context) { CommunityAvailabilityCache(context) }
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
     val managementRepository = remember { TeamManagementRepository(SupabaseClientProvider.client) }
-    val serviceRepository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
     val canRespond = TeamAccessRules.canParticipate(role)
     val zone = remember { ZoneId.systemDefault() }
@@ -116,7 +113,6 @@ fun MyAvailabilityScreen(
     var members by remember(organizationId, userId, leaderView) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
     var ministryPositions by remember(organizationId) { mutableStateOf<List<MinistryPositionDto>>(emptyList()) }
     var memberMinistryAssignments by remember(organizationId) { mutableStateOf<List<MemberMinistryPositionDto>>(emptyList()) }
-    var servicePlans by remember(organizationId) { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var rehearsals by remember(organizationId) { mutableStateOf<List<RehearsalDto>>(emptyList()) }
     var events by remember(organizationId) { mutableStateOf<List<ChurchEventDto>>(emptyList()) }
     var myServiceAssignments by remember(organizationId, userId) { mutableStateOf<List<MyServiceAssignment>>(emptyList()) }
@@ -189,7 +185,6 @@ fun MyAvailabilityScreen(
                 val loadedMembers = teamRepository.loadTeamMembers(organizationId)
                 val loadedMinistryPositions = managementRepository.loadMinistryPositions(organizationId)
                 val loadedMemberMinistryAssignments = managementRepository.loadMemberPositions(organizationId)
-                val loadedServices = serviceRepository.loadPlans(organizationId)
                 val loadedRehearsals = rehearsalRepository.loadRehearsals(organizationId)
                 val loadedEvents = repository.loadEvents(organizationId)
                 val loadedMyServiceAssignments = teamRepository.loadMyAssignments(organizationId, userId)
@@ -215,7 +210,6 @@ fun MyAvailabilityScreen(
                 members = loadedMembers
                 ministryPositions = loadedMinistryPositions
                 memberMinistryAssignments = loadedMemberMinistryAssignments
-                servicePlans = loadedServices
                 rehearsals = loadedRehearsals
                 events = loadedEvents
                 myServiceAssignments = loadedMyServiceAssignments
