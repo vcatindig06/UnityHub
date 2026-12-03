@@ -50,6 +50,7 @@ import com.unityhub.app.push.UnityHubNotificationManager
 import com.unityhub.app.push.UnityHubPushNavigation
 import com.unityhub.app.ui.UnityHubApp
 import com.unityhub.app.ui.AppUpdateController
+import com.unityhub.app.ui.AppFontScaleRules
 import com.unityhub.app.ui.components.UnityHubLoadingScreen
 import com.unityhub.app.ui.auth.AuthScreen
 import com.unityhub.app.ui.auth.PasswordRecoveryScreen
@@ -89,11 +90,11 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(preferences.getString("theme_mode", "system") ?: "system")
             }
             var fontScale by rememberSaveable {
-                mutableFloatStateOf(preferences.getFloat("font_scale", 1.0f).coerceIn(0.9f, 1.2f))
+                mutableFloatStateOf(AppFontScaleRules.normalize(preferences.getFloat("font_scale", AppFontScaleRules.DEFAULT)))
             }
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
-                LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * fontScale)
+                LocalDensity provides Density(baseDensity.density, AppFontScaleRules.effectiveScale(baseDensity.fontScale, fontScale))
             ) {
                 UnityHubTheme(themeMode = themeMode) {
                 BackHandler {
@@ -176,7 +177,7 @@ class MainActivity : ComponentActivity() {
                             },
                             fontScale = fontScale,
                             onFontScaleChanged = { selectedScale ->
-                                fontScale = selectedScale.coerceIn(0.9f, 1.2f)
+                                fontScale = AppFontScaleRules.normalize(selectedScale)
                                 preferences.edit().putFloat("font_scale", fontScale).apply()
                             },
                             onSignOut = {
