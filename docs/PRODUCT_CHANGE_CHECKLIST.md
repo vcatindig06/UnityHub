@@ -421,7 +421,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 #### Global application behavior
 - [~] Apply pull-to-refresh to the primary lists in Home/Community/Shared Files and the M23 Church, Events, Availability, Member Profile, Assignment, Songs, Services, Rehearsals, and Notifications screens; remaining secondary lists and manual retry controls still need an app-wide audit. Filter-icon dialogs and content minimization are not yet complete across every filterable page.
-- [ ] Keep Home, Songs, Services, and Community pages warm after first entry or introduce a bounded identity-scoped data cache. The tab-retention experiment was reverted after it conflicted with Community routing; a safe architecture is still required.
+- [~] Keep Home, Songs, Services, and Community pages warm after first entry. M24 adds a bounded identity-scoped memory cache for their read-only data; Compose screen state is still disposed on tab changes, so full state retention is not yet complete.
 - [ ] Design a bounded preloading strategy for other pages that does not eagerly mount every network-heavy screen, replay permission prompts, or retain sensitive data across account/workspace changes.
 - [ ] Add consistent pull-to-refresh and refresh-state tests to every list/calendar screen with a refresh action.
 - [ ] Audit every date/time display and persisted/displayed timezone conversion; canonical display target is MM-DD-YYYY and hh-mm AM/PM in the device/workspace timezone as appropriate.
@@ -429,4 +429,24 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Run complete Compose UI and physical-device regression checks across compact and large Android devices, text scale settings, offline/online transitions, account changes, and all four roles.
 
 **Delivery gate:** M23 does not authorize a release or stable update publication. Merge only after Android and Community SQL CI pass; keep physical-device audio/media, navigation, gesture, date/time, performance, and legal sign-off open until verified.
+
+### M24 — Core workspace page warm-data cache (2026-12-03)
+
+**Implemented on the milestone branch; Android unit, emulator, and regression checks are required before merge.**
+
+- [x] Add a bounded, process-local page snapshot cache with a two-minute freshness window and LRU eviction at 24 entries.
+- [x] Scope every entry by authenticated user ID, organization ID, and stable page key.
+- [x] Clear cache entries outside the active account/workspace scope when the root workspace identity changes.
+- [x] Hydrate Home dashboard data, Getting Started song/setlist counts, and church summary before issuing duplicate requests when a fresh cache exists.
+- [x] Hydrate Community overview members, ministry positions, upcoming services, assignments, and attendance from the matching fresh snapshot.
+- [x] Hydrate Songs and Services library lists from fresh memory snapshots when screens are recreated.
+- [x] Bypass warm snapshots on explicit pull-to-refresh and normal mutation reload paths; successful refreshes write the new data back to cache.
+- [~] Add cache invalidation for every cross-screen mutation (church schedules/announcements, events/RSVPs, services/assignments, and songs) so affected summaries update immediately instead of waiting for the TTL or a manual refresh.
+- [ ] Extend scoped snapshots to My Church, My Availability, Events, Shared Files, Member Profile, Notifications, Chat, and secondary feature pages.
+- [ ] Preserve scroll position, selected filters, and form drafts on tab switches where safe; data warm-cache is not equivalent to keeping every screen permanently mounted.
+- [ ] Add navigation instrumentation and physical-device measurements for cold launch, first page open, repeat tab open, cache hit/miss, memory use, and account/workspace switching.
+- [ ] Verify cache behavior after sign-out, user switch, organization switch, role change, offline transitions, and background/foreground lifecycle.
+- [ ] Add targeted tests for refresh bypass, mutation write-back/invalidation, and cached snapshots being replaced after successful server loads.
+
+**Delivery gate:** no eager mounting of every screen and no stable release. Keep audio/media, chat subscriptions, availability/leave details, and permission-sensitive screens demand-loaded. M24's memory cache is a fast re-entry layer, not persistent storage or a replacement for server authorization.
 
