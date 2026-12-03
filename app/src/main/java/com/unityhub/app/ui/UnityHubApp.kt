@@ -62,6 +62,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -865,6 +866,35 @@ private fun WorkspaceDashboard(
     val notificationsRepository = remember { NotificationsRepository(SupabaseClientProvider.client) }
     var unreadNotificationCount by remember(userId) { mutableStateOf(0) }
     val organization = workspace.organization ?: return
+    val screenStateHolder = rememberSaveableStateHolder()
+    val screenStateScopeKey = WorkspaceScreenStateRules.scopeKey(
+        userId = userId,
+        organizationId = organization.id,
+        role = workspace.role
+    )
+    val screenDestination = WorkspaceScreenStateRules.destination(
+        selectedTab = selectedTab,
+        showSettings = showSettings,
+        showNotifications = showNotifications,
+        showMemberProfile = showMemberProfile,
+        showPersonalProfile = showPersonalProfile,
+        showTeamManagement = showTeamManagement,
+        showTeamChat = showTeamChat,
+        showSharedFiles = showSharedFiles,
+        communityFeature = communityFeature,
+        showCommunityHub = showCommunityHub
+    )
+    val screenStateKey = WorkspaceScreenStateRules.stateKey(
+        screenStateScopeKey, screenDestination
+    )
+
+    // Drop the previous identity's transient UI state if the signed-in
+    // account, workspace or role changes while this dashboard remains composed.
+    ClearStaleWorkspaceScreenStateOnScopeChange(screenStateHolder, screenStateScopeKey)
+
+    fun clearWorkspaceScreenState() {
+        removeWorkspaceScreenStatesForScope(screenStateHolder, screenStateScopeKey)
+    }
 
     LaunchedEffect(userId) {
         if (userId.isBlank()) return@LaunchedEffect
@@ -1135,11 +1165,15 @@ private fun WorkspaceDashboard(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        when {
+        WorkspaceScreenStateProvider(screenStateHolder, screenStateKey) {
+            when {
             showSettings -> AccountSettingsScreen(
                 organizationName = organization.name,
                 role = roleLabel(workspace.role),
-                onSignOut = onSignOut,
+                onSignOut = {
+                    clearWorkspaceScreenState()
+                    onSignOut()
+                },
                 themeMode = themeMode,
                 onThemeModeChanged = onThemeModeChanged,
                 fontScale = fontScale,
@@ -1466,6 +1500,7 @@ private fun WorkspaceDashboard(
                     },
                     modifier = Modifier.padding(innerPadding)
                 )
+            }
             }
         }
     }

@@ -443,7 +443,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Bypass warm snapshots on explicit pull-to-refresh and normal mutation reload paths; successful refreshes write the new data back to cache.
 - [~] Add cache invalidation for every cross-screen mutation (church schedules/announcements, events/RSVPs, services/assignments, and songs) so affected summaries update immediately instead of waiting for the TTL or a manual refresh.
 - [ ] Extend scoped snapshots to My Church, My Availability, Events, Shared Files, Member Profile, Notifications, Chat, and secondary feature pages.
-- [ ] Preserve scroll position, selected filters, and form drafts on tab switches where safe; data warm-cache is not equivalent to keeping every screen permanently mounted.
+- [x] Preserve `rememberSaveable`-backed scroll position, selected filters, and form drafts on workspace destination switches with a bounded `SaveableStateHolder`; screens remain demand-composed rather than permanently mounted.
 - [ ] Add navigation instrumentation and physical-device measurements for cold launch, first page open, repeat tab open, cache hit/miss, memory use, and account/workspace switching.
 - [ ] Verify cache behavior after sign-out, user switch, organization switch, role change, offline transitions, and background/foreground lifecycle.
 - [ ] Add targeted tests for refresh bypass, mutation write-back/invalidation, and cached snapshots being replaced after successful server loads.
@@ -503,3 +503,21 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Complete the M26 instrumentation test that verifies SharedPreferences keys are physically removed after workspace switch and sign-out.
 
 **Delivery gate:** no schema migration, app version bump, or stable update publication. Keep device QA and the wider repository mutation-gateway audit open.
+
+
+### M28 — Bounded workspace screen-state retention (2026-12-03)
+
+**Implemented on the milestone branch; Android unit and emulator navigation validation are required before merge.**
+
+- [x] Wrap the active workspace destination in Compose `SaveableStateHolder` so saveable filters, text drafts, and lazy-list scroll positions return when the user revisits a destination.
+- [x] Use distinct stable keys for Home, Songs, Services, Community, My Church, My Availability, Events, Shared Files, Member Profile, Team Management, Team Chat, Notifications, Profile, and Settings.
+- [x] Scope state keys to authenticated user, organization, role, and destination; clear old scope keys when the user, workspace, or role changes.
+- [x] Explicitly clear retained workspace screen state before sign-out.
+- [x] Keep screens demand-composed; do not keep network-heavy screens, subscriptions, media players, or permission-sensitive UI mounted in the background.
+- [x] Add unit tests for route priority and account/workspace/role isolation.
+- [x] Add an Android emulator navigation test proving search draft and list position survive when a tab leaves composition and is reopened.
+- [ ] Verify actual Home, Songs, Services, and Community scroll/filter/draft retention on a physical Android device.
+- [ ] Audit screen-local state that still uses plain `remember`; only values that are safe and useful to restore should be migrated to `rememberSaveable`.
+- [ ] Verify process recreation, workspace switching, role changes, and sign-out do not restore another identity's UI state.
+
+**Delivery gate:** no eager screen mounting, no persistent cache of private page payloads, no schema migration, no app version bump, and no stable update publication.
