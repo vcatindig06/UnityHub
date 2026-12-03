@@ -4,6 +4,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 
 @Serializable
@@ -331,11 +332,12 @@ class CommunityFeatureRepository(
                 set("status", status)
                 set("updated_at", Instant.now().toString())
             }) {
+                select()
                 filter {
                     eq("id", eventId)
                     eq("organization_id", organizationId)
                 }
-            }
+            }.decodeList<JsonObject>().size
         },
         cacheInvalidator = mutationCacheInvalidator
     )
@@ -668,20 +670,32 @@ class CommunityFeatureRepository(
         require(status in setOf("available", "busy", "unavailable", "tentative"))
         require(visibility in setOf("private", "leaders", "organization"))
         require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt))
-        client.from("member_availability_blocks").update({
-            set("title", title.trim().take(120))
-            set("status", status)
-            set("starts_at", startsAt)
-            set("ends_at", endsAt)
-            set("is_all_day", allDay)
-            set("time_zone", timeZone)
-            set("visibility", visibility)
-            set("recurrence_rule", recurrenceRule?.takeIf(String::isNotBlank))
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter { eq("id", blockId); eq("organization_id", organizationId); eq("user_id", userId) }
-        }
-        mutationCacheInvalidator.availabilityChanged(userId, organizationId)
+        runMutationAndInvalidateIfAffected(
+            operation = "update availability block",
+            mutation = {
+                client.from("member_availability_blocks").update({
+                    set("title", title.trim().take(120))
+                    set("status", status)
+                    set("starts_at", startsAt)
+                    set("ends_at", endsAt)
+                    set("is_all_day", allDay)
+                    set("time_zone", timeZone)
+                    set("visibility", visibility)
+                    set("recurrence_rule", recurrenceRule?.takeIf(String::isNotBlank))
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", blockId)
+                        eq("organization_id", organizationId)
+                        eq("user_id", userId)
+                    }
+                }.decodeList<JsonObject>().size
+            },
+            afterSuccess = {
+                mutationCacheInvalidator.availabilityChanged(userId, organizationId)
+            }
+        )
     }
 
     suspend fun saveAvailabilityException(
