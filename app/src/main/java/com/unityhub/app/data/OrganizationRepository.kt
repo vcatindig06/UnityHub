@@ -186,8 +186,9 @@ class OrganizationRepository(
             afterSuccess = {
                 if (approve) {
                     WorkspacePageMemoryCache.invalidateOrganizationPages(
-                        organizationId, "community-overview", SharedFilesPageCacheRules.PAGE_KEY
+                        organizationId, "community-overview"
                     )
+                    SharedFilesPageCacheInvalidator.organizationAccessChanged(organizationId)
                 }
             }
         )
