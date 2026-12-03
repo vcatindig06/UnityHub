@@ -89,6 +89,7 @@ fun MyAvailabilityScreen(
     organizationId: String,
     userId: String,
     role: String?,
+    openLeaveRequestId: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -216,6 +217,18 @@ fun MyAvailabilityScreen(
     }
 
     LaunchedEffect(organizationId, displayedMonth, userId, leaderView) { loadMonth() }
+
+    LaunchedEffect(openLeaveRequestId, leaveRequests) {
+        val request = leaveRequests.firstOrNull { it.id == openLeaveRequestId }
+            ?: return@LaunchedEffect
+        val requestZone = runCatching { ZoneId.of(request.timeZone) }.getOrDefault(zone)
+        val requestDate = runCatching {
+            java.time.Instant.parse(request.startsAt).atZone(requestZone).toLocalDate()
+        }.getOrNull() ?: return@LaunchedEffect
+        selectedDate = requestDate
+        val requestMonth = YearMonth.from(requestDate)
+        if (displayedMonth != requestMonth) displayedMonth = requestMonth
+    }
 
     val memberNames = remember(members) { members.associate { it.userId to it.displayName } }
     val ministryMemberUserIds = remember(ministryFilterId, members, memberMinistryAssignments) {
@@ -826,6 +839,10 @@ fun MyAvailabilityScreen(
                                 Text(request.leaveType.replaceFirstChar(Char::uppercase) + " leave", style = MaterialTheme.typography.bodySmall)
                                 Text(if (request.userId == userId) "Your request" else memberNames[request.userId] ?: "Team leave",
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (request.id == openLeaveRequestId) {
+                                    Text("Opened from notification", style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary)
+                                }
                             }
                             UnityHubStatusChip(label = request.status.replaceFirstChar(Char::uppercase), tone = UnityHubFeedbackTone.Warning)
                         }
