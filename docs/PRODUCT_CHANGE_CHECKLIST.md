@@ -466,7 +466,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Add scoped invalidation for persisted church, event, and personal-availability snapshots, plus in-memory Community member/profile snapshots after successful relevant writes.
 - [x] Keep RSVP, waitlist, reminder, attendance, and leave-request records out of these persisted snapshots; they remain server-loaded, so their mutations do not purge unrelated calendar data.
 - [x] Test that snapshot invalidation runs after a successful fake backend mutation and does not run when the fake write fails; verify organization and user scoping.
-- [ ] Add repository mutation tests with a fake data gateway; current cache tests validate invalidation behavior but not Supabase write outcomes.
+- [~] Add repository mutation tests with fake data gateways; M32 introduces an injectable event-status write boundary and verifies commit/failure invalidation. Other Community write paths still need equivalent coverage.
 - [~] Continue the full mutation-entry-point audit; the church, event, availability-block, membership, and profile paths above now invalidate only after success. Leave/RSVP/waitlist/reminder/attendance records are not cached by these snapshots and remain server-loaded.
 
 **Delivery gate:** M25 covers the existing Home/Community/Songs/Services memory snapshots; M27 adds targeted persisted Community cache invalidation for church, events, and personal availability plus member/profile invalidation. The broader repository fake-gateway audit and physical-device QA remain open; no release or stable update publication is authorized.
@@ -551,3 +551,16 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify pull gestures on compact and large Android devices, including empty lists, error states, and nested list scrolling.
 
 **Delivery gate:** no schema migration, app version bump, release, or stable update publication. Preserve the existing filter, scroll, and saveable screen-state behavior.
+
+### M32 — Community event mutation gateway verification (2026-12-03)
+
+**Implemented on the milestone branch; Android unit/build and Community SQL/RLS validation are required before merge.**
+
+- [x] Extract event status writes behind an injectable, suspendable mutation gateway used by the production Community repository.
+- [x] Keep the production gateway bound to the existing Supabase `church_events` update filtered by both event ID and organization ID.
+- [x] Centralize allowed-status validation and invalidate the target organization's Events snapshots only after the remote write returns successfully.
+- [x] Add fake-gateway tests proving commit-before-invalidation ordering, failure propagation without invalidation, invalid-status rejection before a write, and blank-organization invalidation safety.
+- [ ] Extend the same fake-gateway coverage to event create/edit, church profile/schedule/announcement writes, availability mutations, and Team Management mutations.
+- [ ] Add repository-level tests for RLS-scoped zero-row updates/deletes and ensure UI success is not reported when no authorized row was changed.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Existing Supabase filters and RLS remain authoritative.
