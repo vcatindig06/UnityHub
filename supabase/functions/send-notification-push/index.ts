@@ -15,6 +15,8 @@ type NotificationRow = {
   rehearsal_id: string | null;
   team_message_id: string | null;
   conversation_id: string | null;
+  announcement_id: string | null;
+  leave_request_id: string | null;
   title: string;
   message: string;
 };
@@ -127,7 +129,7 @@ Deno.serve(async (request: Request) => {
 
   const { data: notificationData, error: notificationError } = await admin
     .from("notifications")
-    .select("id, organization_id, recipient_user_id, notification_type, service_plan_id, rehearsal_id, team_message_id, conversation_id, title, message")
+    .select("id, organization_id, recipient_user_id, notification_type, service_plan_id, rehearsal_id, team_message_id, conversation_id, announcement_id, leave_request_id, title, message")
     .eq("id", notificationId)
     .maybeSingle();
   const notification = notificationData as NotificationRow | null;
@@ -188,6 +190,8 @@ Deno.serve(async (request: Request) => {
                 rehearsal_id: notification.rehearsal_id ?? "",
                 team_message_id: notification.team_message_id ?? "",
                 conversation_id: notification.conversation_id ?? "",
+                announcement_id: notification.announcement_id ?? "",
+                leave_request_id: notification.leave_request_id ?? "",
                 title: notification.title,
                 message: notification.message,
               },
