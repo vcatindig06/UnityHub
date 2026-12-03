@@ -11,6 +11,18 @@ internal data class SharedFilesPageSnapshot(
     val uploaderNames: Map<String, String>
 )
 
+internal object SharedFilesPageCacheInvalidator {
+    /** Clear locally cached library metadata for every user in the affected organization. */
+    fun organizationAccessChanged(organizationId: String) {
+        if (organizationId.isNotBlank()) {
+            WorkspacePageMemoryCache.invalidateOrganizationPages(
+                organizationId,
+                SharedFilesPageCacheRules.PAGE_KEY
+            )
+        }
+    }
+}
+
 internal object SharedFilesPageCacheRules {
     const val PAGE_KEY = "shared-files"
 
