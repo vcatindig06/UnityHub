@@ -328,7 +328,6 @@ private fun AssignmentOverviewCard(
         }
     }
     }
-}
 
 private fun assignmentDateTimeLabel(dateValue: String?, timeValue: String?): String {
     val date = dateValue?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
