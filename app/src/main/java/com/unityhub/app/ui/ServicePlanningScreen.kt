@@ -635,7 +635,7 @@ fun ServicePlanningScreen(
                     description = error,
                     actionLabel = if (!offlineOnly) "Retry" else null,
                     centered = false,
-                    onAction = if (!offlineOnly) ::reload else null
+                    onAction = if (!offlineOnly) ({ reload(force = true) }) else null
                 )
             }
         } else {
