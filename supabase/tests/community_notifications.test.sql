@@ -1,5 +1,44 @@
 begin;
-select plan(20);
+select plan(26);
+
+
+select ok((select relrowsecurity from pg_class where oid='public.notifications'::regclass),
+  'in-app notifications retain row-level security');
+select ok(
+  has_table_privilege('authenticated','public.notifications','SELECT')
+  and has_table_privilege('authenticated','public.notifications','UPDATE')
+  and not has_table_privilege('authenticated','public.notifications','INSERT')
+  and not has_table_privilege('anon','public.notifications','SELECT'),
+  'recipients can read/update their notification rows but API users cannot insert or anonymously read notifications'
+);
+select ok(
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='notifications' and column_name='announcement_id')
+  and exists(select 1 from information_schema.columns where table_schema='public' and table_name='notifications' and column_name='leave_request_id'),
+  'notifications carry Community announcement and leave request references'
+);
+select ok(
+  exists(select 1 from pg_constraint where conrelid='public.notifications'::regclass
+    and conname='notifications_type_check'
+    and pg_get_constraintdef(oid) like '%church_announcement%'
+    and pg_get_constraintdef(oid) like '%leave_request_decision%'),
+  'notification type constraints include Community workflow notifications'
+);
+select ok(
+  exists(select 1 from pg_trigger where tgrelid='public.church_announcements'::regclass
+    and tgname='church_announcement_notification_published' and not tgisinternal)
+  and exists(select 1 from pg_trigger where tgrelid='public.member_leave_requests'::regclass
+    and tgname='member_leave_request_notification_insert' and not tgisinternal)
+  and exists(select 1 from pg_trigger where tgrelid='public.member_leave_requests'::regclass
+    and tgname='member_leave_request_notification_status' and not tgisinternal),
+  'announcement publish and leave lifecycle triggers create in-app notifications'
+);
+select ok(
+  not has_function_privilege('authenticated','private.notify_church_announcement_published()','EXECUTE')
+  and not has_function_privilege('anon','private.notify_church_announcement_published()','EXECUTE')
+  and not has_function_privilege('authenticated','private.notify_leave_request_status()','EXECUTE')
+  and not has_function_privilege('anon','private.notify_leave_request_status()','EXECUTE'),
+  'Community notification trigger handlers are not exposed as callable API functions'
+);
 
 insert into auth.users(id) values
  ('00000000-0000-0000-0000-000000000001'),
