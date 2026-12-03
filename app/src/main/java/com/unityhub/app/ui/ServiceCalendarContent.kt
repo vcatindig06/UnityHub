@@ -67,12 +67,12 @@ fun ServiceCalendarContent(
     }
     val selectedServices = ServiceCalendarRules.servicesOn(selectedDate, plans)
     val selectedDateLabel = selectedDate.format(
-        DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault())
+        DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US)
     )
     val periodLabel = if (mode == "week") {
         val week = ServiceCalendarRules.weekDates(selectedDate)
-        week.first().format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())) + " – " +
-            week.last().format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+        week.first().format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US)) + " – " +
+            week.last().format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))
     } else {
         displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
     }
@@ -210,7 +210,7 @@ private fun CalendarDayCell(
     }
 
     val dateDescription = day.date.format(
-        DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault())
+        DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US)
     )
     val serviceCountDescription = when (day.services.size) {
         0 -> "No planned services"
@@ -271,7 +271,7 @@ private fun CalendarServiceCard(plan: ServicePlanDto, onClick: () -> Unit) {
     }
     val timeLabel = plan.startTime?.let { value ->
         runCatching {
-            LocalTime.parse(value).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            LocalTime.parse(value).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
         }.getOrDefault(value.take(5))
     } ?: "Time not set"
 
