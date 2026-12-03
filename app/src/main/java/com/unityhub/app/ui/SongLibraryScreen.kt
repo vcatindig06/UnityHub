@@ -55,6 +55,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -116,6 +118,7 @@ private const val SAMPLE_CHORDPRO = """{title: Sample Worship Song}
 [G]We will [D]sing, we will [Em]praise
 [C]Your name is [G]worthy
 {end_of_chorus}"""
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongLibraryScreen(
     organizationId: String,
@@ -546,6 +549,11 @@ fun SongLibraryScreen(
     } else {
         val favoriteCount = songs.count { it.id in favoriteSongIds }
 
+        PullToRefreshBox(
+        isRefreshing = loading && songs.isNotEmpty(),
+        onRefresh = { reload() },
+        modifier = Modifier.fillMaxSize()
+    ) {
         LazyColumn(
             modifier = modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
