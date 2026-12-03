@@ -210,7 +210,7 @@ private fun CalendarDayCell(
     }
 
     val dateDescription = day.date.format(
-        DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US)
+        DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US)
     )
     val serviceCountDescription = when (day.services.size) {
         0 -> "No planned services"
