@@ -61,6 +61,18 @@ class CommunityChurchCache(context: Context) {
 
     private fun key(userId: String, organizationId: String) = "$userId:$organizationId"
 
+    /** Remove saved church snapshots for an organization, across signed-in users. */
+    fun invalidateOrganization(organizationId: String) {
+        val matchingKeys = preferences.all.keys.filter {
+            CommunitySnapshotCacheKeyRules.belongsToOrganization(it, organizationId)
+        }
+        if (matchingKeys.isNotEmpty()) {
+            preferences.edit().apply {
+                matchingKeys.forEach { remove(it) }
+            }.apply()
+        }
+    }
+
     fun saveScoped(userId: String, organizationId: String, snapshot: CommunityChurchSnapshot) {
         save(userId, organizationId, snapshot)
         val key = key(userId, organizationId)
