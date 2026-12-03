@@ -569,11 +569,11 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 **Implemented on the milestone branch; Android and Community SQL/RLS CI must pass before merge.**
 
-- [x] Make the event-status gateway return the number of rows actually changed by the organization-and-event-scoped Supabase update.
-- [x] Request returned rows from Supabase and reject event-status writes that match zero authorized rows instead of treating a non-throwing request as success.
-- [x] Apply the same returned-row check to event edits and validate nonblank organization/event identity before writing.
-- [x] Invalidate Events snapshots only after at least one authorized row was returned; zero-row and failed writes preserve existing snapshots.
-- [x] Add a fake-gateway regression test for a zero-row event status update, asserting an explicit failure and no cache invalidation.
+- [~] Make the event-status gateway return the number of rows actually changed by the organization-and-event-scoped Supabase update.
+- [~] Request returned rows from Supabase and reject event-status writes that match zero authorized rows instead of treating a non-throwing request as success.
+- [~] Apply the same returned-row check to event edits and validate nonblank organization/event identity before writing.
+- [~] Invalidate Events snapshots only after at least one authorized row was returned; zero-row and failed writes preserve existing snapshots.
+- [~] Add a fake-gateway regression test for a zero-row event status update, asserting an explicit failure and no cache invalidation.
 - [ ] Extend returned-row acknowledgement to My Church profile, contacts, schedules, announcements, availability blocks/exceptions, waitlist, attendance, RSVP, and Team Management mutations where updates/deletes can match zero rows.
 - [ ] Add multi-role repository/RLS tests proving users cannot infer or mutate rows outside their organization and that zero-row writes never show false success.
 - [ ] Verify failure messaging and retry behavior in the Events UI with Admin, Team Member, and Guest accounts.
