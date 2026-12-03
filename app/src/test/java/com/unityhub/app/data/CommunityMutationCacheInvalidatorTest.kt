@@ -108,6 +108,70 @@ class CommunityMutationCacheInvalidatorTest {
         assertEquals(listOf("write-started"), trace)
     }
 
+    @Test
+    fun affectedRowMutationInvalidatesOnlyAfterReturnedRowsAreConfirmed() = runBlocking {
+        val trace = mutableListOf<String>()
+
+        val affectedRows = runMutationAndInvalidateIfAffected(
+            operation = "update availability block",
+            mutation = {
+                trace += "write-started"
+                trace += "write-returned"
+                1
+            },
+            afterSuccess = { trace += "cache-invalidated" }
+        )
+
+        assertEquals(1, affectedRows)
+        assertEquals(
+            listOf("write-started", "write-returned", "cache-invalidated"),
+            trace
+        )
+    }
+
+    @Test
+    fun zeroAffectedRowsAreNotTreatedAsSuccessfulAndDoNotInvalidate() = runBlocking {
+        val trace = mutableListOf<String>()
+
+        val failure = runCatching {
+            runMutationAndInvalidateIfAffected(
+                operation = "update availability block",
+                mutation = {
+                    trace += "write-returned-empty"
+                    0
+                },
+                afterSuccess = { trace += "cache-invalidated" }
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is CommunityMutationNotAppliedException)
+        assertEquals(
+            "The update availability block was not applied because no matching authorized record was changed.",
+            failure?.message
+        )
+        assertEquals(listOf("write-returned-empty"), trace)
+    }
+
+    @Test
+    fun failedAffectedRowMutationDoesNotInvalidate() = runBlocking {
+        val trace = mutableListOf<String>()
+
+        val failure = runCatching {
+            runMutationAndInvalidateIfAffected(
+                operation = "update availability block",
+                mutation = {
+                    trace += "write-started"
+                    throw IllegalStateException("network unavailable")
+                },
+                afterSuccess = { trace += "cache-invalidated" }
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals("network unavailable", failure?.message)
+        assertEquals(listOf("write-started"), trace)
+    }
+
     private class FakeMutationGateway(
         private val trace: MutableList<String>,
         private val shouldFail: Boolean
