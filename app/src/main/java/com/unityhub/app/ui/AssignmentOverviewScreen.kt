@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,6 +35,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +63,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssignmentOverviewScreen(
     organizationId: String,
@@ -104,8 +106,13 @@ fun AssignmentOverviewScreen(
     val confirmedCount = upcomingEntries.count { it.assignment.responseStatus == "confirmed" }
     val declinedCount = upcomingEntries.count { it.assignment.responseStatus == "declined" }
 
+    PullToRefreshBox(
+        isRefreshing = loading && entries.isNotEmpty(),
+        onRefresh = { reload() },
+        modifier = modifier.fillMaxSize()
+    ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
@@ -125,9 +132,6 @@ fun AssignmentOverviewScreen(
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
-                }
-                IconButton(onClick = { reload() }, enabled = !loading) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh assignments")
                 }
             }
         }
@@ -306,15 +310,16 @@ private fun AssignmentOverviewCard(
             }
         }
     }
+    }
 }
 
 private fun assignmentDateTimeLabel(dateValue: String?, timeValue: String?): String {
     val date = dateValue?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         ?: return "Date to be confirmed"
-    val dateLabel = date.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.getDefault()))
+    val dateLabel = date.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))
     val timeLabel = timeValue?.let {
         runCatching {
-            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
         }.getOrNull()
     }
     return if (timeLabel.isNullOrBlank()) dateLabel else "$dateLabel · $timeLabel"
