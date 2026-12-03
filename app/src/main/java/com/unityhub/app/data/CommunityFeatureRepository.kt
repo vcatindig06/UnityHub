@@ -321,7 +321,10 @@ private data class NewChurchAnnouncement(
     @SerialName("updated_by") val updatedBy: String
 )
 
-class CommunityFeatureRepository(private val client: SupabaseClient) {
+class CommunityFeatureRepository(
+    private val client: SupabaseClient,
+    private val mutationCacheInvalidator: CommunityMutationCacheInvalidator = CommunityMutationCacheInvalidator()
+) {
     suspend fun loadChurchProfile(organizationId: String): ChurchProfileDto? {
         require(organizationId.isNotBlank())
         return client.from("church_profiles").select {
@@ -407,6 +410,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 filter { eq("organization_id", organizationId) }
             }
         }
+        mutationCacheInvalidator.churchChanged(organizationId)
         WorkspacePageMemoryCache.invalidateOrganizationPages(
             organizationId, "home-church", "community-overview"
         )
@@ -517,6 +521,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 filter { eq("id", scheduleId); eq("organization_id", organizationId) }
             }
         }
+        mutationCacheInvalidator.churchChanged(organizationId)
         WorkspacePageMemoryCache.invalidateOrganizationPages(
             organizationId, "home-church", "home-services", "community-overview"
         )
@@ -529,6 +534,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         }) {
             filter { eq("id", scheduleId); eq("organization_id", organizationId) }
         }
+        mutationCacheInvalidator.churchChanged(organizationId)
         WorkspacePageMemoryCache.invalidateOrganizationPages(
             organizationId, "home-church", "home-services", "community-overview"
         )
@@ -574,6 +580,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 filter { eq("id", announcementId); eq("organization_id", organizationId) }
             }
         }
+        mutationCacheInvalidator.churchChanged(organizationId)
         WorkspacePageMemoryCache.invalidateOrganizationPages(
             organizationId, "home-church", "community-overview"
         )
@@ -628,6 +635,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 allDay, timeZone, visibility, recurrenceRule?.takeIf(String::isNotBlank)
             )
         )
+        mutationCacheInvalidator.availabilityChanged(userId, organizationId)
     }
 
     suspend fun updateAvailabilityBlock(
@@ -659,6 +667,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         }) {
             filter { eq("id", blockId); eq("organization_id", organizationId); eq("user_id", userId) }
         }
+        mutationCacheInvalidator.availabilityChanged(userId, organizationId)
     }
 
     suspend fun saveAvailabilityException(
@@ -686,6 +695,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
             "replacement_ends_at" to replacementEndsAt,
             "note" to note.trim().take(240)
         ))
+        mutationCacheInvalidator.availabilityChanged(userId, organizationId)
     }
 
     suspend fun loadAvailabilityExceptions(
@@ -710,6 +720,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 eq("user_id", userId)
             }
         }
+        mutationCacheInvalidator.availabilityChanged(userId, organizationId)
     }
 
     suspend fun createLeaveRequest(
@@ -932,6 +943,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 linkedSharedFileId = linkedSharedFileId
             )
         )
+        mutationCacheInvalidator.eventsChanged(organizationId)
     }
 
     suspend fun updateEvent(
@@ -985,6 +997,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
         }) {
             filter { eq("id", eventId); eq("organization_id", organizationId) }
         }
+        mutationCacheInvalidator.eventsChanged(organizationId)
     }
 
     suspend fun updateEventStatus(organizationId: String, eventId: String, status: String) {
@@ -998,6 +1011,7 @@ class CommunityFeatureRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
             }
         }
+        mutationCacheInvalidator.eventsChanged(organizationId)
     }
 
     suspend fun loadEvents(organizationId: String): List<ChurchEventDto> =
