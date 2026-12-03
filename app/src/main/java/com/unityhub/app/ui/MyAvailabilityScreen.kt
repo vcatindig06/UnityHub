@@ -24,10 +24,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -123,6 +126,7 @@ fun MyAvailabilityScreen(
     var ministryFilterId by rememberSaveable(organizationId) { mutableStateOf("all") }
     var statusFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
     var memberSearch by rememberSaveable(organizationId) { mutableStateOf("") }
+    var availabilityFiltersDialogOpen by rememberSaveable { mutableStateOf(false) }
     var loading by remember(organizationId, userId, displayedMonth) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -805,7 +809,7 @@ fun MyAvailabilityScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())),
+                                    Text(date.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US)),
                                         fontWeight = if (date == selectedDate) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium)
                                     Text(if (dateBlocks.isEmpty()) "No availability blocks" else
                                         dateBlocks.joinToString(" · ") { "${it.status.replaceFirstChar(Char::uppercase)}: ${it.title.ifBlank { memberNames[it.userId] ?: "Team" }}" },
@@ -816,51 +820,13 @@ fun MyAvailabilityScreen(
                             }
                         }
                     }
-                    Text("Filter team availability", style = MaterialTheme.typography.labelMedium)
-                    OutlinedTextField(
-                        value = memberSearch,
-                        onValueChange = { memberSearch = it },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Search member name") },
-                        singleLine = true
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = memberFilter == "all", onClick = { memberFilter = "all" }, label = { Text("Everyone") })
-                        FilterChip(selected = memberFilter == "me", onClick = { memberFilter = "me" }, label = { Text("Me") })
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = statusFilter == "all", onClick = { statusFilter = "all" }, label = { Text("All states") })
-                        FilterChip(selected = statusFilter == "available", onClick = { statusFilter = "available" }, label = { Text("Available") })
-                        FilterChip(selected = statusFilter == "busy", onClick = { statusFilter = "busy" }, label = { Text("Busy") })
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = statusFilter == "unavailable", onClick = { statusFilter = "unavailable" }, label = { Text("Unavailable") })
-                        FilterChip(selected = statusFilter == "tentative", onClick = { statusFilter = "tentative" }, label = { Text("Tentative") })
-                    }
-                    if (leaderView && ministryPositions.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            FilterChip(selected = ministryFilterId == "all", onClick = { ministryFilterId = "all" }, label = { Text("All ministries") })
-                            ministryPositions.forEach { position ->
-                                FilterChip(
-                                    selected = ministryFilterId == position.id,
-                                    onClick = { ministryFilterId = if (ministryFilterId == position.id) "all" else position.id },
-                                    label = { Text(position.name) }
-                                )
-                            }
-                        }
-                    }
-                    if (leaderView && members.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            members.take(5).forEach { member ->
-                                FilterChip(
-                                    selected = memberFilter == member.userId,
-                                    onClick = { memberFilter = if (memberFilter == member.userId) "all" else member.userId },
-                                    label = { Text(member.displayName.take(12)) }
-                                )
-                            }
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { availabilityFiltersDialogOpen = true }) {
+                            Icon(Icons.Default.FilterList, contentDescription = "Availability filters")
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1120,6 +1086,79 @@ fun MyAvailabilityScreen(
         }
     }
 
+    if (availabilityFiltersDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { availabilityFiltersDialogOpen = false },
+            title = { Text("Availability filters") },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = memberSearch,
+                        onValueChange = { memberSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Search members") },
+                        singleLine = true
+                    )
+                    Text("Members", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = memberFilter == "all", onClick = { memberFilter = "all" }, label = { Text("Everyone") })
+                        FilterChip(selected = memberFilter == "me", onClick = { memberFilter = "me" }, label = { Text("Me") })
+                    }
+                    if (leaderView && members.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            members.forEach { member ->
+                                FilterChip(
+                                    selected = memberFilter == member.userId,
+                                    onClick = { memberFilter = if (memberFilter == member.userId) "all" else member.userId },
+                                    label = { Text(member.displayName) }
+                                )
+                            }
+                        }
+                    }
+                    Text("Availability", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = statusFilter == "all", onClick = { statusFilter = "all" }, label = { Text("All") })
+                        FilterChip(selected = statusFilter == "available", onClick = { statusFilter = "available" }, label = { Text("Available") })
+                        FilterChip(selected = statusFilter == "busy", onClick = { statusFilter = "busy" }, label = { Text("Busy") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = statusFilter == "unavailable", onClick = { statusFilter = "unavailable" }, label = { Text("Unavailable") })
+                        FilterChip(selected = statusFilter == "tentative", onClick = { statusFilter = "tentative" }, label = { Text("Tentative") })
+                    }
+                    if (leaderView && ministryPositions.isNotEmpty()) {
+                        Text("Ministry", style = MaterialTheme.typography.labelLarge)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilterChip(selected = ministryFilterId == "all", onClick = { ministryFilterId = "all" }, label = { Text("All ministries") })
+                            ministryPositions.forEach { position ->
+                                FilterChip(
+                                    selected = ministryFilterId == position.id,
+                                    onClick = { ministryFilterId = if (ministryFilterId == position.id) "all" else position.id },
+                                    label = { Text(position.name) }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { availabilityFiltersDialogOpen = false }) { Text("Done") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        memberSearch = ""
+                        memberFilter = "all"
+                        statusFilter = "all"
+                        ministryFilterId = "all"
+                    }
+                ) { Text("Clear") }
+            }
+        )
+    }
+
     if (availabilityDialogOpen) {
         AlertDialog(
             onDismissRequest = { if (!saving) { availabilityDialogOpen = false; editingBlock = null } },
@@ -1284,7 +1323,7 @@ private fun formatAvailabilityTime(
             ?: return@runCatching "Time unavailable"
         val start = Instant.parse(block.startsAt).atZone(zone)
         val end = Instant.parse(block.endsAt).atZone(zone)
-        val formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+        val formatter = DateTimeFormatter.ofPattern("hh-mm a", Locale.US)
         val startLabel = start.format(formatter)
         val endLabel = if (end.toLocalTime() == LocalTime.MIDNIGHT) {
             "midnight"
