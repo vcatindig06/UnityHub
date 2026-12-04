@@ -2313,7 +2313,7 @@ private fun TeamChatMessageBubble(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            listOf("❤️", "😆", "😮", "😢", "😠", "👍").forEach { emoji ->
+                            listOf("❤️", "😆", "😮", "😢", "😡", "👍").forEach { emoji ->
                                 TextButton(
                                     onClick = {
                                         showQuickReactionTray = false
@@ -2437,19 +2437,6 @@ private fun TeamChatMessageBubble(
                         )
                     }
                 }
-            }
-        }
-        if (isOwnMessage) {
-            Box(
-                modifier = Modifier.padding(start = 7.dp, bottom = 3.dp).size(34.dp)
-                    .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable(onClick = onOpenProfile),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!avatarUrl.isNullOrBlank()) {
-                    AsyncImage(model = avatarUrl, contentDescription = "Your profile photo",
-                        modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                } else Text(senderName.take(1).uppercase(), color = MaterialTheme.colorScheme.primary)
             }
         }
     }
