@@ -42,6 +42,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -1541,14 +1542,14 @@ private fun WorkspaceDashboard(
                     onOpenServicePlan = { planId ->
                         requestedServicePlanId = planId
                         serviceNavigationRequestId = "dashboard-$planId"
-                        navigateToTab(WORSHIP_TAB_INDEX)
+                        navigateToServices()
                     },
                     onOpenRehearsal = { rehearsalId ->
                         requestedRehearsalId = rehearsalId
                         rehearsalNavigationRequestId = "dashboard-$rehearsalId"
                         requestedServicePlanId = null
                         serviceNavigationRequestId = null
-                        navigateToTab(WORSHIP_TAB_INDEX)
+                        navigateToServices()
                     },
                     onRefreshWorkspace = onRefresh,
                     onOpenTeam = {
