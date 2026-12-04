@@ -640,3 +640,18 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify month-boundary rendering and continuation-day labels in Compose emulator/device tests.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep the existing calendar layout and server-side RLS unchanged.
+
+
+### M40 — Leave-request mutation owner invalidation (2026-12-04)
+
+**Integrated on a fresh branch from current main; validation is required before merge.**
+
+- [x] Route leave-request draft creation/edit/delete, submission, withdrawal, and leader review through a mutation coordinator.
+- [x] Require affected rows for backend transitions so stale or RLS-filtered zero-row writes fail visibly.
+- [x] Keep owner, organization, and expected-status filters on member transitions; require pending status for leader review.
+- [x] Return the reviewed request owner's ID from the confirmed backend row and invalidate that owner's availability snapshot—not the reviewer's.
+- [x] Preserve draft reason as optional while requiring a reason for submission.
+- [x] Add unit coverage for successful lifecycle ordering, failures, invalid inputs, and correct owner cache invalidation.
+- [ ] Run Android unit tests, debug APK build, Compose emulator tests, and Community SQL/RLS validation.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
