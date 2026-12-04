@@ -7,6 +7,27 @@ import org.junit.Test
 
 class StudioChordRulesTest {
     @Test
+    fun pianoInversionsMoveLowerChordTonesUpAnOctave() {
+        val majorTriad = listOf(0, 4, 7)
+        val rootPosition = pianoInversionMidiNotes(0, majorTriad, 0)
+        val firstInversion = pianoInversionMidiNotes(0, majorTriad, 1)
+        val secondInversion = pianoInversionMidiNotes(0, majorTriad, 2)
+
+        assertEquals(listOf(36, 40, 43), rootPosition)
+        assertEquals(listOf(40, 43, 48), firstInversion)
+        assertEquals(listOf(43, 48, 52), secondInversion)
+        assertEquals(3, listOf(rootPosition, firstInversion, secondInversion).distinct().size)
+    }
+
+    @Test
+    fun pianoSeventhChordOffersFourDistinctInversions() {
+        val seventh = listOf(0, 4, 7, 10)
+        val inversions = (0..3).map { pianoInversionMidiNotes(2, seventh, it) }
+        assertEquals(4, inversions.distinct().size)
+        assertTrue(inversions.all { it.size == 4 })
+    }
+
+    @Test
     fun rootSelectorCoversAllTwelveChromaticNotes() {
         assertEquals(12, studioRoots.size)
         assertEquals(
