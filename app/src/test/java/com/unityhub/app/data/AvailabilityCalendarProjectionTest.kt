@@ -67,12 +67,14 @@ class AvailabilityCalendarProjectionTest {
         val inMonth = block(
             startsAt = "2026-12-31T23:30:00Z",
             endsAt = "2027-01-01T00:30:00Z",
-            rule = null
+            rule = null,
+            timeZone = "UTC"
         )
         val outside = block(
             startsAt = "2027-01-01T00:30:00Z",
             endsAt = "2027-01-01T01:30:00Z",
-            rule = null
+            rule = null,
+            timeZone = "UTC"
         )
 
         val result = AvailabilityCalendarProjection.forMonth(
@@ -88,7 +90,8 @@ class AvailabilityCalendarProjectionTest {
     private fun block(
         startsAt: String,
         endsAt: String,
-        rule: String?
+        rule: String?,
+        timeZone: String = "Asia/Manila"
     ) = MemberAvailabilityBlockDto(
         id = "block-1",
         organizationId = "org-1",
@@ -98,7 +101,7 @@ class AvailabilityCalendarProjectionTest {
         startsAt = startsAt,
         endsAt = endsAt,
         isAllDay = false,
-        timeZone = "Asia/Manila",
+        timeZone = timeZone,
         visibility = "private",
         recurrenceRule = rule
     )
