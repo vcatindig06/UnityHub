@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Reply
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -2092,6 +2093,7 @@ private fun TeamChatMessageBubble(
     onSeekVoice: (Float) -> Unit
 ) {
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
+    val context = LocalContext.current
     var showQuickReactionTray by remember(message.id) { mutableStateOf(false) }
     var swipeOffsetPx by remember(message.id) { mutableFloatStateOf(0f) }
     val animatedSwipeOffset by animateFloatAsState(
@@ -2313,7 +2315,7 @@ private fun TeamChatMessageBubble(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            listOf("❤️", "😆", "😮", "😢", "😠", "👍").forEach { emoji ->
+                            listOf("❤️", "😆", "😮", "😢", "😡", "👍").forEach { emoji ->
                                 TextButton(
                                     onClick = {
                                         showQuickReactionTray = false
@@ -2404,6 +2406,19 @@ private fun TeamChatMessageBubble(
                         onClick = { menuExpanded = false; onReply() }
                     )
                     DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                        text = { Text("Copy") },
+                        onClick = {
+                            menuExpanded = false
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as? android.content.ClipboardManager
+                            clipboard?.setPrimaryClip(
+                                android.content.ClipData.newPlainText("Message", message.content)
+                            )
+                        },
+                        enabled = message.content.isNotBlank()
+                    )
+                    DropdownMenuItem(
                         leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) },
                         text = { Text(if (isPinned) "Pinned message" else "Pin message") },
                         onClick = {
@@ -2437,19 +2452,6 @@ private fun TeamChatMessageBubble(
                         )
                     }
                 }
-            }
-        }
-        if (isOwnMessage) {
-            Box(
-                modifier = Modifier.padding(start = 7.dp, bottom = 3.dp).size(34.dp)
-                    .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable(onClick = onOpenProfile),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!avatarUrl.isNullOrBlank()) {
-                    AsyncImage(model = avatarUrl, contentDescription = "Your profile photo",
-                        modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                } else Text(senderName.take(1).uppercase(), color = MaterialTheme.colorScheme.primary)
             }
         }
     }
