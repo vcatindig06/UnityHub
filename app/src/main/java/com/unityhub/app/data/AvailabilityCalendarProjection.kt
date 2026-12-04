@@ -19,8 +19,8 @@ internal object AvailabilityCalendarProjection {
     ): List<MemberAvailabilityBlockDto> = buildList {
         blocks.forEach { block ->
             val blockZone = runCatching { ZoneId.of(block.timeZone) }.getOrDefault(fallbackZone)
-            val firstDate = month.atDay(1)
-            val lastDate = month.atEndOfMonth()
+            val monthStart = month.atDay(1).atStartOfDay(blockZone).toInstant()
+            val monthEnd = month.plusMonths(1).atDay(1).atStartOfDay(blockZone).toInstant()
             val baseStart = runCatching { Instant.parse(block.startsAt) }.getOrNull()
                 ?: return@forEach
             val baseEnd = runCatching { Instant.parse(block.endsAt) }.getOrNull()
@@ -49,7 +49,6 @@ internal object AvailabilityCalendarProjection {
 
             occurrences.forEach { (start, end) ->
                 val occurrenceDate = start.atZone(blockZone).toLocalDate()
-                if (occurrenceDate !in firstDate..lastDate) return@forEach
                 val exception = exceptionsByDate[occurrenceDate.toString()]
                 if (exception?.exceptionType == "skip") return@forEach
 
@@ -64,7 +63,8 @@ internal object AvailabilityCalendarProjection {
                     replacementStart != null && replacementEnd?.isAfter(replacementStart) == true
                 ) replacementEnd else end
 
-                if (finalEnd.isAfter(finalStart)) {
+                val overlapsVisibleMonth = finalEnd.isAfter(monthStart) && finalStart.isBefore(monthEnd)
+                if (finalEnd.isAfter(finalStart) && overlapsVisibleMonth) {
                     add(block.copy(startsAt = finalStart.toString(), endsAt = finalEnd.toString()))
                 }
             }
