@@ -171,6 +171,26 @@ class AvailabilityCalendarProjectionTest {
     }
 
     @Test
+    fun forRangeUsesDisplayTimezoneForVisibleDayBoundaries() {
+        val earlyLocalMorning = block(
+            startsAt = "2026-11-30T22:00:00Z",
+            endsAt = "2026-12-01T00:00:00Z",
+            rule = null,
+            timeZone = "UTC"
+        )
+
+        val result = AvailabilityCalendarProjection.forRange(
+            blocks = listOf(earlyLocalMorning),
+            exceptions = emptyList(),
+            windowStart = java.time.LocalDate.of(2026, 12, 1),
+            windowEndExclusive = java.time.LocalDate.of(2026, 12, 2),
+            fallbackZone = ZoneId.of("Asia/Manila")
+        )
+
+        assertEquals(listOf(earlyLocalMorning.id), result.map { it.id })
+    }
+
+    @Test
     fun forRangeUsesExclusiveEndAndRejectsReversedWindows() {
         val endsAtWindowStart = block(
             startsAt = "2026-11-30T23:00:00Z",
