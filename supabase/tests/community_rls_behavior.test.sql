@@ -88,55 +88,55 @@ select is((select count(*) from public.member_availability_exceptions),0::bigint
  'member cannot read another member''s private recurrence exceptions');
 
 select lives_ok(
- $insert into public.member_availability_exceptions
+ $q$insert into public.member_availability_exceptions
    (organization_id,availability_block_id,user_id,exception_date,exception_type)
    select organization_id,id,'00000000-0000-0000-0000-000000000002',current_date + 11,'skip'
-   from public.member_availability_blocks where title='Member private'$,
+   from public.member_availability_blocks where title='Member private'$q$,
  'member can create a recurrence exception for their own availability series'
 );
 select is((select count(*) from public.member_availability_exceptions),1::bigint,
  'member can read their own recurrence exception');
 
 select throws_ok(
- $insert into public.member_availability_exceptions
+ $q$insert into public.member_availability_exceptions
    (organization_id,availability_block_id,user_id,exception_date,exception_type)
    select organization_id,id,'00000000-0000-0000-0000-000000000002',current_date + 12,'skip'
-   from public.member_availability_blocks where title='Admin private'$,
+   from public.member_availability_blocks where title='Admin private'$q$,
  '42501', null, 'member cannot attach an exception to another member''s series'
 );
 select throws_ok(
- $insert into public.member_availability_exceptions
+ $q$insert into public.member_availability_exceptions
    (organization_id,availability_block_id,user_id,exception_date,exception_type)
    select organization_id,id,'00000000-0000-0000-0000-000000000001',current_date + 13,'skip'
-   from public.member_availability_blocks where title='Member private'$,
+   from public.member_availability_blocks where title='Member private'$q$,
  '42501', null, 'member cannot spoof another owner on their own availability series'
 );
 select throws_ok(
- $insert into public.member_availability_exceptions
+ $q$insert into public.member_availability_exceptions
    (organization_id,availability_block_id,user_id,exception_date,exception_type,
     replacement_starts_at,replacement_ends_at)
    select organization_id,id,'00000000-0000-0000-0000-000000000002',current_date + 14,'replace',
           now()+interval '2 hours',now()+interval '1 hour'
-   from public.member_availability_blocks where title='Member private'$,
+   from public.member_availability_blocks where title='Member private'$q$,
  '23514', null, 'database rejects recurrence replacement ranges whose end is not after start'
 );
 select throws_ok(
- $insert into public.member_availability_exceptions
+ $q$insert into public.member_availability_exceptions
    (organization_id,availability_block_id,user_id,exception_date,exception_type)
    select organization_id,id,'00000000-0000-0000-0000-000000000002',current_date + 11,'skip'
-   from public.member_availability_blocks where title='Member private'$,
+   from public.member_availability_blocks where title='Member private'$q$,
  '23505', null, 'a recurring availability series accepts only one exception per local date'
 );
 
 select lives_ok(
- $update public.member_leave_requests set status='pending'
-   where user_id='00000000-0000-0000-0000-000000000002' and status='draft'$,
+ $q$update public.member_leave_requests set status='pending'
+   where user_id='00000000-0000-0000-0000-000000000002' and status='draft'$q$,
  'member can submit their own saved leave draft'
 );
 select lives_ok(
- $update public.member_leave_requests set status='withdrawn'
+ $q$update public.member_leave_requests set status='withdrawn'
    where user_id='00000000-0000-0000-0000-000000000002'
-     and reason='' and status='pending'$,
+     and reason='' and status='pending'$q$,
  'member can withdraw their own submitted leave request'
 );
 select is(
@@ -150,7 +150,7 @@ select is(
 );
 
 select lives_ok(
- $insert into public.member_availability_blocks(organization_id,user_id,status,starts_at,ends_at,visibility)
+ $q$insert into public.member_availability_blocks(organization_id,user_id,status,starts_at,ends_at,visibility)
    values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','available',now(),now()+interval '1 hour','private')$$,
  'member can create their own availability block'
 );
