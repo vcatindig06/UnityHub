@@ -671,3 +671,17 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify recurring availability edit/exception refresh behavior on physical Android devices.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep server-side RLS authoritative.
+
+
+
+### M42 — Availability exception and leave lifecycle RLS regression coverage (2026-12-04)
+
+- [x] Add real authenticated-role tests proving members can create and read recurrence exceptions only for their own availability series.
+- [x] Verify cross-member series access and owner-identity spoofing are rejected by RLS.
+- [x] Verify invalid replacement intervals and duplicate per-date exceptions are rejected by database constraints.
+- [x] Verify a member can submit their own saved leave draft and withdraw their submitted request.
+- [x] Verify a withdrawn leave request cannot be edited by its owner.
+- [ ] Run the Community SQL/RLS workflow and Android unit/debug/emulator validation before merge.
+- [ ] Confirm no migration is required; this milestone is regression coverage for existing policies and constraints.
+
+**Delivery gate:** no production data changes, app version bump, stable update publication, or release.
