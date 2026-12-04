@@ -752,7 +752,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Replace the long What's New release history prompt with a compact five-highlight modal and Dismiss action; show an unread dot on the notifications bell until the prompt is dismissed.
 - [x] Mark existing unread notifications as viewed when the notification center opens, remove individual Mark read buttons, and use compact notification rows with concise date/time labels.
 - [x] Add unit tests for 12 root spellings, common/altered chord extensions, bounded guitar voicings with defining tones retained, and distinct piano triad/seventh inversions.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation on the M47 PR head.
+- [x] Run Android unit tests, debug APK assembly, all 20 Compose workspace navigation emulator tests, Community SQL/RLS/pgTAP validation, isolated update-publisher tests, and pull-request test update publication on M47 PR #114 (workflow run 47287383099 passed; stable update publication was skipped).
 - [ ] Verify chord charts on a physical phone, including root/flat toggling, six-variation limits, keyboard/fretboard scaling, and accessibility.
 - [ ] Verify rehearsal reference setlists, rehearsal-only Live Stage, chat long-press/copy/reaction behavior, What's New unread dot, and notification auto-read on a physical Android device.
 
