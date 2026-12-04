@@ -45,7 +45,7 @@
 - [ ] Preserve compatibility with existing organization records; use the existing organization as the church/workspace identity unless a verified product requirement proves otherwise.
 
 ### Members and announcements
-- [ ] Show an organization-scoped member directory with search and ministry/role filters.
+- [~] Show an organization-scoped My Church member directory with search across names, app roles, and ministry assignments; combine leadership/member grouping with a ministry-position filter and display assigned positions in member previews. M44 implementation is in CI validation.
 - [ ] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules.
 - [ ] Link to existing member profiles; do not duplicate profile data.
 - [ ] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment.
@@ -699,3 +699,15 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation.
 
 **Delivery gate:** no database migration, production data change, app version bump, stable update publication, or release.
+
+
+### M44 — My Church ministry-aware member directory (2026-12-04)
+
+- [x] Reuse the existing organization-scoped Team Directory rules rather than introducing another membership query or duplicating Team Management.
+- [x] Search My Church member previews by display name, user-facing app role, and assigned ministry position.
+- [x] Combine the existing All / Leaders / Members grouping with a ministry-position filter.
+- [x] Show each listed member's assigned ministry positions and display the Guest label for legacy viewer accounts.
+- [x] Add unit coverage for combined group/ministry filters and role/ministry search.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
