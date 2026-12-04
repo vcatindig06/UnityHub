@@ -28,7 +28,11 @@ class StudioChordRulesTest {
             "m", "5", "sus2", "sus4", "dim", "aug", "6", "7", "maj7",
             "m7", "m7♭5", "add9", "9", "maj9", "m9", "9sus4",
             "7♭5", "7♯5", "7♭9", "7♯9", "7♯11", "7♭13",
-            "11", "maj11", "m11", "13", "maj13", "m13"
+            "11", "maj11", "m11", "13", "maj13", "m13",
+            "add2", "add4", "m(add9)", "m(add11)", "m(add13)",
+            "7sus2", "7sus4", "maj7♯5", "maj7♯11",
+            "mMaj9", "mMaj11", "mMaj13", "9♭5", "9♯5",
+            "9♯11", "9♭13", "13♭9", "13♯11", "13♭13"
         ).forEach { suffix ->
             assertTrue("Missing chord quality suffix: $suffix", suffix in suffixes)
         }
@@ -47,6 +51,7 @@ class StudioChordRulesTest {
         for (root in 0..11) {
             val quality = qualitiesToExercise.first()
             val targetPitchClasses = quality.intervals.map { (root + it) % 12 }.toSet()
+            val requiredPitchClasses = requiredGuitarPitchClasses(root, quality.intervals)
             val voicings = generateGuitarVoicings(root, quality.intervals)
             assertTrue("At least one major voicing should exist for root $root", voicings.isNotEmpty())
             assertTrue("More than six voicings for root $root", voicings.size <= 6)
@@ -57,6 +62,7 @@ class StudioChordRulesTest {
                     if (fret < 0) null else (openMidi[string] + fret) % 12
                 }
                 assertTrue(playedNotes.all { it in targetPitchClasses })
+                assertTrue(playedNotes.toSet().containsAll(requiredPitchClasses))
 
                 val fretted = voicing.frets.filter { it > 0 }
                 if (fretted.isNotEmpty()) {
@@ -65,8 +71,15 @@ class StudioChordRulesTest {
             }
         }
         qualitiesToExercise.drop(1).forEach { quality ->
+            val required = requiredGuitarPitchClasses(root = 7, intervals = quality.intervals)
             val voicings = generateGuitarVoicings(root = 7, intervals = quality.intervals)
             assertTrue("More than six voicings for ${quality.label}", voicings.size <= 6)
+            voicings.forEach { voicing ->
+                val played = voicing.frets.mapIndexedNotNull { string, fret ->
+                    if (fret < 0) null else (openMidi[string] + fret) % 12
+                }.toSet()
+                assertTrue("Voicing dropped a defining chord tone for ${quality.label}", played.containsAll(required))
+            }
         }
     }
 
