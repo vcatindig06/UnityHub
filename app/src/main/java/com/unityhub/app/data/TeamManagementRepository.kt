@@ -176,6 +176,67 @@ internal object TeamDirectoryRules {
 }
 
 class TeamManagementRepository(private val client: SupabaseClient) {
+    private val accessMutations = TeamAccessMutationCoordinator(
+        gateway = object : TeamAccessMutationGateway {
+            override suspend fun changeMemberRole(memberId: String, newRole: String) {
+                client.postgrest.rpc(
+                    "change_member_role",
+                    ChangeMemberRoleParams(memberId, newRole)
+                )
+            }
+
+            override suspend fun removeMember(memberId: String) {
+                client.postgrest.rpc("remove_member", RemoveMemberParams(memberId))
+            }
+
+            override suspend fun transferOwnership(organizationId: String, newOwnerUserId: String) {
+                client.postgrest.rpc(
+                    "transfer_organization_ownership",
+                    TransferOrganizationOwnershipParams(organizationId, newOwnerUserId)
+                )
+            }
+
+            override suspend fun assignPosition(
+                organizationId: String,
+                memberId: String,
+                positionId: String,
+                assignedBy: String
+            ) {
+                client.from("member_positions").insert(
+                    NewMemberMinistryPosition(organizationId, memberId, positionId, assignedBy)
+                )
+            }
+
+            override suspend fun removePosition(
+                organizationId: String,
+                memberId: String,
+                positionId: String
+            ) {
+                val deleted = client.from("member_positions").delete {
+                    select()
+                    filter {
+                        eq("organization_id", organizationId)
+                        eq("member_id", memberId)
+                        eq("position_id", positionId)
+                    }
+                }.decodeList<MemberMinistryPositionDto>()
+                require(deleted.isNotEmpty()) {
+                    "That ministry assignment no longer exists or you do not have permission to remove it."
+                }
+            }
+        },
+        invalidateCommunity = { organizationId ->
+            WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+        },
+        invalidateAccess = { organizationId ->
+            SharedFilesPageCacheInvalidator.organizationAccessChanged(organizationId)
+        },
+        invalidateOwnership = { organizationId ->
+            WorkspacePageMemoryCache.invalidateOrganizationPages(
+                organizationId, "community-overview", "home-church"
+            )
+        }
+    )
     private val ministryPositionMutations = TeamMinistryPositionMutationCoordinator(
         gateway = object : TeamMinistryPositionMutationGateway {
             override suspend fun create(organizationId: String, name: String) {
@@ -217,54 +278,16 @@ class TeamManagementRepository(private val client: SupabaseClient) {
         }
     )
 
-    suspend fun changeMemberRole(organizationId: String, memberId: String, newRole: String) {
-        require(organizationId.isNotBlank()) { "Choose a valid organization." }
-        require(memberId.isNotBlank()) { "A team member must be selected." }
-        runMutationAndInvalidate(
-            mutation = {
-                client.postgrest.rpc(
-                    "change_member_role",
-                    ChangeMemberRoleParams(memberId, TeamAccessRules.normalizeRole(newRole))
-                )
-            },
-            afterSuccess = {
-                WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
-                SharedFilesPageCacheInvalidator.organizationAccessChanged(organizationId)
-            }
+    suspend fun changeMemberRole(organizationId: String, memberId: String, newRole: String) =
+        accessMutations.changeMemberRole(
+            organizationId, memberId, TeamAccessRules.normalizeRole(newRole)
         )
-    }
 
-    suspend fun removeMember(organizationId: String, memberId: String) {
-        require(organizationId.isNotBlank()) { "Choose a valid organization." }
-        require(memberId.isNotBlank()) { "A team member must be selected." }
-        runMutationAndInvalidate(
-            mutation = { client.postgrest.rpc("remove_member", RemoveMemberParams(memberId)) },
-            afterSuccess = {
-                WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
-                SharedFilesPageCacheInvalidator.organizationAccessChanged(organizationId)
-            }
-        )
-    }
+    suspend fun removeMember(organizationId: String, memberId: String) =
+        accessMutations.removeMember(organizationId, memberId)
 
-    suspend fun transferOrganizationOwnership(organizationId: String, newOwnerUserId: String) {
-        require(organizationId.isNotBlank() && newOwnerUserId.isNotBlank()) {
-            "Choose a valid organization member."
-        }
-        runMutationAndInvalidate(
-            mutation = {
-                client.postgrest.rpc(
-                    "transfer_organization_ownership",
-                    TransferOrganizationOwnershipParams(organizationId, newOwnerUserId)
-                )
-            },
-            afterSuccess = {
-                WorkspacePageMemoryCache.invalidateOrganizationPages(
-                    organizationId, "community-overview", "home-church"
-                )
-                SharedFilesPageCacheInvalidator.organizationAccessChanged(organizationId)
-            }
-        )
-    }
+    suspend fun transferOrganizationOwnership(organizationId: String, newOwnerUserId: String) =
+        accessMutations.transferOwnership(organizationId, newOwnerUserId)
 
     suspend fun loadMinistryPositions(organizationId: String): List<MinistryPositionDto> =
         client.from("ministry_positions").select {
@@ -320,18 +343,7 @@ class TeamManagementRepository(private val client: SupabaseClient) {
         positionId: String,
         assignedBy: String
     ) {
-        require(organizationId.isNotBlank() && memberId.isNotBlank() &&
-            positionId.isNotBlank() && assignedBy.isNotBlank()
-        )
-        client.from("member_positions").insert(
-            NewMemberMinistryPosition(
-                organizationId = organizationId,
-                memberId = memberId,
-                positionId = positionId,
-                assignedBy = assignedBy
-            )
-        )
-        WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+        accessMutations.assignPosition(organizationId, memberId, positionId, assignedBy)
     }
 
     suspend fun removePosition(
@@ -339,13 +351,6 @@ class TeamManagementRepository(private val client: SupabaseClient) {
         memberId: String,
         positionId: String
     ) {
-        client.from("member_positions").delete {
-            filter {
-                eq("organization_id", organizationId)
-                eq("member_id", memberId)
-                eq("position_id", positionId)
-            }
-        }
-        WorkspacePageMemoryCache.invalidateOrganizationPages(organizationId, "community-overview")
+        accessMutations.removePosition(organizationId, memberId, positionId)
     }
 }
