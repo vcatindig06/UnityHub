@@ -594,3 +594,20 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Add repository-level integration coverage for RLS-scoped writes and complete physical-device role/ownership QA.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep existing server-side RPC authorization and RLS authoritative.
+
+
+### M37 — Availability Conflict Intelligence (2026-12-04)
+
+**Implemented on the milestone branch; validation is pending.**
+
+- [x] Expand weekly recurring busy/unavailable blocks into actual future conflict windows using the block's time zone.
+- [x] Support weekly RRULE day selection, interval, count, and until boundaries with a bounded expansion window.
+- [x] Respect partial-day leave start/end times instead of treating every partial-day request as a full-day conflict.
+- [x] Preserve half-open interval semantics so adjacent commitments do not produce false conflicts.
+- [x] Keep conflict analysis scoped to the signed-in member's own blocks and leave requests.
+- [x] Keep leave reasons, notes, handoff notes, and reviewer notes out of conflict labels.
+- [x] Add regression tests for future weekly recurrence, interval/until handling, and partial-day leave windows.
+- [ ] Connect the conflict engine to the My Availability UI and show affected service/rehearsal/event commitments before submission.
+- [ ] Add end-to-end verification for recurring blocks across daylight-saving transitions and real commitment feeds.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
