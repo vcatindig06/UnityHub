@@ -35,9 +35,25 @@ internal object CommunityCalendarRules {
         blocks: Collection<MemberAvailabilityBlockDto>,
         visibleMonth: YearMonth,
         zone: ZoneId
+    ): Map<LocalDate, List<MemberAvailabilityBlockDto>> = availabilityBlocksByDateRange(
+        blocks = blocks,
+        windowStart = visibleMonth.atDay(1),
+        windowEndExclusive = visibleMonth.plusMonths(1).atDay(1),
+        zone = zone
+    )
+
+    /**
+     * Groups blocks under each local day covered by an arbitrary half-open
+     * date window. This is shared by the month, week, and agenda views.
+     */
+    fun availabilityBlocksByDateRange(
+        blocks: Collection<MemberAvailabilityBlockDto>,
+        windowStart: LocalDate,
+        windowEndExclusive: LocalDate,
+        zone: ZoneId
     ): Map<LocalDate, List<MemberAvailabilityBlockDto>> {
-        val firstVisibleDay = visibleMonth.atDay(1)
-        val lastVisibleDay = visibleMonth.atEndOfMonth()
+        if (!windowEndExclusive.isAfter(windowStart)) return emptyMap()
+        val lastVisibleDay = windowEndExclusive.minusDays(1)
         val grouped = linkedMapOf<LocalDate, MutableList<MemberAvailabilityBlockDto>>()
 
         blocks.forEach { block ->
@@ -49,7 +65,7 @@ internal object CommunityCalendarRules {
             val endExclusive = interval.second
             if (!endExclusive.isAfter(start)) return@forEach
 
-            var day = maxOf(start.atZone(zone).toLocalDate(), firstVisibleDay)
+            var day = maxOf(start.atZone(zone).toLocalDate(), windowStart)
             val lastCoveredDay = minOf(
                 endExclusive.minusNanos(1).atZone(zone).toLocalDate(),
                 lastVisibleDay
