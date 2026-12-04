@@ -733,10 +733,11 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 - [x] Route church profile create/update, contact create/update/deactivate, service schedule create/update/deactivate, and announcement create/update through an injectable mutation gateway.
 - [x] Require an acknowledged returned row for inserts, updates, and soft deletes so RLS-filtered zero-row writes cannot be reported as successful.
-- [x] Preserve organization-scoped filters for all row updates and deactivations; Supabase RLS remains the authorization boundary.
+- [x] Preserve organization-scoped filters for all row updates and deactivations; Supabase RLS remains the authorization boundary. Add a narrow policy allowing leaders to read inactive contacts in their organization so soft-delete UPDATE ... RETURNING can acknowledge the affected row; regular members still cannot read inactive contacts.
 - [x] Validate profile/contact limits, schedule weekday/time/timezone rules, and announcement audience/status/publication-expiry ranges before remote writes.
 - [x] Invalidate the organization church snapshot and only the affected Home/Services/Community memory pages after successful writes; include contact changes in cache invalidation.
 - [x] Add fake-gateway tests for all six write paths, invalid inputs, zero-row acknowledgements, backend failures, and invalidation ordering.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation on the M46 branch.
+- [x] Add a Community RLS regression proving a leader's contact soft-delete returns its changed row while ordinary members cannot read inactive contacts.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation on the latest M46 branch head.
 
-**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Do not change existing organization scoping or server-side role policies.
+**Delivery gate:** one narrow RLS policy migration only; no table-shape migration, production data change, app version bump, stable update publication, or release. Do not change existing organization scoping or widen ordinary member visibility.
