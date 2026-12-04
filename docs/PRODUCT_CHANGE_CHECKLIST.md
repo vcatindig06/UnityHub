@@ -722,6 +722,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Group blocks by local date over arbitrary windows so week/agenda views can include dates in adjacent months.
 - [x] Key personal-only offline snapshots by the visible date window; keep team data, leave details, and exception data out of the persisted personal cache.
 - [x] Add regression tests for cross-month week projection, prior-month recurring occurrences and exceptions, exclusive boundaries, and reversed windows.
+- [x] Add regression coverage for weekly series older than 740 days and verify that `COUNT` remains accurate when expansion jumps forward to the visible window.
 - [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
