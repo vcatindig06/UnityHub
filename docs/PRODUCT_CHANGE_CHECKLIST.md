@@ -667,7 +667,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Require returned rows for block creation and recurrence-exception creation, in addition to existing update/delete affected-row checks.
 - [x] Preserve organization/user filters for block update/delete and keep cache invalidation scoped to the signed-in member after acknowledged writes.
 - [x] Add regression coverage for create/exception zero-row acknowledgements, failed writes, invalid identities, and cache invalidation ordering.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation (workflow run 47264731535 passed; PR update test stayed isolated and stable publishing was skipped).
 - [ ] Verify recurring availability edit/exception refresh behavior on physical Android devices.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep server-side RLS authoritative.
