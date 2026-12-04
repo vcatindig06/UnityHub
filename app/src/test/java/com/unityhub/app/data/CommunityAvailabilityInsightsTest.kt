@@ -137,6 +137,65 @@ class CommunityAvailabilityInsightsTest {
         assertTrue(result.isEmpty())
     }
 
+
+    @Test
+    fun weeklyRecurringBusyBlocksConflictOnFutureMatchingDays() {
+        val futureCommitment = commitment(
+            "rehearsal-next-week", "2026-12-14T09:30:00Z", "2026-12-14T10:00:00Z"
+        )
+        val recurring = block(
+            "weekly-busy", "user-1", "busy",
+            "2026-12-07T09:00:00Z", "2026-12-07T10:00:00Z", "Weekly appointment"
+        ).copy(recurrenceRule = "FREQ=WEEKLY;BYDAY=MO")
+
+        val result = CommunityAvailabilityInsights.findConflicts(
+            commitments = listOf(futureCommitment),
+            availabilityBlocks = listOf(recurring),
+            leaveRequests = emptyList(),
+            userId = "user-1"
+        )
+
+        assertEquals(listOf("Weekly appointment"), result.single().conflictSources)
+    }
+
+    @Test
+    fun partialDayLeaveOnlyConflictsDuringItsLocalTimeWindow() {
+        val leave = leaveRequest(
+            "partial", "user-1", "approved",
+            "2026-12-03T00:00:00Z", "2026-12-04T00:00:00Z",
+            partialStartTime = "13:00", partialEndTime = "14:00"
+        )
+        val outside = commitment("outside", "2026-12-03T10:00:00Z", "2026-12-03T11:00:00Z")
+        val inside = commitment("inside", "2026-12-03T13:30:00Z", "2026-12-03T13:45:00Z")
+
+        val result = CommunityAvailabilityInsights.findConflicts(
+            commitments = listOf(outside, inside),
+            availabilityBlocks = emptyList(),
+            leaveRequests = listOf(leave),
+            userId = "user-1"
+        )
+
+        assertEquals(listOf("inside"), result.map { it.commitmentId })
+        assertEquals(listOf("Approved leave"), result.single().conflictSources)
+    }
+
+    @Test
+    fun recurrenceExpansionHonorsIntervalAndUntilBoundaries() {
+        val occurrences = AvailabilityRecurrenceRules.occurrences(
+            startsAt = "2026-12-07T09:00:00Z",
+            endsAt = "2026-12-07T10:00:00Z",
+            timeZone = "Asia/Manila",
+            recurrenceRule = "FREQ=WEEKLY;BYDAY=MO;INTERVAL=2;UNTIL=20261231",
+            windowStart = java.time.Instant.parse("2026-12-01T00:00:00Z"),
+            windowEnd = java.time.Instant.parse("2027-01-01T00:00:00Z")
+        )
+
+        assertEquals(
+            listOf("2026-12-07T09:00:00Z", "2026-12-21T09:00:00Z"),
+            occurrences.map { it.first.toString() }
+        )
+    }
+
     private fun commitment(id: String, start: String, end: String?) =
         AvailabilityCommitmentWindow(
             id = id,
@@ -171,7 +230,9 @@ class CommunityAvailabilityInsightsTest {
         userId: String,
         status: String,
         start: String,
-        end: String
+        end: String,
+        partialStartTime: String? = null,
+        partialEndTime: String? = null
     ) = MemberLeaveRequestDto(
         id = id,
         organizationId = "org-1",
@@ -186,6 +247,8 @@ class CommunityAvailabilityInsightsTest {
         handoffNotes = "",
         status = status,
         reviewerNote = "private reviewer note",
+        partialStartTime = partialStartTime,
+        partialEndTime = partialEndTime,
         createdAt = "2026-12-01T00:00:00Z"
     )
 }
