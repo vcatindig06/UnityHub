@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -104,13 +105,15 @@ private data class AppDestination(
 
 private const val HOME_TAB_INDEX = 0
 private const val SONGS_TAB_INDEX = 1
-private const val SERVICES_TAB_INDEX = 2
+private const val STUDIO_TAB_INDEX = 2
 private const val COMMUNITY_TAB_INDEX = 3
+// Services are a sub-destination inside Worship, not a fifth bottom-navigation item.
+private const val SERVICES_TAB_INDEX = 4
 
 private val destinations = listOf(
     AppDestination("Home", Icons.Default.Home),
-    AppDestination("Songs", Icons.Default.LibraryMusic),
-    AppDestination("Services", Icons.Default.CalendarMonth),
+    AppDestination("Worship", Icons.Default.LibraryMusic),
+    AppDestination("Studio", Icons.Default.Build),
     AppDestination("Community", Icons.Default.Groups)
 )
 
@@ -854,6 +857,8 @@ private fun WorkspaceDashboard(
     onFontScaleChanged: (Float) -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(HOME_TAB_INDEX) }
+    var worshipSection by rememberSaveable { mutableStateOf("songs") }
+    var studioFilesRequestId by rememberSaveable { mutableIntStateOf(0) }
     var tabHistory by rememberSaveable { mutableStateOf(emptyList<Int>()) }
     var showNotifications by rememberSaveable { mutableStateOf(false) }
     var showTeamManagement by rememberSaveable { mutableStateOf(false) }
@@ -900,7 +905,10 @@ private fun WorkspaceDashboard(
         showCommunityHub = showCommunityHub
     )
     val screenStateKey = WorkspaceScreenStateRules.stateKey(
-        screenStateScopeKey, screenDestination
+        screenStateScopeKey,
+        if (selectedTab == SONGS_TAB_INDEX || selectedTab == SERVICES_TAB_INDEX) {
+            "$screenDestination-worship-$selectedTab"
+        } else screenDestination
     )
 
     // Drop the previous identity's transient UI state if the signed-in
@@ -927,6 +935,14 @@ private fun WorkspaceDashboard(
         tabHistory = AppBackNavigationRules.recordTabChange(tabHistory, selectedTab, destination)
         selectedTab = destination
         showCommunityHub = destination == COMMUNITY_TAB_INDEX
+    }
+
+    fun openStudioFiles() {
+        showSharedFiles = false
+        showCommunityHub = false
+        communityOverlayReturn = false
+        studioFilesRequestId += 1
+        navigateToTab(STUDIO_TAB_INDEX)
     }
 
     fun returnFromTeamChat() {
@@ -1117,8 +1133,8 @@ private fun WorkspaceDashboard(
                             showTeamChat -> "Team Chat"
                             showSharedFiles -> "Shared files"
                             showCommunityHub -> "Community"
-                            selectedTab == SONGS_TAB_INDEX -> "Songs"
-                            selectedTab == SERVICES_TAB_INDEX -> "Services"
+                            selectedTab == SONGS_TAB_INDEX || selectedTab == SERVICES_TAB_INDEX -> "Worship"
+                            selectedTab == STUDIO_TAB_INDEX -> "Studio"
                             else -> "Home"
                         },
                         style = MaterialTheme.typography.titleMedium,
@@ -1328,8 +1344,7 @@ private fun WorkspaceDashboard(
                 onOpenEvents = { communityFeature = "events" },
                 onOpenFiles = {
                     communityFeature = null
-                    showSharedFiles = true
-                    communityOverlayReturn = true
+                    openStudioFiles()
                 },
                 onOpenMember = { member ->
                     selectedMemberProfile = member
@@ -1353,8 +1368,7 @@ private fun WorkspaceDashboard(
                 onOpenSharedFiles = {
                     communityFeature = null
                     showTeamChat = false
-                    communityOverlayReturn = true
-                    showSharedFiles = true
+                    openStudioFiles()
                 },
                 modifier = Modifier.padding(innerPadding)
             )
@@ -1374,10 +1388,9 @@ private fun WorkspaceDashboard(
                     showTeamChat = true
                 },
                 onOpenFiles = {
-                    communityOverlayReturn = true
                     showCommunityHub = false
                     showTeamChat = false
-                    showSharedFiles = true
+                    openStudioFiles()
                 },
                 onOpenProfile = {
                     communityOverlayReturn = true
@@ -1450,6 +1463,13 @@ private fun WorkspaceDashboard(
                         createSetlistRequestId += 1
                         navigateToTab(SONGS_TAB_INDEX)
                     },
+                    modifier = Modifier.padding(innerPadding)
+                )
+                STUDIO_TAB_INDEX -> StudioScreen(
+                    organizationId = organization.id,
+                    userId = userId,
+                    role = workspace.role,
+                    openFilesRequestId = studioFilesRequestId,
                     modifier = Modifier.padding(innerPadding)
                 )
                 SONGS_TAB_INDEX -> SongLibraryScreen(
@@ -1547,7 +1567,7 @@ internal fun WorkspaceBottomNavigationBar(
             )
         )
         NavigationBarItem(
-            selected = selectedTab == SONGS_TAB_INDEX,
+            selected = selectedTab == SONGS_TAB_INDEX || selectedTab == SERVICES_TAB_INDEX,
             onClick = { onTabSelected(SONGS_TAB_INDEX) },
             icon = { Icon(destinations[1].icon, contentDescription = null) },
             label = { Text(destinations[1].label) },
@@ -1590,8 +1610,8 @@ internal fun WorkspaceBottomNavigationBar(
             }
         }
         NavigationBarItem(
-            selected = selectedTab == SERVICES_TAB_INDEX,
-            onClick = { onTabSelected(SERVICES_TAB_INDEX) },
+            selected = selectedTab == STUDIO_TAB_INDEX,
+            onClick = { onTabSelected(STUDIO_TAB_INDEX) },
             icon = { Icon(destinations[2].icon, contentDescription = null) },
             label = { Text(destinations[2].label) },
             alwaysShowLabel = true,
