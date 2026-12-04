@@ -268,8 +268,11 @@ class AvailabilityCalendarProjectionTest {
             fallbackZone = ZoneId.of("UTC")
         )
 
-        assertEquals(listOf("2026-12-01T09:00:00Z"), result.map { it.startsAt })
-        assertEquals("2026-12-01T10:00:00Z", result.single().endsAt)
+        assertEquals(
+            listOf("2026-12-01T09:00:00Z", "2026-12-07T09:00:00Z"),
+            result.map { it.startsAt }
+        )
+        assertEquals("2026-12-01T10:00:00Z", result.first().endsAt)
     }
 
     @Test
