@@ -243,10 +243,12 @@ fun MyAvailabilityScreen(
                         else java.time.Duration.between(blockStart, blockEnd).toDays() + 1L
                     }.getOrNull()
                 }.maxOrNull()?.coerceIn(1L, 740L) ?: 1L
-                val exceptionStartDate = visibleWindowStart.minusDays(exceptionLookbackDays)
+                // Block-local dates can differ from display dates by one day at timezone extremes.
+                val exceptionStartDate = visibleWindowStart.minusDays(exceptionLookbackDays + 1L)
+                val exceptionEndDate = visibleWindowEndExclusive.plusDays(1)
                 val loadedExceptions = repository.loadAvailabilityExceptions(
                     organizationId, userId, exceptionStartDate.toString(),
-                    visibleWindowEndExclusive.toString()
+                    exceptionEndDate.toString()
                 )
                 blocks = loadedBlocks
                 exceptions = loadedExceptions
