@@ -162,11 +162,11 @@ class CommunityAvailabilityInsightsTest {
     fun partialDayLeaveOnlyConflictsDuringItsLocalTimeWindow() {
         val leave = leaveRequest(
             "partial", "user-1", "approved",
-            "2026-12-03T00:00:00Z", "2026-12-04T00:00:00Z",
+            "2026-12-02T16:00:00Z", "2026-12-03T16:00:00Z",
             partialStartTime = "13:00", partialEndTime = "14:00"
         )
-        val outside = commitment("outside", "2026-12-03T10:00:00Z", "2026-12-03T11:00:00Z")
-        val inside = commitment("inside", "2026-12-03T13:30:00Z", "2026-12-03T13:45:00Z")
+        val outside = commitment("outside", "2026-12-03T03:00:00Z", "2026-12-03T04:00:00Z")
+        val inside = commitment("inside", "2026-12-03T05:30:00Z", "2026-12-03T05:45:00Z")
 
         val result = CommunityAvailabilityInsights.findConflicts(
             commitments = listOf(outside, inside),
