@@ -594,3 +594,19 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Add repository-level integration coverage for RLS-scoped writes and complete physical-device role/ownership QA.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep existing server-side RPC authorization and RLS authoritative.
+
+
+### M36 — Leave Request Lifecycle mutation reliability (2026-12-04)
+
+**Implemented on the milestone branch; Android unit/build, emulator, and Community SQL/RLS validation are required before merge.**
+
+- [x] Route leave-request creation, draft editing/deletion, submission, withdrawal, and leader review through an injectable mutation coordinator.
+- [x] Validate organization/member/request identity, leave type, date range, partial-day range, field lengths, and review status before remote writes.
+- [x] Preserve server-side ownership, organization, and expected-status filters for each transition.
+- [x] Require returned rows for create, update, delete, submit, withdraw, and review so RLS-filtered or stale zero-row mutations surface as failures.
+- [x] Invalidate the scoped Community snapshot only after the backend acknowledges a successful mutation.
+- [x] Add fake-gateway tests for lifecycle ordering, failure propagation, invalid input rejection, and cache invalidation behavior.
+- [ ] Add repository-level RLS integration tests for owner-only draft edits/deletes, pending withdrawal, and leader-only review.
+- [ ] Verify affected-commitment impact summaries, partial-day leave, approval/decline/cancel, and private leave visibility on physical devices.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Supabase RLS remains authoritative for ownership and leader permissions.
