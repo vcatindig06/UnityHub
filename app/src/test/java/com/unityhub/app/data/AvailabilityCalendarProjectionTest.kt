@@ -246,6 +246,33 @@ class AvailabilityCalendarProjectionTest {
     }
 
     @Test
+    fun replacementExceptionCanMoveAnOccurrenceIntoTheVisibleWindow() {
+        val weekly = block(
+            startsAt = "2026-11-30T09:00:00Z",
+            endsAt = "2026-11-30T10:00:00Z",
+            rule = "FREQ=WEEKLY;BYDAY=MO",
+            timeZone = "UTC"
+        )
+        val movedOccurrence = exception(
+            date = "2026-11-30",
+            type = "replace",
+            replacementStart = "2026-12-01T09:00:00Z",
+            replacementEnd = "2026-12-01T10:00:00Z"
+        )
+
+        val result = AvailabilityCalendarProjection.forRange(
+            blocks = listOf(weekly),
+            exceptions = listOf(movedOccurrence),
+            windowStart = java.time.LocalDate.of(2026, 12, 1),
+            windowEndExclusive = java.time.LocalDate.of(2026, 12, 8),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertEquals(listOf("2026-12-01T09:00:00Z"), result.map { it.startsAt })
+        assertEquals("2026-12-01T10:00:00Z", result.single().endsAt)
+    }
+
+    @Test
     fun forRangeUsesExclusiveEndAndRejectsReversedWindows() {
         val endsAtWindowStart = block(
             startsAt = "2026-11-30T23:00:00Z",
