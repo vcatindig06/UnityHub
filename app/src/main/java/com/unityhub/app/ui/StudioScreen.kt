@@ -265,7 +265,7 @@ private fun ChordChartWorkspace(modifier: Modifier = Modifier) {
                         .padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    (0..5).forEach { index ->
+                    (0 until pitchClasses.size.coerceIn(1, 6)).forEach { index ->
                         FilterChip(
                             selected = variation == index,
                             onClick = { variation = index },
@@ -273,11 +273,11 @@ private fun ChordChartWorkspace(modifier: Modifier = Modifier) {
                                 Text(
                                     when (index) {
                                         0 -> "Root"
-                                        1 -> "1st"
-                                        2 -> "2nd"
-                                        3 -> "3rd"
-                                        4 -> "4th"
-                                        else -> "5th"
+                                        1 -> "1st inv"
+                                        2 -> "2nd inv"
+                                        3 -> "3rd inv"
+                                        4 -> "4th inv"
+                                        else -> "5th inv"
                                     }
                                 )
                             }
@@ -401,7 +401,7 @@ private fun PianoChordDiagram(
     modifier: Modifier = Modifier
 ) {
     val whitePitchClasses = listOf(0, 2, 4, 5, 7, 9, 11)
-    val whiteNotes = (0..20).map { it % 12 }
+    val whiteNotes = (0..13).map { it % 12 }
     val orderedNotes = remember(pitchClasses, rootIndex, inversion) {
         val rootPosition = (0..11).firstOrNull { (rootIndex + it) % 12 == rootIndex } ?: 0
         val chord = pitchClasses.sortedBy { (it - rootIndex + 12) % 12 }
