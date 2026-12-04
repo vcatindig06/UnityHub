@@ -484,7 +484,14 @@ fun SongChartScreen(
                                     tone = sectionTone,
                                     onClick = {
                                         autoScrollEnabled = false
-                                        chartScope.launch { listState.animateScrollToItem(3 + section.firstLineIndex) }
+                                        val leadingItems = 2 +
+                                            (if (artworkUrl != null) 1 else 0) +
+                                            (if (!song.referenceAudioPath.isNullOrBlank() ||
+                                                !song.referenceYoutubeUrl.isNullOrBlank()
+                                            ) 1 else 0)
+                                        chartScope.launch {
+                                            listState.animateScrollToItem(leadingItems + section.firstLineIndex)
+                                        }
                                     }
                                 )
                             }
