@@ -1045,12 +1045,12 @@ private fun WorkspaceDashboard(
             !navigation.rehearsalId.isNullOrBlank() -> {
                 requestedRehearsalId = navigation.rehearsalId
                 rehearsalNavigationRequestId = navigation.notificationId ?: navigation.rehearsalId
-                navigateToTab(WORSHIP_TAB_INDEX)
+                navigateToServices()
             }
             !navigation.servicePlanId.isNullOrBlank() -> {
                 requestedServicePlanId = navigation.servicePlanId
                 serviceNavigationRequestId = navigation.notificationId ?: navigation.servicePlanId
-                navigateToTab(WORSHIP_TAB_INDEX)
+                navigateToServices()
             }
             !navigation.eventId.isNullOrBlank() -> {
                 if (navigation.organizationId == organization.id) {
@@ -1139,7 +1139,7 @@ private fun WorkspaceDashboard(
                             showTeamChat -> "Team Chat"
                             showSharedFiles -> "Shared files"
                             showCommunityHub -> "Community"
-                            selectedTab == WORSHIP_TAB_INDEX || selectedTab == WORSHIP_TAB_INDEX -> "Worship"
+                            selectedTab == WORSHIP_TAB_INDEX -> "Worship"
                             selectedTab == STUDIO_TAB_INDEX -> "Studio"
                             else -> "Home"
                         },
@@ -1234,7 +1234,7 @@ private fun WorkspaceDashboard(
                         serviceNavigationRequestId = notification.id
                         requestedRehearsalId = null
                         rehearsalNavigationRequestId = null
-                        navigateToTab(WORSHIP_TAB_INDEX)
+                        navigateToServices()
                     }
                 },
                 onOpenRehearsal = { notification ->
@@ -1245,7 +1245,7 @@ private fun WorkspaceDashboard(
                         rehearsalNavigationRequestId = notification.id
                         requestedServicePlanId = null
                         serviceNavigationRequestId = null
-                        navigateToTab(WORSHIP_TAB_INDEX)
+                        navigateToServices()
                     }
                 },
                 onOpenTeamChat = { notification ->
@@ -1347,7 +1347,7 @@ private fun WorkspaceDashboard(
                 },
                 onOpenServices = {
                     communityFeature = null
-                    navigateToTab(WORSHIP_TAB_INDEX)
+                    navigateToServices()
                 },
                 onOpenEvents = { communityFeature = "events" },
                 onOpenFiles = {
@@ -1407,13 +1407,13 @@ private fun WorkspaceDashboard(
                 },
                 onOpenServices = {
                     showCommunityHub = false
-                    navigateToTab(WORSHIP_TAB_INDEX)
+                    navigateToServices()
                 },
                 onOpenServicePlan = { planId ->
                     showCommunityHub = false
                     requestedServicePlanId = planId
                     serviceNavigationRequestId = null
-                    navigateToTab(WORSHIP_TAB_INDEX)
+                    navigateToServices()
                 },
                 onOpenMyChurch = {
                     communityFeature = "church"
@@ -1440,19 +1440,19 @@ private fun WorkspaceDashboard(
                     onOpenServices = {
                         requestedServicePlanId = null
                         serviceNavigationRequestId = null
-                        navigateToTab(WORSHIP_TAB_INDEX)
+                        navigateToServices()
                     },
                     onOpenServicePlan = { planId ->
                         requestedServicePlanId = planId
                         serviceNavigationRequestId = "dashboard-$planId"
-                        navigateToTab(WORSHIP_TAB_INDEX)
+                        navigateToServices()
                     },
                     onOpenRehearsal = { rehearsalId ->
                         requestedRehearsalId = rehearsalId
                         rehearsalNavigationRequestId = "dashboard-$rehearsalId"
                         requestedServicePlanId = null
                         serviceNavigationRequestId = null
-                        navigateToTab(WORSHIP_TAB_INDEX)
+                        navigateToServices()
                     },
                     onRefreshWorkspace = onRefresh,
                     onOpenTeam = {
