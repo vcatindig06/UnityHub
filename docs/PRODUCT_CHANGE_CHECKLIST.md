@@ -693,8 +693,9 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Expand weekly recurring occurrences from the prior event-local dates needed to include multi-day overlap.
 - [x] Preserve recurring event wall-clock start/end times in the event timezone across daylight-saving transitions.
 - [x] Expand month-view occurrences across the entire 42-cell calendar grid and count an event on every local date it overlaps.
+- [x] Keep active multi-day events in Upcoming until their interval ends; use the next weekly occurrence rather than the original series start for recurring-event date filters.
 - [x] Keep exclusive end timestamps from creating an extra event day at midnight; ignore invalid intervals and reversed windows.
-- [x] Add regression tests for one-off/weekly multi-day overlap, DST, midnight boundaries, invalid intervals, and reversed windows.
+- [x] Add regression tests for one-off/weekly multi-day overlap, active/upcoming and past filters, DST, midnight boundaries, invalid intervals, and reversed windows.
 - [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation.
 
 **Delivery gate:** no database migration, production data change, app version bump, stable update publication, or release.
