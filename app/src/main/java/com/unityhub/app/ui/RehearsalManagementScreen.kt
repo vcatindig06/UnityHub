@@ -107,6 +107,7 @@ import com.unityhub.app.data.RehearsalRosterRules
 import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.data.ServiceMemberOption
 import com.unityhub.app.data.ServicePlanDto
+import com.unityhub.app.data.ServicePlanItemDto
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.sync.OfflineSyncScheduler
 import kotlinx.coroutines.launch
@@ -162,6 +163,7 @@ fun RehearsalManagementScreen(
     var members by remember(organizationId) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
     var servicePlans by remember(organizationId) { mutableStateOf<List<ServicePlanDto>>(emptyList()) }
     var assignments by remember { mutableStateOf<List<RehearsalAssignmentDto>>(emptyList()) }
+    var rehearsalStageItems by remember { mutableStateOf<List<ServicePlanItemDto>>(emptyList()) }
     var selected by remember { mutableStateOf<RehearsalDto?>(null) }
     var returnToServiceOnDetailBack by remember { mutableStateOf(false) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
@@ -280,12 +282,16 @@ fun RehearsalManagementScreen(
             try {
                 val loadedAssignments = repository.loadAssignments(rehearsal.id, organizationId)
                 val loadedMembers = repository.loadTeamMembers(organizationId)
+                val loadedStageItems = rehearsal.servicePlanId?.let { planId ->
+                    runCatching { repository.loadServicePlanItems(planId, organizationId) }.getOrDefault(emptyList())
+                }.orEmpty()
                 if (selected?.id != rehearsal.id || requestId != assignmentRequestId) return@launch
                 members = loadedMembers
                 assignments = applyPendingAvailabilityResponses(
                     loadedAssignments,
                     pendingResponseStatuses
                 )
+                rehearsalStageItems = loadedStageItems
                 runCatching {
                     offlineCache.saveRoster(
                         userId = userId,
@@ -635,6 +641,7 @@ fun RehearsalManagementScreen(
             assignments = assignments,
             members = members,
             servicePlans = servicePlans,
+            stageItems = rehearsalStageItems,
             currentUserId = userId,
             canManage = canManage,
             canRespond = canRespond,
@@ -915,6 +922,7 @@ private fun RehearsalDetailContent(
     assignments: List<RehearsalAssignmentDto>,
     members: List<ServiceMemberOption>,
     servicePlans: List<ServicePlanDto>,
+    stageItems: List<ServicePlanItemDto>,
     currentUserId: String,
     canManage: Boolean,
     canRespond: Boolean,
@@ -948,6 +956,7 @@ private fun RehearsalDetailContent(
         )
     }
     var calendarReminderMessage by remember(rehearsal.id) { mutableStateOf("") }
+    var liveStageOpen by rememberSaveable(rehearsal.id) { mutableStateOf(false) }
     LaunchedEffect(rehearsal.updatedAt, currentUserId) {
         reminderSetMinutes = RehearsalReminderScheduler.getMinutesBefore(
             context,
@@ -1063,6 +1072,16 @@ private fun RehearsalDetailContent(
     val myMemberId = members.firstOrNull { it.userId == currentUserId }?.memberId
     val myAssignment = assignments.firstOrNull { it.memberId == myMemberId }
     val linkedPlan = servicePlans.firstOrNull { it.id == rehearsal.servicePlanId }
+
+    if (liveStageOpen) {
+        LiveStageScreen(
+            serviceTitle = "${rehearsal.title} · rehearsal",
+            items = stageItems,
+            onBack = { liveStageOpen = false },
+            modifier = modifier
+        )
+        return
+    }
     val rosterSummary = remember(assignments) { RehearsalRosterRules.summary(assignments) }
     val visibleAssignments = remember(assignments, memberNames, rosterSearch, rosterFilter) {
         RehearsalRosterRules.filter(assignments, memberNames, rosterFilter, rosterSearch)
@@ -1096,10 +1115,20 @@ private fun RehearsalDetailContent(
                     RehearsalDetailLine(Icons.Default.CalendarMonth, RehearsalRules.formatDate(rehearsal.rehearsalDate))
                     RehearsalDetailLine(Icons.Default.Schedule, rehearsalTimeLabel(rehearsal))
                     if (rehearsal.location.isNotBlank()) RehearsalDetailLine(Icons.Default.LocationOn, rehearsal.location)
-                    if (linkedPlan != null) RehearsalDetailLine(Icons.Default.Groups, "Linked service: ${linkedPlan.title}")
+                    if (linkedPlan != null) RehearsalDetailLine(Icons.Default.Groups, "Reference setlist: ${linkedPlan.title}")
                     if (linkedPlan != null) {
                         TextButton(onClick = { onOpenServicePlan(linkedPlan.id) }) {
-                            Text("Open linked service setlist")
+                            Text("Open reference setlist")
+                        }
+                    }
+                    if (stageItems.isNotEmpty() && rehearsal.status == "scheduled") {
+                        Button(
+                            onClick = { liveStageOpen = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Start rehearsal stage")
                         }
                     }
                     if (rehearsal.notes.isNotBlank()) {
@@ -1700,13 +1729,13 @@ private fun RehearsalEditorDialog(
                 }
                 OutlinedTextField(location, { location = it }, label = { Text("Location") }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !saving)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Linked service", style = MaterialTheme.typography.labelLarge)
+                    Text("Reference setlist", style = MaterialTheme.typography.labelLarge)
                     OutlinedButton(onClick = { planMenuExpanded = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
-                        Text(servicePlans.firstOrNull { it.id == selectedPlanId }?.title ?: "No linked service")
+                        Text(servicePlans.firstOrNull { it.id == selectedPlanId }?.title ?: "No reference setlist")
                     }
                     DropdownMenu(expanded = planMenuExpanded, onDismissRequest = { planMenuExpanded = false }) {
                         DropdownMenuItem(
-                            text = { Text("No linked service") },
+                            text = { Text("No reference setlist") },
                             onClick = { selectedPlanId = ""; planMenuExpanded = false }
                         )
                         servicePlans.filter { it.status != "cancelled" }.forEach { plan ->
