@@ -39,19 +39,19 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-private data class ChordQuality(
+internal data class ChordQuality(
     val label: String,
     val suffix: String,
     val intervals: List<Int>
 )
 
-private data class GuitarVoicing(
+internal data class GuitarVoicing(
     val frets: List<Int>,
     val firstFret: Int
 )
 
-private val studioRoots = listOf("C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B")
-private val studioQualities = listOf(
+internal val studioRoots = listOf("C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B")
+internal val studioQualities = listOf(
     ChordQuality("Major", "", listOf(0, 4, 7)),
     ChordQuality("Minor", "m", listOf(0, 3, 7)),
     ChordQuality("5", "5", listOf(0, 7)),
@@ -72,6 +72,20 @@ private val studioQualities = listOf(
     ChordQuality("maj9", "maj9", listOf(0, 4, 7, 11, 14)),
     ChordQuality("m9", "m9", listOf(0, 3, 7, 10, 14)),
     ChordQuality("11", "11", listOf(0, 4, 7, 10, 14, 17)),
+    ChordQuality("6/9", "6/9", listOf(0, 4, 7, 9, 14)),
+    ChordQuality("add11", "add11", listOf(0, 4, 7, 17)),
+    ChordQuality("add13", "add13", listOf(0, 4, 7, 21)),
+    ChordQuality("9sus4", "9sus4", listOf(0, 5, 7, 10, 14)),
+    ChordQuality("7♭5", "7♭5", listOf(0, 4, 6, 10)),
+    ChordQuality("7♯5", "7♯5", listOf(0, 4, 8, 10)),
+    ChordQuality("7♭9", "7♭9", listOf(0, 4, 7, 10, 13)),
+    ChordQuality("7♯9", "7♯9", listOf(0, 4, 7, 10, 15)),
+    ChordQuality("7♯11", "7♯11", listOf(0, 4, 7, 10, 18)),
+    ChordQuality("7♭13", "7♭13", listOf(0, 4, 7, 10, 20)),
+    ChordQuality("maj11", "maj11", listOf(0, 4, 7, 11, 14, 17)),
+    ChordQuality("m11", "m11", listOf(0, 3, 7, 10, 14, 17)),
+    ChordQuality("maj13", "maj13", listOf(0, 4, 7, 11, 14, 21)),
+    ChordQuality("m13", "m13", listOf(0, 3, 7, 10, 14, 21)),
     ChordQuality("13", "13", listOf(0, 4, 7, 10, 14, 21))
 )
 
@@ -441,7 +455,7 @@ private fun PianoChordDiagram(
     }
 }
 
-private fun generateGuitarVoicings(root: Int, intervals: List<Int>): List<GuitarVoicing> {
+internal fun generateGuitarVoicings(root: Int, intervals: List<Int>): List<GuitarVoicing> {
     val target = intervals.map { (root + it) % 12 }.toSet()
     val candidatesByString = guitarOpenMidi.map { open ->
         buildList {
@@ -457,7 +471,7 @@ private fun generateGuitarVoicings(root: Int, intervals: List<Int>): List<Guitar
     fun search(string: Int) {
         if (string == 6) {
             val sounded = current.filter { it >= 0 }
-            if (sounded.isEmpty() || current.count { it == -1 } > 2) return
+            if (sounded.isEmpty() || current.count { it == -1 } > 4) return
             val notes = current.mapIndexedNotNull { index, fret ->
                 if (fret < 0) null else (guitarOpenMidi[index] + fret) % 12
             }.toSet()
