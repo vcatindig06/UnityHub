@@ -41,7 +41,10 @@ internal object AvailabilityCalendarProjection {
                 )
             }
             val exceptionsByDate = exceptions.asSequence()
-                .filter { it.availabilityBlockId == block.id && it.userId == block.userId }
+                .filter {
+                    it.availabilityBlockId == block.id && it.userId == block.userId &&
+                        it.organizationId == block.organizationId
+                }
                 .associateBy { it.exceptionDate }
 
             occurrences.forEach { (start, end) ->
