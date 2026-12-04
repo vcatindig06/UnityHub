@@ -50,7 +50,7 @@ class LeaveRequestMutationCoordinatorTest {
 
         val failures = listOf(
             runCatching { coordinator.createDraft(draft(organizationId = "")) }.exceptionOrNull(),
-            runCatching { coordinator.createDraft(draft(reason = "")) }.exceptionOrNull(),
+            runCatching { coordinator.createDraft(draft(reason = "", status = "pending")) }.exceptionOrNull(),
             runCatching {
                 coordinator.createDraft(draft(partialStartTime = "15:00", partialEndTime = "14:00"))
             }.exceptionOrNull(),
@@ -66,7 +66,8 @@ class LeaveRequestMutationCoordinatorTest {
         requestId: String? = null,
         reason: String = "Family commitment",
         partialStartTime: String? = null,
-        partialEndTime: String? = null
+        partialEndTime: String? = null,
+        status: String = "draft"
     ) = LeaveRequestDraftMutation(
         organizationId = organizationId,
         userId = "user-1",
@@ -80,7 +81,8 @@ class LeaveRequestMutationCoordinatorTest {
         notes = "",
         handoffNotes = "",
         partialStartTime = partialStartTime,
-        partialEndTime = partialEndTime
+        partialEndTime = partialEndTime,
+        status = status
     )
 
     private fun coordinator(gateway: LeaveRequestMutationGateway, trace: MutableList<String>) =
