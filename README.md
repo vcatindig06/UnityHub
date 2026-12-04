@@ -2,6 +2,8 @@
 
 UnityHub is a native Android application for worship-team coordination, song management, and service planning.
 
+The four core destinations are **Home**, **Worship**, **Studio**, and **Community**. Worship groups Songs & setlists with Services under one destination; its centered add action changes between Song, Setlist, and Service based on the selected Worship section. Studio groups chord charts and shared files, with room for additional worship preparation tools.
+
 ## Development environment
 
 Use **Android Studio stable** as the primary IDE. The repository is a standard Gradle Android project and includes a Gradle Wrapper.
@@ -52,7 +54,7 @@ Add `unityhub://auth` and `unityhub://auth?mode=recovery` to Supabase Dashboard 
 
 ### Notification center
 
-Members can switch between all notifications and unread notifications, mark individual items as read, or mark all of their unread notifications as read. Notifications stream live through Supabase Realtime while UnityHub is open, and the Notifications tab displays a badge with the signed-in member’s unread count. Realtime reads are filtered to the signed-in recipient and remain protected by row-level security. The migration `supabase/migrations/20261124190000_enable_notifications_realtime.sql` adds the table to the `supabase_realtime` publication; `supabase/migrations/20261124200000_grant_notification_read_timestamp_update.sql` grants authenticated members column-level update access to `read_at` only, still restricted to their own rows by RLS.
+Members can switch between all notifications and unread notifications. Opening the notification center marks the loaded unread notifications as viewed automatically; individual Mark read controls are not shown. Notifications stream live through Supabase Realtime while UnityHub is open, and the Notifications bell displays the signed-in member’s unread count. Realtime reads are filtered to the signed-in recipient and remain protected by row-level security. The migration `supabase/migrations/20261124190000_enable_notifications_realtime.sql` adds the table to the `supabase_realtime` publication; `supabase/migrations/20261124200000_grant_notification_read_timestamp_update.sql` grants authenticated members column-level update access to `read_at` only, still restricted to their own rows by RLS.
 
 ### Offline service responses
 
@@ -70,13 +72,13 @@ The Service Planning screen supports searching service titles, dates, and notes,
 
 Administrators and worship leaders can set or edit a duration for each song, prayer, reading, announcement, or other service item. The Run of Show summary totals all entered durations and estimates the finish time only when every item has a duration and the service start time is set. Missing durations are counted explicitly rather than treated as zero. Duration edits use the existing service-item duration field and are retained by the existing offline cache and setlist-template copying. See [Service Run of Show](docs/SERVICE_RUN_SHEET.md) for the complete workflow.
 
-### Live Stage
+### Rehearsal Live Stage
 
-Service details include **Start Live Stage** when a setlist is available. Live Stage provides an immersive, high-contrast display for worship teams, with large lyrics, optional chord rows, per-item semitone transposition, adjustable text size, optional lyric auto-scroll with Slow / Normal / Fast speed controls, and previous/next navigation through the ordered service setlist. It keeps the phone awake and temporarily hides system bars while active, restoring them when Live Stage closes. The view also works with locally cached service setlists in offline read-only mode.
+Rehearsal details include **Start rehearsal stage** when a reference setlist is selected. Live Stage provides an immersive, high-contrast display for rehearsal, with large lyrics, optional chord rows, per-item semitone transposition, adjustable text size, optional lyric auto-scroll with Slow / Normal / Fast speed controls, and previous/next navigation through the ordered reference setlist. It keeps the phone awake and temporarily hides system bars while active, restoring them when Live Stage closes. Live Stage is a rehearsal-only workflow; ordinary service details do not expose the stage action.
 
 ### Rehearsal management
 
-Administrators and worship leaders can schedule rehearsals, optionally link them to an existing service plan, and invite team members. The rehearsal screen includes a monthly calendar, Upcoming / Past / All filters, and a list view. Invitees receive in-app and Android push notifications and can respond Available or Can't attend, including queuing availability from a previously synced rehearsal while offline. Rehearsal details can be handed off to the device calendar, and each member can schedule a local 1-day, 1-hour, or 15-minute reminder. Leaders can see availability and attendance response rates, complete a rehearsal, and record each invitee as Attended or Absent. The Home dashboard shows the next scheduled rehearsal. See [Rehearsal Management](docs/REHEARSALS.md) for the full workflow.
+Administrators and worship leaders can schedule rehearsals, select an existing service plan as the reference setlist, and invite team members. The rehearsal screen includes a monthly calendar, Upcoming / Past / All filters, and a list view. Invitees receive in-app and Android push notifications and can respond Available or Can't attend, including queuing availability from a previously synced rehearsal while offline. Rehearsal details can be handed off to the device calendar, and each member can schedule a local 1-day, 1-hour, or 15-minute reminder. Leaders can see availability and attendance response rates, complete a rehearsal, and record each invitee as Attended or Absent. The Home dashboard shows the next scheduled rehearsal. See [Rehearsal Management](docs/REHEARSALS.md) for the full workflow.
 
 The migration `supabase/migrations/20261112022019_create_rehearsal_management.sql` creates organization-scoped rehearsal and assignment tables, row-level security policies, explicit authenticated Data API grants, and notification triggers. A member can only update their own availability; leaders manage invitations and attendance. Rehearsal invitations use the existing signed server-side push delivery path.
 
@@ -85,6 +87,14 @@ The migration `supabase/migrations/20261112022019_create_rehearsal_management.sq
 Administrators and worship leaders can save a service's setlist as a named template, browse the team's reusable templates, rename or delete them, and append a saved template to another draft or published service. Applying a template appends items after the existing setlist; it does not replace existing items. Song references, custom items, durations, notes, item order, and ChordPro snapshots are retained.
 
 The migration `supabase/migrations/20261106125100_create_service_templates.sql` creates organization-scoped template and template-item tables. Both tables use row-level security. Organization members can read their team's templates; only administrators and worship leaders can create, rename, delete, or apply them. The Data API grants are explicit and limited to authenticated users.
+
+### Worship and Studio workspaces
+
+The bottom navigation keeps **Worship** as one destination for Songs & setlists and Services. Use its in-section switcher to move between the song/setlist workspace and service planning. The **Studio** destination groups Chord charts and shared Files.
+
+### Guitar and piano chord charts
+
+Studio includes interactive guitar and piano chord charts. Select any of the 12 chromatic root notes (with sharp/flat spelling), then choose from common triads, suspended, diminished, augmented, sixth, seventh, ninth, eleventh, thirteenth, and altered extensions. Guitar charts show up to six playable fretboard voicings; piano charts use the same root/quality/inversion selection pattern on a keyboard diagram.
 
 ### Personal song favorites
 
@@ -178,7 +188,7 @@ Do not add service-role keys, signing keys, keystores, or local SDK configuratio
 
 ### Navigation and setlist creation
 
-UnityHub's bottom navigation has four core destinations: Home, Songs, Services, and Profile. A larger centered action opens Add Song from other destinations and changes to Create Setlist while Songs is selected. Creating a setlist opens the new draft directly in its editor so songs can be added from the existing song library. Notifications are opened from the top-right bell; Team management and Team Chat remain reachable from Home.
+UnityHub's four core bottom-navigation destinations are **Home**, **Worship**, **Studio**, and **Community**. Worship contains an in-section switcher for **Songs & setlists** and **Services**. The centered add action changes contextually: **Song** on other destinations, **Setlist** in Worship → Songs & setlists, and **Service** in Worship → Services. Studio contains guitar/piano **Chord charts** and the organization's shared **Files**. Team management, Team Chat, and the member's own Profile remain reachable from Community; Chat, Notifications, and Settings remain in the top app bar.
 
 Home supports pull-to-refresh from the top of its scrollable content. The dashboard's dedicated offline-sync status card and queue-status labels are hidden, but offline caches, queued member responses, WorkManager scheduling, retries, and background uploads remain active.
 
@@ -188,13 +198,13 @@ Saved charts are parsed away from the main UI thread. Display parsing is bounded
 
 ### Team and shared resources
 
-The Community destination provides separate entry points for Team management, Team Chat, Shared files, and the member's own Profile. Shared files no longer open as a mode inside Team Chat: members browse and upload organization reference documents, song resources, rehearsal guides, and photos from a dedicated screen. Each upload can be assigned to Songs & charts, Services, Rehearsals, Media, Documents, or Other. The library can be searched by filename, file type, or uploader and filtered by category, with newest, oldest, and filename sort orders. Images, PDFs, plain text, and CSV files can be previewed inside UnityHub; other supported types open in an installed viewer. Uploaders can rename their own library files, change their category, and delete them with confirmation. The screen supports pull-to-refresh and opens private files using short-lived signed links from the `chat-attachments` storage bucket. Uploads are limited to 25 MB and the file types accepted by the app. Conversation attachments remain in their conversations and are not mixed into the organization library.
+The Community destination provides separate entry points for Team management, Team Chat, and the member's own Profile. Shared files are grouped with chord charts under Studio rather than Community or Team Chat: members browse and upload organization reference documents, song resources, rehearsal guides, and photos from the Studio Files section. Each upload can be assigned to Songs & charts, Services, Rehearsals, Media, Documents, or Other. The library can be searched by filename, file type, or uploader and filtered by category, with newest, oldest, and filename sort orders. Images, PDFs, plain text, and CSV files can be previewed inside UnityHub; other supported types open in an installed viewer. Uploaders can rename their own library files, change their category, and delete them with confirmation. The screen supports pull-to-refresh and opens private files using short-lived signed links from the `chat-attachments` storage bucket. Uploads are limited to 25 MB and the file types accepted by the app. Conversation attachments remain in their conversations and are not mixed into the organization library.
 
 ### Team Chat
 
 Team Chat supports the organization-wide **Everyone** conversation, private one-to-one messages, and ministry or custom group conversations. Groups can be created for Musicians, Instrumentalists, Singers, Dancers, Multimedia, or a custom name. Group owners can rename a group, add members, and remove members. Conversation membership controls access to its messages, attachments, reactions, read cursors, and notifications through Supabase row-level security.
 
-Messages are limited to 1,000 characters and history is loaded in stable 50-message pages using a timestamp-plus-ID cursor. Realtime updates are merged without duplicates, and the conversation preserves the reader's position unless they are already near the bottom. The app supports emoji reactions, swipe-to-reply, message editing, soft deletion, pinned messages, file attachments, and voice notes with recording preview, waveform display, playback progress, and seeking. The message composer supports the Android keyboard Send action, and a failed send keeps the unsent draft available for retry.
+Messages are limited to 1,000 characters and history is loaded in stable 50-message pages using a timestamp-plus-ID cursor. Realtime updates are merged without duplicates, and the conversation preserves the reader's position unless they are already near the bottom. The app supports emoji reactions, swipe-to-reply, message editing, soft deletion, pinned messages, file attachments, and voice notes with recording preview, waveform display, playback progress, and seeking. Long-pressing a message shows the quick reaction tray and a Reply / Copy / Delete (for your own messages) / More action sheet. The signed-in user's avatar is hidden on their outgoing bubbles; other participants' avatars remain visible. The message composer supports the Android keyboard Send action, and a failed send keeps the unsent draft available for retry.
 
 Each conversation has its own read cursor. Messages show how many current conversation members have read them, and private unread notifications are cleared as messages enter the reader's viewport. New messages notify only other members of the same conversation through in-app notifications and the existing Firebase push-delivery pipeline; the sender is excluded, and message content is not included in the push preview. Tapping a chat notification opens the matching conversation and message in the active workspace. The `send-notification-push` Edge Function remains the push-delivery service.
 

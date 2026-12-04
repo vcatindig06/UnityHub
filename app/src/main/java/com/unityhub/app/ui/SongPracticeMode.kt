@@ -617,7 +617,7 @@ fun SongPracticeModeDialog(
 }
 
 @Composable
-private fun ReferenceAudioPlayer(url: String, modifier: Modifier = Modifier) {
+internal fun ReferenceAudioPlayer(url: String, modifier: Modifier = Modifier) {
     var player by remember(url) { mutableStateOf<MediaPlayer?>(null) }
     var prepared by remember(url) { mutableStateOf(false) }
     var playing by remember(url) { mutableStateOf(false) }

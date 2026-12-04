@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,6 +44,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+internal object WhatsNewBadgeState {
+    val hasUnread = mutableStateOf(false)
+}
 
 @Composable
 fun AppUpdateController() {
@@ -179,6 +184,7 @@ fun AppUpdateController() {
                 BuildConfig.VERSION_CODE
             )
             showWhatsNew = newReleases.isNotEmpty()
+            WhatsNewBadgeState.hasUnread.value = newReleases.isNotEmpty()
         }
     }
 
@@ -278,43 +284,59 @@ fun AppUpdateController() {
         )
     }
 
+    fun dismissWhatsNew() {
+        manager.markReleaseNotesSeen(BuildConfig.VERSION_CODE)
+        showWhatsNew = false
+        WhatsNewBadgeState.hasUnread.value = false
+    }
+
+    val whatsNewHighlights = remember(newReleases) {
+        newReleases.asReversed()
+            .flatMap { release ->
+                (listOf(release.summary) + release.changes)
+                    .map { it.replace(Regex("\\s+"), " ").trim() }
+                    .filter(String::isNotBlank)
+            }
+            .distinct()
+            .take(5)
+    }
+
     if (showWhatsNew && newReleases.isNotEmpty()) {
         AlertDialog(
-            onDismissRequest = {
-                manager.markReleaseNotesSeen(BuildConfig.VERSION_CODE)
-                showWhatsNew = false
-            },
-            title = { Text("What's new in UnityHub", fontWeight = FontWeight.Bold) },
+            onDismissRequest = ::dismissWhatsNew,
+            title = { Text("What's New", fontWeight = FontWeight.Bold) },
             text = {
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Column(
+                    modifier = Modifier.heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(newReleases, key = { it.versionCode }) { item ->
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Version ${item.versionName}", fontWeight = FontWeight.SemiBold)
-                            val oneLiner = item.oneLineSummary()
-                            if (oneLiner.isNotBlank()) {
-                                Text(
-                                    oneLiner,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                    Text(
+                        "The latest UnityHub improvements",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    whatsNewHighlights.forEach { highlight ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("•", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text(
+                                highlight,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
-                    item { Spacer(Modifier.height(2.dp)) }
+                    if (whatsNewHighlights.isEmpty()) {
+                        Text(
+                            newReleases.last().oneLineSummary().ifBlank { "UnityHub has been updated." },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        manager.markReleaseNotesSeen(BuildConfig.VERSION_CODE)
-                        showWhatsNew = false
-                    }
-                ) {
-                    Text("Done")
+                TextButton(onClick = ::dismissWhatsNew) {
+                    Text("Dismiss")
                 }
             }
         )

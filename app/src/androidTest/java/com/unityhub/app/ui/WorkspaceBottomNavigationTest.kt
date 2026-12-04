@@ -72,8 +72,8 @@ class WorkspaceBottomNavigationTest {
         composeRule.onNodeWithText("Workspace").assertIsDisplayed()
         composeRule.onNodeWithText("Dashboard content").assertIsDisplayed()
         composeRule.onNodeWithText("Home").assertIsDisplayed()
-        composeRule.onNodeWithText("Songs").assertIsDisplayed()
-        composeRule.onNodeWithText("Services").assertIsDisplayed()
+        composeRule.onNodeWithText("Worship").assertIsDisplayed()
+        composeRule.onNodeWithText("Studio").assertIsDisplayed()
         composeRule.onNodeWithText("Community").assertIsDisplayed()
         composeRule.onNodeWithText("Song").assertIsDisplayed()
 
@@ -99,7 +99,7 @@ class WorkspaceBottomNavigationTest {
     }
 
     @Test
-    fun centerActionChangesFromSongToSetlistOnSongsAndRemainsClickable() {
+    fun centerActionChangesFromSongToSetlistOnWorshipAndRemainsClickable() {
         var primaryActionCount = 0
 
         composeRule.setContent {
@@ -121,7 +121,7 @@ class WorkspaceBottomNavigationTest {
         }
 
         composeRule.onNodeWithText("Song").assertIsDisplayed()
-        composeRule.onNodeWithText("Songs").performClick()
+        composeRule.onNodeWithText("Worship").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Setlist").assertIsDisplayed()
         composeRule.onNodeWithText("Setlist").performClick()

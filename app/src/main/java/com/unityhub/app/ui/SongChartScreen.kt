@@ -9,6 +9,8 @@ import com.unityhub.app.ui.components.UnityHubSectionChip
 import com.unityhub.app.ui.components.UnityHubSectionTone
 
 import android.widget.Toast
+import android.content.Intent
+import android.net.Uri
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -75,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import com.unityhub.app.data.SongDto
+import com.unityhub.app.data.SongRepository
 import com.unityhub.app.data.SongArtworkRepository
 import com.unityhub.app.data.SupabaseClientProvider
 import com.unityhub.app.data.SongPracticeRules
@@ -108,7 +111,17 @@ fun SongChartScreen(
     val context = LocalContext.current
     val chartScope = rememberCoroutineScope()
     val artworkRepository = remember { SongArtworkRepository(SupabaseClientProvider.client) }
+    val songRepository = remember { SongRepository(SupabaseClientProvider.client) }
+    var referenceAudioUrl by remember(song.id, song.referenceAudioPath) { mutableStateOf<String?>(null) }
     var artworkUrl by remember(song.id, song.artworkPath) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(song.referenceAudioPath) {
+        referenceAudioUrl = null
+        if (!song.referenceAudioPath.isNullOrBlank()) {
+            runCatching { songRepository.createReferenceAudioUrl(song.referenceAudioPath!!) }
+                .onSuccess { referenceAudioUrl = it }
+        }
+    }
     var artworkUploading by remember { mutableStateOf(false) }
     var artworkMessage by remember { mutableStateOf("") }
 
@@ -312,7 +325,7 @@ fun SongChartScreen(
                 )
             }
         }
-        item(key = "${song.id}:chart-header") {
+        stickyHeader(key = "${song.id}:chart-header") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClick = onBack) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Back to song library")
@@ -382,6 +395,44 @@ fun SongChartScreen(
                 }
             }
         }
+        if (!song.referenceAudioPath.isNullOrBlank() || !song.referenceYoutubeUrl.isNullOrBlank()) {
+            stickyHeader(key = "${song.id}:reference-audio") {
+                UnityHubSurfaceCard(
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Text("Reference audio", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            if (referenceAudioUrl == null && !song.referenceAudioPath.isNullOrBlank()) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            }
+                            if (referenceAudioUrl == null && !song.referenceYoutubeUrl.isNullOrBlank()) {
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(song.referenceYoutubeUrl.orEmpty())))
+                                        }.onFailure {
+                                            Toast.makeText(context, "The YouTube reference could not be opened.", Toast.LENGTH_LONG).show()
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                ) { Text("Open YouTube") }
+                            }
+                        }
+                        referenceAudioUrl?.let { url ->
+                            ReferenceAudioPlayer(url = url, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        }
         stickyHeader(key = "${song.id}:performance-settings") {
             UnityHubSurfaceCard(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
@@ -433,7 +484,14 @@ fun SongChartScreen(
                                     tone = sectionTone,
                                     onClick = {
                                         autoScrollEnabled = false
-                                        chartScope.launch { listState.animateScrollToItem(2 + section.firstLineIndex) }
+                                        val leadingItems = 2 +
+                                            (if (artworkUrl != null) 1 else 0) +
+                                            (if (!song.referenceAudioPath.isNullOrBlank() ||
+                                                !song.referenceYoutubeUrl.isNullOrBlank()
+                                            ) 1 else 0)
+                                        chartScope.launch {
+                                            listState.animateScrollToItem(leadingItems + section.firstLineIndex)
+                                        }
                                     }
                                 )
                             }

@@ -137,6 +137,11 @@ class RehearsalRepository(private val client: SupabaseClient) {
     suspend fun loadServicePlans(organizationId: String): List<ServicePlanDto> =
         ServicePlanRepository(client).loadPlans(organizationId)
 
+    suspend fun loadServicePlanItems(planId: String, organizationId: String): List<ServicePlanItemDto> {
+        require(planId.isNotBlank() && organizationId.isNotBlank())
+        return ServicePlanRepository(client).loadPlanItems(planId, organizationId)
+    }
+
     suspend fun createRehearsal(
         organizationId: String,
         userId: String,

@@ -133,6 +133,8 @@ fun ServicePlanningScreen(
     openRehearsalId: String? = null,
     openRehearsalRequestId: String? = null,
     onOpenRehearsalHandled: () -> Unit = {},
+    createServiceRequestId: Int = 0,
+    onCreateServiceRequestHandled: () -> Unit = {},
     offlineOnly: Boolean = false,
     pageActive: Boolean = true,
     modifier: Modifier = Modifier
@@ -287,6 +289,17 @@ fun ServicePlanningScreen(
 
     LaunchedEffect(openRehearsalRequestId) {
         if (!openRehearsalRequestId.isNullOrBlank()) rehearsalsOpen = true
+    }
+
+    LaunchedEffect(createServiceRequestId) {
+        if (createServiceRequestId > 0) {
+            if (canManage) {
+                editingPlan = null
+                error = ""
+                editorOpen = true
+            }
+            onCreateServiceRequestHandled()
+        }
     }
 
     if (rehearsalsOpen) {
@@ -869,7 +882,6 @@ private fun ServicePlanDetailScreen(
     var templateActionSaving by remember { mutableStateOf(false) }
     var templateDialogError by remember { mutableStateOf("") }
     var templateSuccessMessage by remember(plan.id) { mutableStateOf("") }
-    var liveStageOpen by rememberSaveable(plan.id) { mutableStateOf(false) }
     val copySourcePlans = availablePlans
         .filter { it.id != plan.id && it.organizationId == organizationId }
         .sortedWith(compareByDescending<ServicePlanDto> { it.serviceDate.orEmpty() }
@@ -1005,16 +1017,6 @@ private fun ServicePlanDetailScreen(
     }
 
     LaunchedEffect(plan.id) { reload() }
-
-    if (liveStageOpen) {
-        LiveStageScreen(
-            serviceTitle = plan.title,
-            items = items,
-            onBack = { liveStageOpen = false },
-            modifier = modifier
-        )
-        return
-    }
 
     if (songPickerOpen) {
         AlertDialog(
@@ -1345,20 +1347,6 @@ private fun ServicePlanDetailScreen(
                 allowResponses = canRespond && ServiceAssignmentRules.canRespondToService(currentStatus),
                 offlineOnly = offlineOnly || usingOfflineCopy
             )
-        }
-
-        if (!loading && items.isNotEmpty()) {
-            item {
-                Button(
-                    onClick = { liveStageOpen = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !saving
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text("Start Live Stage")
-                }
-            }
         }
 
         item {

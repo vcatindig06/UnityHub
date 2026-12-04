@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -78,6 +79,7 @@ import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Reply
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -88,6 +90,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -2064,7 +2068,7 @@ private val TEAM_CHAT_EMOJI_GROUPS = listOf(
     )
 )
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun TeamChatMessageBubble(
     message: TeamChatMessageDto,
@@ -2092,7 +2096,9 @@ private fun TeamChatMessageBubble(
     onSeekVoice: (Float) -> Unit
 ) {
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
+    val context = LocalContext.current
     var showQuickReactionTray by remember(message.id) { mutableStateOf(false) }
+    var showMessageActions by remember(message.id) { mutableStateOf(false) }
     var swipeOffsetPx by remember(message.id) { mutableFloatStateOf(0f) }
     val animatedSwipeOffset by animateFloatAsState(
         targetValue = swipeOffsetPx,
@@ -2151,8 +2157,16 @@ private fun TeamChatMessageBubble(
                     modifier = Modifier
                         .fillMaxWidth()
                         .combinedClickable(
-                            onClick = { showQuickReactionTray = false },
-                            onLongClick = { if (canInteract) showQuickReactionTray = true }
+                            onClick = {
+                                showQuickReactionTray = false
+                                showMessageActions = false
+                            },
+                            onLongClick = {
+                                if (canInteract && !isDeleted) {
+                                    showQuickReactionTray = true
+                                    showMessageActions = true
+                                }
+                            }
                         ),
                     shape = RoundedCornerShape(
                         topStart = 16.dp,
@@ -2313,7 +2327,7 @@ private fun TeamChatMessageBubble(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            listOf("❤️", "😆", "😮", "😢", "😠", "👍").forEach { emoji ->
+                            listOf("❤️", "😆", "😮", "😢", "😡", "👍").forEach { emoji ->
                                 TextButton(
                                     onClick = {
                                         showQuickReactionTray = false
@@ -2404,6 +2418,19 @@ private fun TeamChatMessageBubble(
                         onClick = { menuExpanded = false; onReply() }
                     )
                     DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                        text = { Text("Copy") },
+                        onClick = {
+                            menuExpanded = false
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as? android.content.ClipboardManager
+                            clipboard?.setPrimaryClip(
+                                android.content.ClipData.newPlainText("Message", message.content)
+                            )
+                        },
+                        enabled = message.content.isNotBlank()
+                    )
+                    DropdownMenuItem(
                         leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) },
                         text = { Text(if (isPinned) "Pinned message" else "Pin message") },
                         onClick = {
@@ -2439,17 +2466,65 @@ private fun TeamChatMessageBubble(
                 }
             }
         }
-        if (isOwnMessage) {
-            Box(
-                modifier = Modifier.padding(start = 7.dp, bottom = 3.dp).size(34.dp)
-                    .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable(onClick = onOpenProfile),
-                contentAlignment = Alignment.Center
+    }
+
+    if (showMessageActions && canInteract && !isDeleted) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                showMessageActions = false
+                showQuickReactionTray = false
+            },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (!avatarUrl.isNullOrBlank()) {
-                    AsyncImage(model = avatarUrl, contentDescription = "Your profile photo",
-                        modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                } else Text(senderName.take(1).uppercase(), color = MaterialTheme.colorScheme.primary)
+                ChatMessageActionButton(
+                    label = "Reply",
+                    icon = Icons.Default.Reply,
+                    onClick = {
+                        showMessageActions = false
+                        showQuickReactionTray = false
+                        onReply()
+                    }
+                )
+                ChatMessageActionButton(
+                    label = "Copy",
+                    icon = Icons.Default.ContentCopy,
+                    onClick = {
+                        showMessageActions = false
+                        showQuickReactionTray = false
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                            as? android.content.ClipboardManager
+                        clipboard?.setPrimaryClip(
+                            android.content.ClipData.newPlainText("Message", message.content)
+                        )
+                    },
+                    enabled = message.content.isNotBlank()
+                )
+                if (isOwnMessage) {
+                    ChatMessageActionButton(
+                        label = "Delete",
+                        icon = Icons.Default.Delete,
+                        onClick = {
+                            showMessageActions = false
+                            showQuickReactionTray = false
+                            showDeleteConfirmation = true
+                        },
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+                ChatMessageActionButton(
+                    label = "More",
+                    icon = Icons.Default.MoreHoriz,
+                    onClick = {
+                        showMessageActions = false
+                        showQuickReactionTray = false
+                        menuExpanded = true
+                    }
+                )
             }
         }
     }
@@ -2562,6 +2637,32 @@ private fun TeamChatMessageBubble(
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancel") }
             }
+        )
+    }
+}
+
+@Composable
+private fun ChatMessageActionButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary
+) {
+    Column(
+        modifier = Modifier
+            .width(72.dp)
+            .heightIn(min = 64.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(25.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
