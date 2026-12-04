@@ -1,5 +1,6 @@
 package com.unityhub.app.data
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -35,12 +36,12 @@ internal object AvailabilityCalendarProjection {
     ): List<MemberAvailabilityBlockDto> {
         if (!windowEndExclusive.isAfter(windowStart)) return emptyList()
 
+        val visibleStart = windowStart.atStartOfDay(fallbackZone).toInstant()
+        val visibleEnd = windowEndExclusive.atStartOfDay(fallbackZone).toInstant()
+
         return buildList {
             blocks.forEach { block ->
                 val blockZone = runCatching { ZoneId.of(block.timeZone) }.getOrDefault(fallbackZone)
-                // Visible dates are device-local; recurrence weekdays/times remain block-local.
-                val visibleStart = windowStart.atStartOfDay(fallbackZone).toInstant()
-                val visibleEnd = windowEndExclusive.atStartOfDay(fallbackZone).toInstant()
                 val baseStart = runCatching { Instant.parse(block.startsAt) }.getOrNull()
                     ?: return@forEach
                 val baseEnd = runCatching { Instant.parse(block.endsAt) }.getOrNull()
@@ -51,14 +52,19 @@ internal object AvailabilityCalendarProjection {
                 val occurrences = if (rule == null) {
                     listOf(baseStart to baseEnd)
                 } else {
-                    // Keep the recurrence scan anchored to the original series
-                    // start so COUNT and interval semantics are not reset per view.
+                    // Include any earlier occurrence whose original duration
+                    // overlaps the first visible instant. The recurrence engine
+                    // accounts for earlier COUNT instances without scanning all
+                    // dates from DTSTART, so old series remain bounded and valid.
+                    val recurrenceWindowStart = runCatching {
+                        visibleStart.minus(Duration.between(baseStart, baseEnd))
+                    }.getOrDefault(baseStart)
                     AvailabilityRecurrenceRules.occurrences(
                         startsAt = block.startsAt,
                         endsAt = block.endsAt,
                         timeZone = blockZone.id,
                         recurrenceRule = rule,
-                        windowStart = baseStart,
+                        windowStart = recurrenceWindowStart,
                         windowEnd = visibleEnd
                     )
                 }
