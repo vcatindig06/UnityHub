@@ -524,6 +524,199 @@ class CommunityFeatureRepository(
         }
     )
 
+    private val churchContentMutations = ChurchContentMutationCoordinator(
+        gateway = object : ChurchContentMutationGateway {
+            override suspend fun saveProfile(mutation: ChurchProfileMutation): Int {
+                if (!mutation.exists) {
+                    return client.from("church_profiles").insert(
+                        NewChurchProfile(
+                            organizationId = mutation.organizationId,
+                            shortDescription = mutation.shortDescription,
+                            bio = mutation.bio,
+                            vision = mutation.vision,
+                            mission = mutation.mission,
+                            address = mutation.address,
+                            city = mutation.city,
+                            region = mutation.region,
+                            country = mutation.country,
+                            phone = mutation.phone,
+                            publicEmail = mutation.email,
+                            websiteUrl = mutation.website,
+                            facebookUrl = mutation.facebook,
+                            instagramUrl = mutation.instagram,
+                            youtubeUrl = mutation.youtube,
+                            createdBy = mutation.userId,
+                            updatedBy = mutation.userId
+                        )
+                    ) { select() }.decodeList<ChurchProfileDto>().size
+                }
+
+                return client.from("church_profiles").update({
+                    set("short_description", mutation.shortDescription)
+                    set("bio", mutation.bio)
+                    set("vision", mutation.vision)
+                    set("mission", mutation.mission)
+                    set("address", mutation.address)
+                    set("city", mutation.city)
+                    set("region", mutation.region)
+                    set("country", mutation.country)
+                    set("phone", mutation.phone)
+                    set("public_email", mutation.email)
+                    set("website_url", mutation.website)
+                    set("facebook_url", mutation.facebook)
+                    set("instagram_url", mutation.instagram)
+                    set("youtube_url", mutation.youtube)
+                    set("updated_by", mutation.userId)
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter { eq("organization_id", mutation.organizationId) }
+                }.decodeList<ChurchProfileDto>().size
+            }
+
+            override suspend fun saveContact(mutation: ChurchContactMutation): Int {
+                if (mutation.contactId.isNullOrBlank()) {
+                    return client.from("church_contacts").insert(
+                        NewChurchContact(
+                            organizationId = mutation.organizationId,
+                            fullName = mutation.fullName,
+                            roleLabel = mutation.roleLabel,
+                            contactType = mutation.contactType,
+                            contactValue = mutation.contactValue,
+                            visibility = mutation.visibility,
+                            sortOrder = mutation.sortOrder,
+                            createdBy = mutation.userId
+                        )
+                    ) { select() }.decodeList<ChurchContactDto>().size
+                }
+
+                return client.from("church_contacts").update({
+                    set("full_name", mutation.fullName)
+                    set("role_label", mutation.roleLabel)
+                    set("contact_type", mutation.contactType)
+                    set("contact_value", mutation.contactValue)
+                    set("visibility", mutation.visibility)
+                    set("sort_order", mutation.sortOrder)
+                    set("is_active", true)
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.contactId!!)
+                        eq("organization_id", mutation.organizationId)
+                    }
+                }.decodeList<ChurchContactDto>().size
+            }
+
+            override suspend fun deleteContact(organizationId: String, contactId: String): Int =
+                client.from("church_contacts").update({
+                    set("is_active", false)
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", contactId)
+                        eq("organization_id", organizationId)
+                        eq("is_active", true)
+                    }
+                }.decodeList<ChurchContactDto>().size
+
+            override suspend fun saveSchedule(mutation: ChurchServiceScheduleMutation): Int {
+                if (mutation.scheduleId.isNullOrBlank()) {
+                    return client.from("church_service_schedules").insert(
+                        NewServiceSchedule(
+                            organizationId = mutation.organizationId,
+                            title = mutation.title,
+                            serviceType = mutation.serviceType.take(60),
+                            dayOfWeek = mutation.dayOfWeek,
+                            startTime = mutation.startTime,
+                            endTime = mutation.endTime,
+                            timeZone = mutation.timeZone,
+                            venue = mutation.venue,
+                            createdBy = mutation.userId
+                        )
+                    ) { select() }.decodeList<ChurchServiceScheduleDto>().size
+                }
+
+                return client.from("church_service_schedules").update({
+                    set("title", mutation.title)
+                    set("service_type", mutation.serviceType.take(60))
+                    set("day_of_week", mutation.dayOfWeek)
+                    set("start_time", mutation.startTime)
+                    set("end_time", mutation.endTime)
+                    set("time_zone", mutation.timeZone)
+                    set("venue", mutation.venue)
+                    set("is_active", true)
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.scheduleId!!)
+                        eq("organization_id", mutation.organizationId)
+                    }
+                }.decodeList<ChurchServiceScheduleDto>().size
+            }
+
+            override suspend fun deleteSchedule(organizationId: String, scheduleId: String): Int =
+                client.from("church_service_schedules").update({
+                    set("is_active", false)
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", scheduleId)
+                        eq("organization_id", organizationId)
+                        eq("is_active", true)
+                    }
+                }.decodeList<ChurchServiceScheduleDto>().size
+
+            override suspend fun saveAnnouncement(mutation: ChurchAnnouncementMutation): Int {
+                if (mutation.announcementId.isNullOrBlank()) {
+                    return client.from("church_announcements").insert(
+                        NewChurchAnnouncement(
+                            organizationId = mutation.organizationId,
+                            title = mutation.title,
+                            body = mutation.body,
+                            audience = mutation.audience,
+                            status = mutation.status,
+                            isPinned = mutation.pinned,
+                            publishAt = mutation.publishAt,
+                            expiresAt = mutation.expiresAt,
+                            attachmentPath = mutation.attachmentPath,
+                            createdBy = mutation.userId,
+                            updatedBy = mutation.userId
+                        )
+                    ) { select() }.decodeList<ChurchAnnouncementDto>().size
+                }
+
+                return client.from("church_announcements").update({
+                    set("title", mutation.title)
+                    set("body", mutation.body)
+                    set("audience", mutation.audience)
+                    set("status", mutation.status)
+                    set("is_pinned", mutation.pinned)
+                    set("publish_at", mutation.publishAt)
+                    set("expires_at", mutation.expiresAt)
+                    set("attachment_path", mutation.attachmentPath)
+                    set("updated_by", mutation.userId)
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.announcementId!!)
+                        eq("organization_id", mutation.organizationId)
+                    }
+                }.decodeList<ChurchAnnouncementDto>().size
+            }
+        },
+        invalidateChurch = { organizationId, pageKeys ->
+            mutationCacheInvalidator.churchChanged(organizationId)
+            WorkspacePageMemoryCache.invalidateOrganizationPages(
+                organizationId, *pageKeys.toTypedArray()
+            )
+        }
+    )
+
     suspend fun loadChurchProfile(organizationId: String): ChurchProfileDto? {
         require(organizationId.isNotBlank())
         return client.from("church_profiles").select {
@@ -549,71 +742,27 @@ class CommunityFeatureRepository(
         facebook: String,
         instagram: String,
         youtube: String
-    ) {
-        require(shortDescription.length <= 280 && bio.length <= 3_000)
-        require(userId.isNotBlank() && organizationId.isNotBlank())
-        val normalizedShort = shortDescription.trim()
-        val normalizedBio = bio.trim()
-        val normalizedAddress = address.trim()
-        val normalizedCity = city.trim()
-        val normalizedRegion = region.trim()
-        val normalizedCountry = country.trim()
-        val normalizedPhone = phone.trim()
-        val normalizedEmail = email.trim()
-        val normalizedWebsite = website.trim()
-        val normalizedFacebook = facebook.trim()
-        val normalizedInstagram = instagram.trim()
-        val normalizedYoutube = youtube.trim()
-
-        if (current == null) {
-            client.from("church_profiles").insert(
-                NewChurchProfile(
-                    organizationId = organizationId,
-                    shortDescription = normalizedShort,
-                    bio = normalizedBio,
-                    vision = vision.trim(),
-                    mission = mission.trim(),
-                    address = normalizedAddress,
-                    city = normalizedCity,
-                    region = normalizedRegion,
-                    country = normalizedCountry,
-                    phone = normalizedPhone,
-                    publicEmail = normalizedEmail,
-                    websiteUrl = normalizedWebsite,
-                    facebookUrl = normalizedFacebook,
-                    instagramUrl = normalizedInstagram,
-                    youtubeUrl = normalizedYoutube,
-                    createdBy = userId,
-                    updatedBy = userId
-                )
-            )
-        } else {
-            client.from("church_profiles").update({
-                set("short_description", normalizedShort)
-                set("bio", normalizedBio)
-                set("vision", vision.trim())
-                set("mission", mission.trim())
-                set("address", normalizedAddress)
-                set("city", normalizedCity)
-                set("region", normalizedRegion)
-                set("country", normalizedCountry)
-                set("phone", normalizedPhone)
-                set("public_email", normalizedEmail)
-                set("website_url", normalizedWebsite)
-                set("facebook_url", normalizedFacebook)
-                set("instagram_url", normalizedInstagram)
-                set("youtube_url", normalizedYoutube)
-                set("updated_by", userId)
-                set("updated_at", Instant.now().toString())
-            }) {
-                filter { eq("organization_id", organizationId) }
-            }
-        }
-        mutationCacheInvalidator.churchChanged(organizationId)
-        WorkspacePageMemoryCache.invalidateOrganizationPages(
-            organizationId, "home-church", "community-overview"
+    ) = churchContentMutations.saveProfile(
+        ChurchProfileMutation(
+            organizationId = organizationId,
+            userId = userId,
+            exists = current != null,
+            shortDescription = shortDescription,
+            bio = bio,
+            vision = vision,
+            mission = mission,
+            address = address,
+            city = city,
+            region = region,
+            country = country,
+            phone = phone,
+            email = email,
+            website = website,
+            facebook = facebook,
+            instagram = instagram,
+            youtube = youtube
         )
-    }
+    )
 
     suspend fun loadServiceSchedules(organizationId: String): List<ChurchServiceScheduleDto> =
         client.from("church_service_schedules").select {
@@ -650,37 +799,22 @@ class CommunityFeatureRepository(
         contactValue: String,
         visibility: String,
         sortOrder: Int = 0
-    ) {
-        require(fullName.trim().length in 2..120)
-        require(roleLabel.length <= 100 && contactValue.trim().length in 1..320)
-        require(contactType in setOf("email", "phone", "website"))
-        require(visibility in setOf("members", "leaders"))
-        if (existingId.isNullOrBlank()) {
-            client.from("church_contacts").insert(
-                NewChurchContact(organizationId, fullName.trim(), roleLabel.trim(), contactType,
-                    contactValue.trim(), visibility, sortOrder, userId)
-            )
-        } else {
-            client.from("church_contacts").update({
-                set("full_name", fullName.trim())
-                set("role_label", roleLabel.trim())
-                set("contact_type", contactType)
-                set("contact_value", contactValue.trim())
-                set("visibility", visibility)
-                set("sort_order", sortOrder)
-                set("is_active", true)
-                set("updated_at", Instant.now().toString())
-            }) {
-                filter { eq("id", existingId); eq("organization_id", organizationId) }
-            }
-        }
-    }
+    ) = churchContentMutations.saveContact(
+        ChurchContactMutation(
+            organizationId = organizationId,
+            userId = userId,
+            contactId = existingId,
+            fullName = fullName,
+            roleLabel = roleLabel,
+            contactType = contactType,
+            contactValue = contactValue,
+            visibility = visibility,
+            sortOrder = sortOrder
+        )
+    )
 
-    suspend fun deleteChurchContact(organizationId: String, contactId: String) {
-        client.from("church_contacts").update({ set("is_active", false) }) {
-            filter { eq("id", contactId); eq("organization_id", organizationId) }
-        }
-    }
+    suspend fun deleteChurchContact(organizationId: String, contactId: String) =
+        churchContentMutations.deleteContact(organizationId, contactId)
 
     suspend fun saveServiceSchedule(
         organizationId: String,
@@ -693,51 +827,23 @@ class CommunityFeatureRepository(
         endTime: String?,
         timeZone: String,
         venue: String
-    ) {
-        require(title.trim().length in 2..120 && dayOfWeek in 1..7)
-        val start = java.time.LocalTime.parse(startTime)
-        val finish = endTime?.takeIf(String::isNotBlank)?.let(java.time.LocalTime::parse)
-        require(finish == null || finish.isAfter(start)) {
-            "The service end time must be after its start."
-        }
-        if (scheduleId.isNullOrBlank()) {
-            client.from("church_service_schedules").insert(
-                NewServiceSchedule(organizationId, title.trim(), serviceType.trim().take(60),
-                    dayOfWeek, start.toString(), finish?.toString(), timeZone, venue.trim(), userId)
-            )
-        } else {
-            client.from("church_service_schedules").update({
-                set("title", title.trim())
-                set("service_type", serviceType.trim().take(60))
-                set("day_of_week", dayOfWeek)
-                set("start_time", start.toString())
-                set("end_time", finish?.toString())
-                set("time_zone", timeZone)
-                set("venue", venue.trim())
-                set("is_active", true)
-                set("updated_at", Instant.now().toString())
-            }) {
-                filter { eq("id", scheduleId); eq("organization_id", organizationId) }
-            }
-        }
-        mutationCacheInvalidator.churchChanged(organizationId)
-        WorkspacePageMemoryCache.invalidateOrganizationPages(
-            organizationId, "home-church", "home-services", "community-overview"
+    ) = churchContentMutations.saveSchedule(
+        ChurchServiceScheduleMutation(
+            organizationId = organizationId,
+            userId = userId,
+            scheduleId = scheduleId,
+            title = title,
+            serviceType = serviceType,
+            dayOfWeek = dayOfWeek,
+            startTime = startTime,
+            endTime = endTime,
+            timeZone = timeZone,
+            venue = venue
         )
-    }
+    )
 
-    suspend fun deleteServiceSchedule(organizationId: String, scheduleId: String) {
-        client.from("church_service_schedules").update({
-            set("is_active", false)
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter { eq("id", scheduleId); eq("organization_id", organizationId) }
-        }
-        mutationCacheInvalidator.churchChanged(organizationId)
-        WorkspacePageMemoryCache.invalidateOrganizationPages(
-            organizationId, "home-church", "home-services", "community-overview"
-        )
-    }
+    suspend fun deleteServiceSchedule(organizationId: String, scheduleId: String) =
+        churchContentMutations.deleteSchedule(organizationId, scheduleId)
 
     suspend fun saveAnnouncement(
         organizationId: String,
@@ -751,39 +857,21 @@ class CommunityFeatureRepository(
         publishAt: String?,
         expiresAt: String?,
         attachmentPath: String?
-    ) {
-        require(title.trim().length in 2..180 && body.length <= 8_000)
-        require(audience in setOf("organization", "leaders"))
-        require(status in setOf("draft", "published", "archived"))
-        if (publishAt != null && expiresAt != null) {
-            require(Instant.parse(expiresAt).isAfter(Instant.parse(publishAt)))
-        }
-        if (announcementId.isNullOrBlank()) {
-            client.from("church_announcements").insert(
-                NewChurchAnnouncement(organizationId, title.trim(), body.trim(), audience,
-                    status, pinned, publishAt, expiresAt, attachmentPath, userId, userId)
-            )
-        } else {
-            client.from("church_announcements").update({
-                set("title", title.trim())
-                set("body", body.trim())
-                set("audience", audience)
-                set("status", status)
-                set("is_pinned", pinned)
-                set("publish_at", publishAt)
-                set("expires_at", expiresAt)
-                set("attachment_path", attachmentPath)
-                set("updated_by", userId)
-                set("updated_at", Instant.now().toString())
-            }) {
-                filter { eq("id", announcementId); eq("organization_id", organizationId) }
-            }
-        }
-        mutationCacheInvalidator.churchChanged(organizationId)
-        WorkspacePageMemoryCache.invalidateOrganizationPages(
-            organizationId, "home-church", "community-overview"
+    ) = churchContentMutations.saveAnnouncement(
+        ChurchAnnouncementMutation(
+            organizationId = organizationId,
+            userId = userId,
+            announcementId = announcementId,
+            title = title,
+            body = body,
+            audience = audience,
+            status = status,
+            pinned = pinned,
+            publishAt = publishAt,
+            expiresAt = expiresAt,
+            attachmentPath = attachmentPath
         )
-    }
+    )
 
     suspend fun loadAvailabilityBlocks(
         organizationId: String,
