@@ -61,6 +61,7 @@ import com.unityhub.app.data.ChurchAnnouncementDto
 import com.unityhub.app.data.ChurchContactDto
 import com.unityhub.app.data.ServiceAssignmentRepository
 import com.unityhub.app.data.TeamManagementRepository
+import com.unityhub.app.data.TeamDirectoryRules
 import com.unityhub.app.data.MemberMinistryPositionDto
 import com.unityhub.app.data.MinistryPositionDto
 import com.unityhub.app.data.ServiceMemberOption
@@ -151,6 +152,7 @@ fun MyChurchScreen(
     var youtube by rememberSaveable(organizationId) { mutableStateOf("") }
     var memberSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     var memberRoleFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var memberMinistryFilter by rememberSaveable(organizationId) { mutableStateOf("") }
     var memberFiltersDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
     var contactDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
     var editingContact by remember { mutableStateOf<ChurchContactDto?>(null) }
@@ -180,6 +182,16 @@ fun MyChurchScreen(
     var uploadingMedia by remember { mutableStateOf(false) }
     var logoUrl by remember(organizationId) { mutableStateOf<String?>(null) }
     var coverUrl by remember(organizationId) { mutableStateOf<String?>(null) }
+    val assignedPositionsByMember = remember(memberMinistryAssignments, ministryPositions) {
+        val positionsById = ministryPositions.associateBy { it.id }
+        memberMinistryAssignments
+            .groupBy { it.memberId }
+            .mapValues { (_, assignments) ->
+                assignments.mapNotNull { positionsById[it.positionId]?.name }
+                    .distinct()
+                    .sortedBy { it.lowercase() }
+            }
+    }
 
     val churchImagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -758,18 +770,19 @@ fun MyChurchScreen(
                                 Icon(Icons.Default.FilterList, contentDescription = "Member filters")
                             }
                         }
-                        val visibleMembers = members.filter { member ->
-                            val roleMatches = when (memberRoleFilter) {
-                                "leaders" -> member.teamRole in setOf("admin", "worship_leader")
-                                "members" -> member.teamRole !in setOf("admin", "worship_leader")
-                                else -> true
-                            }
-                            roleMatches && member.displayName.contains(memberSearch.trim(), ignoreCase = true)
-                        }
+                        val visibleMembers = TeamDirectoryRules.filterChurchMembers(
+                            members = members,
+                            assignedPositionsByMember = assignedPositionsByMember,
+                            searchQuery = memberSearch,
+                            selectedGroup = memberRoleFilter,
+                            selectedPosition = memberMinistryFilter
+                        )
                         if (visibleMembers.isEmpty()) {
                             UnityHubEmptyState(
                                 title = "No members found",
-                                description = if (memberSearch.isBlank()) "Member details will appear here when available." else "Try another name or role filter.",
+                                description = if (
+                                    memberSearch.isBlank() && memberRoleFilter == "all" && memberMinistryFilter.isBlank()
+                                ) "Member details will appear here when available." else "Try another name, role, or ministry filter.",
                                 centered = false
                             )
                         } else {
@@ -785,11 +798,21 @@ fun MyChurchScreen(
                                                 "admin" -> "Administrator"
                                                 "worship_leader" -> "Worship leader"
                                                 "song_editor" -> "Song editor"
+                                                "viewer", "guest" -> "Guest"
                                                 else -> "Team member"
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        assignedPositionsByMember[member.memberId]
+                                            ?.takeIf { it.isNotEmpty() }
+                                            ?.let { positions ->
+                                                Text(
+                                                    positions.joinToString(" · "),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                     }
                                     TextButton(onClick = { onOpenMember(member) }) { Text("Profile") }
                                 }
@@ -1106,28 +1129,52 @@ fun MyChurchScreen(
             onDismissRequest = { memberFiltersDialogOpen = false },
             title = { Text("Member filters") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
                         value = memberSearch,
                         onValueChange = { memberSearch = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Search members") },
+                        label = { Text("Search name, role or ministry") },
                         singleLine = true
                     )
-                    listOf("all", "leaders", "members").forEach { roleFilter ->
+                    Text("Member group", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("all", "leaders", "members").forEach { roleFilter ->
+                            FilterChip(
+                                selected = memberRoleFilter == roleFilter,
+                                onClick = { memberRoleFilter = roleFilter },
+                                label = {
+                                    Text(
+                                        when (roleFilter) {
+                                            "all" -> "All"
+                                            "leaders" -> "Leaders"
+                                            else -> "Members"
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    if (ministryPositions.isNotEmpty()) {
+                        Text("Ministry position", style = MaterialTheme.typography.labelLarge)
                         FilterChip(
-                            selected = memberRoleFilter == roleFilter,
-                            onClick = { memberRoleFilter = roleFilter },
-                            label = {
-                                Text(
-                                    when (roleFilter) {
-                                        "all" -> "All members"
-                                        "leaders" -> "Leaders"
-                                        else -> "Members"
-                                    }
-                                )
-                            }
+                            selected = memberMinistryFilter.isBlank(),
+                            onClick = { memberMinistryFilter = "" },
+                            label = { Text("All ministries") }
                         )
+                        ministryPositions.sortedBy { it.name.lowercase() }.forEach { position ->
+                            FilterChip(
+                                selected = memberMinistryFilter.equals(position.name, ignoreCase = true),
+                                onClick = {
+                                    memberMinistryFilter =
+                                        if (memberMinistryFilter.equals(position.name, ignoreCase = true)) "" else position.name
+                                },
+                                label = { Text(position.name) }
+                            )
+                        }
                     }
                 }
             },
@@ -1138,6 +1185,7 @@ fun MyChurchScreen(
                 TextButton(onClick = {
                     memberSearch = ""
                     memberRoleFilter = "all"
+                    memberMinistryFilter = ""
                 }) { Text("Clear") }
             }
         )
