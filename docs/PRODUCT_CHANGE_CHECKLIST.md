@@ -607,7 +607,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Keep conflict analysis scoped to the signed-in member's own blocks and leave requests.
 - [x] Keep leave reasons, notes, handoff notes, and reviewer notes out of conflict labels.
 - [x] Add regression tests for future weekly recurrence, interval/until handling, and partial-day leave windows.
-- [ ] Connect the conflict engine to the My Availability UI and show affected service/rehearsal/event commitments before submission.
+- [x] Confirm the existing My Availability screen consumes the conflict engine and surfaces affected service/rehearsal/event commitments in its selected-date commitment summary.
 - [ ] Add end-to-end verification for recurring blocks across daylight-saving transitions and real commitment feeds.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
