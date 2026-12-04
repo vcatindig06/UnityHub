@@ -50,20 +50,39 @@ internal object AvailabilityCalendarProjection {
                     ?: return@forEach
                 if (!baseEnd.isAfter(baseStart)) return@forEach
 
+                val blockExceptions = exceptions.filter {
+                    it.availabilityBlockId == block.id &&
+                        it.userId == block.userId &&
+                        it.organizationId == block.organizationId
+                }
                 val rule = block.recurrenceRule?.takeIf(String::isNotBlank)
                 val occurrences = if (rule == null) {
                     listOf(baseStart to baseEnd)
                 } else {
                     // Include any earlier occurrence whose original duration
-                    // overlaps the first visible instant. The bounded lookback
-                    // is longer than the maximum supported weekly interval;
-                    // the recurrence engine counts earlier instances exactly
-                    // so COUNT remains valid without replaying years of dates.
+                    // overlaps the first visible instant. Replacement exceptions
+                    // can move a just-outside occurrence into this window, so
+                    // include their original dates before projecting the final
+                    // replacement interval. The bounded lookback is longer than
+                    // the maximum supported weekly interval; COUNT remains
+                    // accurate without replaying years of dates.
                     val recurrenceLookback = Duration.between(baseStart, baseEnd)
                         .coerceAtMost(MAX_RECURRENCE_LOOKBACK)
-                    val recurrenceWindowStart = runCatching {
+                    val overlapWindowStart = runCatching {
                         visibleStart.minus(recurrenceLookback)
                     }.getOrDefault(baseStart)
+                    val replacementWindowStart = blockExceptions.asSequence()
+                        .filter { it.exceptionType == "replace" }
+                        .mapNotNull { exception ->
+                            runCatching {
+                                LocalDate.parse(exception.exceptionDate)
+                                    .atStartOfDay(blockZone).toInstant()
+                            }.getOrNull()
+                        }
+                        .minOrNull()
+                    val recurrenceWindowStart = replacementWindowStart
+                        ?.let { minOf(overlapWindowStart, it) }
+                        ?: overlapWindowStart
                     AvailabilityRecurrenceRules.occurrences(
                         startsAt = block.startsAt,
                         endsAt = block.endsAt,
@@ -73,13 +92,7 @@ internal object AvailabilityCalendarProjection {
                         windowEnd = visibleEnd
                     )
                 }
-                val exceptionsByDate = exceptions.asSequence()
-                    .filter {
-                        it.availabilityBlockId == block.id &&
-                            it.userId == block.userId &&
-                            it.organizationId == block.organizationId
-                    }
-                    .associateBy { it.exceptionDate }
+                val exceptionsByDate = blockExceptions.associateBy { it.exceptionDate }
 
                 occurrences.forEach occurrenceLoop@{ (start, end) ->
                     val occurrenceDate = start.atZone(blockZone).toLocalDate()
