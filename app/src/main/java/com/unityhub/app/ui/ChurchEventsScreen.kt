@@ -623,9 +623,17 @@ fun ChurchEventsScreen(
                 .any { it.contains(search.trim(), ignoreCase = true) }) &&
             (categoryFilter == "all" || event.category == categoryFilter)
     }
-    val monthStart = displayedMonth.atDay(1)
-    val monthEnd = displayedMonth.atEndOfMonth()
-    val monthEvents = expandChurchEventOccurrences(filtered, monthStart, monthEnd, zone)
+    val firstCalendarDate = displayedMonth.atDay(1)
+    val calendarOffset = firstCalendarDate.dayOfWeek.value - 1
+    val calendarDates = (0 until 42).map { index ->
+        firstCalendarDate.minusDays(calendarOffset.toLong()).plusDays(index.toLong())
+    }
+    val monthEvents = expandChurchEventOccurrences(
+        filtered,
+        calendarDates.first(),
+        calendarDates.last(),
+        zone
+    )
     val agendaEvents = expandChurchEventOccurrences(filtered, selectedDate, selectedDate.plusDays(13), zone)
     val displayEvents = when (viewMode) {
         "month" -> monthEvents
@@ -692,14 +700,11 @@ fun ChurchEventsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                         }
-                        val first = displayedMonth.atDay(1)
-                        val offset = first.dayOfWeek.value - 1
-                        val calendarDates = (0 until 42).map { first.minusDays(offset.toLong()).plusDays(it.toLong()) }
                         calendarDates.chunked(7).forEach { week ->
                             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 week.forEach { day ->
                                     val count = monthEvents.count { event ->
-                                        runCatching { Instant.parse(event.startsAt).atZone(zone).toLocalDate() == day }.getOrDefault(false)
+                                        churchEventOverlapsLocalDate(event, day, zone)
                                     }
                                     Column(
                                         modifier = Modifier.weight(1f).padding(vertical = 2.dp)
@@ -1146,45 +1151,6 @@ fun ChurchEventsScreen(
     }
 }
 
-}
-
-internal fun expandChurchEventOccurrences(
-    events: List<ChurchEventDto>,
-    windowStart: LocalDate,
-    windowEnd: LocalDate,
-    displayZone: ZoneId
-): List<ChurchEventDto> = events.flatMap { event ->
-    val recurrence = event.recurrenceRule.orEmpty()
-    val start = runCatching { Instant.parse(event.startsAt) }.getOrNull()
-        ?: return@flatMap emptyList()
-    val end = runCatching { Instant.parse(event.endsAt) }.getOrNull()
-        ?: return@flatMap emptyList()
-    if (!recurrence.contains("FREQ=WEEKLY")) {
-        val day = start.atZone(displayZone).toLocalDate()
-        return@flatMap if (day >= windowStart && day <= windowEnd) listOf(event) else emptyList()
-    }
-    val eventZone = runCatching { ZoneId.of(event.timeZone) }.getOrDefault(displayZone)
-    val localStart = start.atZone(eventZone)
-    val duration = java.time.Duration.between(start, end)
-    val until = recurrence.split(';')
-        .firstOrNull { it.startsWith("UNTIL=") }
-        ?.substringAfter("UNTIL=")
-        ?.let { runCatching { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
-        ?: windowEnd
-    val from = maxOf(windowStart, localStart.toLocalDate())
-    val through = minOf(windowEnd, until)
-    if (through.isBefore(from)) return@flatMap emptyList()
-    buildList {
-        var date = from
-        while (!date.isAfter(through)) {
-            if (date.dayOfWeek == localStart.dayOfWeek) {
-                val occurrenceStart = date.atTime(localStart.toLocalTime()).atZone(eventZone).toInstant()
-                val occurrenceEnd = occurrenceStart.plus(duration)
-                add(event.copy(startsAt = occurrenceStart.toString(), endsAt = occurrenceEnd.toString()))
-            }
-            date = date.plusDays(1)
-        }
-    }
 }
 
 private fun formatEventDate(value: String, zone: ZoneId, displayTimeZone: String): String =
