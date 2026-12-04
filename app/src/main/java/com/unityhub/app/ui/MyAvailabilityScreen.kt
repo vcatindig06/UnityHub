@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.unityhub.app.data.AvailabilityCalendarProjection
 import com.unityhub.app.data.CommunityCalendarRules
 import com.unityhub.app.data.CommunityAvailabilityCache
 import com.unityhub.app.data.CommunityMutationCacheInvalidator
@@ -273,52 +274,12 @@ fun MyAvailabilityScreen(
         }
     }
     val recurringBlocks = remember(blocks, exceptions, zone, displayedMonth) {
-        val firstDay = displayedMonth.atDay(1)
-        val lastDay = displayedMonth.atEndOfMonth()
-        blocks.flatMap { block ->
-            val rule = block.recurrenceRule.orEmpty()
-            if (!rule.contains("FREQ=WEEKLY")) {
-                listOf(block)
-            } else {
-                val baseStart = runCatching { Instant.parse(block.startsAt) }.getOrNull()
-                    ?: return@flatMap listOf(block)
-                val baseEnd = runCatching { Instant.parse(block.endsAt) }.getOrNull()
-                    ?: return@flatMap listOf(block)
-                val baseLocal = baseStart.atZone(zone)
-                val untilDate = rule.split(';')
-                    .firstOrNull { it.startsWith("UNTIL=") }
-                    ?.substringAfter("UNTIL=")
-                    ?.let { raw -> runCatching { LocalDate.parse(raw, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
-                    ?: lastDay
-                val duration = java.time.Duration.between(baseStart, baseEnd)
-                val exceptionsByDate = exceptions.filter { it.availabilityBlockId == block.id }
-                    .associateBy { it.exceptionDate }
-                buildList {
-                    var occurrenceDate = baseLocal.toLocalDate()
-                    val finalDate = minOf(lastDay, untilDate)
-                    while (!occurrenceDate.isAfter(finalDate)) {
-                        val exception = exceptionsByDate[occurrenceDate.toString()]
-                        if (occurrenceDate.dayOfWeek == baseLocal.dayOfWeek &&
-                            !occurrenceDate.isBefore(firstDay) &&
-                            exception?.exceptionType != "skip"
-                        ) {
-                            val occurrenceStart = if (exception?.exceptionType == "replace" && exception.replacementStartsAt != null) {
-                                Instant.parse(exception.replacementStartsAt)
-                            } else {
-                                occurrenceDate.atTime(baseLocal.toLocalTime()).atZone(zone).toInstant()
-                            }
-                            val occurrenceEnd = if (exception?.exceptionType == "replace" && exception.replacementEndsAt != null) {
-                                Instant.parse(exception.replacementEndsAt)
-                            } else {
-                                occurrenceStart.plus(duration)
-                            }
-                            add(block.copy(startsAt = occurrenceStart.toString(), endsAt = occurrenceEnd.toString()))
-                        }
-                        occurrenceDate = occurrenceDate.plusDays(1)
-                    }
-                }
-            }
-        }
+        AvailabilityCalendarProjection.forMonth(
+            blocks = blocks,
+            exceptions = exceptions,
+            month = displayedMonth,
+            fallbackZone = zone
+        )
     }
     val blocksByDate = remember(recurringBlocks, zone, displayedMonth) {
         CommunityCalendarRules.availabilityBlocksByDate(recurringBlocks, displayedMonth, zone)
