@@ -560,7 +560,21 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Keep the production gateway bound to the existing Supabase `church_events` update filtered by both event ID and organization ID.
 - [x] Centralize allowed-status validation and invalidate the target organization's Events snapshots only after the remote write returns successfully.
 - [x] Add fake-gateway tests proving commit-before-invalidation ordering, failure propagation without invalidation, invalid-status rejection before a write, and blank-organization invalidation safety.
-- [ ] Extend the same fake-gateway coverage to event create/edit, church profile/schedule/announcement writes, availability mutations, and Team Management mutations.
+- [~] Extend fake-gateway coverage: M33 adds ministry-position create/update/delete; event create/edit, church profile/schedule/announcement writes, availability mutations, and member/role/ownership RPCs remain open.
 - [ ] Add repository-level tests for RLS-scoped zero-row updates/deletes and ensure UI success is not reported when no authorized row was changed.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Existing Supabase filters and RLS remain authoritative.
+
+
+### M33 — Team Management ministry-position mutation boundaries (2026-12-04)
+
+**Implemented on the milestone branch; Android unit/build and Community SQL/RLS validation are required before merge.**
+
+- [x] Extract ministry-position create/update/delete writes behind an injectable suspendable gateway used by the production Team Management repository.
+- [x] Preserve organization-scoped update/delete filters; require a returned row for update/delete so an RLS-filtered zero-row mutation is surfaced as a failure.
+- [x] Invalidate the Community overview snapshot only after the corresponding write succeeds.
+- [x] Add fake-gateway tests for create/update/delete commit ordering, failed-write propagation without invalidation, blank organization rejection, and blank position-ID rejection.
+- [ ] Extend the same gateway pattern to member role/removal/ownership RPCs and member-position assignment/removal.
+- [ ] Add repository-level integration coverage for RLS-scoped zero-row writes and physical-device checks for administrator/member role behavior.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep server-side RLS authoritative and preserve the existing Team Management UI.
