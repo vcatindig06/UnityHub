@@ -1158,10 +1158,11 @@ private fun WorkspaceDashboard(
                         ) {
                             BadgedBox(
                                 badge = {
-                                    if (unreadNotificationCount > 0) {
-                                        Badge {
+                                    when {
+                                        unreadNotificationCount > 0 -> Badge {
                                             Text(if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString())
                                         }
+                                        WhatsNewBadgeState.hasUnread.value -> Badge(containerColor = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             ) {
