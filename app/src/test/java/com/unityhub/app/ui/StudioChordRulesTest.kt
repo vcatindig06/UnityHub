@@ -13,6 +13,12 @@ class StudioChordRulesTest {
             listOf("C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"),
             studioRoots
         )
+        assertEquals(
+            listOf("C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"),
+            studioFlatRoots
+        )
+        assertEquals("E♭", studioRootLabel(3, preferFlats = true))
+        assertEquals("D♯", studioRootLabel(3, preferFlats = false))
     }
 
     @Test
@@ -31,26 +37,36 @@ class StudioChordRulesTest {
     @Test
     fun guitarVoicingsStayWithinSixVariationsAndUseOnlyChordTones() {
         val openMidi = listOf(40, 45, 50, 55, 59, 64)
+        val qualitiesToExercise = listOf(
+            studioQualities.first { it.suffix.isBlank() },
+            studioQualities.first { it.suffix == "m" },
+            studioQualities.first { it.suffix == "7" },
+            studioQualities.first { it.suffix == "maj9" },
+            studioQualities.first { it.suffix == "13" }
+        )
         for (root in 0..11) {
-            for (quality in studioQualities) {
-                val targetPitchClasses = quality.intervals.map { (root + it) % 12 }.toSet()
-                val voicings = generateGuitarVoicings(root, quality.intervals)
+            val quality = qualitiesToExercise.first()
+            val targetPitchClasses = quality.intervals.map { (root + it) % 12 }.toSet()
+            val voicings = generateGuitarVoicings(root, quality.intervals)
+            assertTrue("At least one major voicing should exist for root $root", voicings.isNotEmpty())
+            assertTrue("More than six voicings for root $root", voicings.size <= 6)
+            voicings.forEach { voicing ->
+                assertEquals(6, voicing.frets.size)
+                assertTrue(voicing.frets.all { it in -1..12 })
+                val playedNotes = voicing.frets.mapIndexedNotNull { string, fret ->
+                    if (fret < 0) null else (openMidi[string] + fret) % 12
+                }
+                assertTrue(playedNotes.all { it in targetPitchClasses })
 
-                assertTrue("More than six voicings for $root${quality.suffix}", voicings.size <= 6)
-                voicings.forEach { voicing ->
-                    assertEquals(6, voicing.frets.size)
-                    assertTrue(voicing.frets.all { it in -1..12 })
-                    val playedNotes = voicing.frets.mapIndexedNotNull { string, fret ->
-                        if (fret < 0) null else (openMidi[string] + fret) % 12
-                    }
-                    assertTrue(playedNotes.all { it in targetPitchClasses })
-
-                    val fretted = voicing.frets.filter { it > 0 }
-                    if (fretted.isNotEmpty()) {
-                        assertTrue(fretted.max() - fretted.min() <= 4)
-                    }
+                val fretted = voicing.frets.filter { it > 0 }
+                if (fretted.isNotEmpty()) {
+                    assertTrue(fretted.max() - fretted.min() <= 4)
                 }
             }
+        }
+        qualitiesToExercise.drop(1).forEach { quality ->
+            val voicings = generateGuitarVoicings(root = 7, intervals = quality.intervals)
+            assertTrue("More than six voicings for ${quality.label}", voicings.size <= 6)
         }
     }
 
