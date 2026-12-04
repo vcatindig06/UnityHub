@@ -124,7 +124,6 @@ internal class ChurchContentMutationCoordinator(
 
     suspend fun saveContact(mutation: ChurchContactMutation) {
         requireIdentity(mutation.organizationId, mutation.userId)
-        require(mutation.contactId.isNullOrBlank() || mutation.contactId.isNotBlank())
         require(mutation.fullName.trim().length in 2..120)
         require(mutation.roleLabel.length <= 100 && mutation.contactValue.trim().length in 1..320)
         require(mutation.contactType in setOf("email", "phone", "website"))
