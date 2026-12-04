@@ -304,9 +304,10 @@ private fun ChordChartWorkspace(modifier: Modifier = Modifier) {
                     }
                 }
                 PianoChordDiagram(
-                    pitchClasses = pitchClasses,
+                    intervals = quality.intervals,
                     rootIndex = rootIndex,
                     inversion = variation,
+                    preferFlats = preferFlats,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)
                 )
             }
@@ -412,55 +413,74 @@ private fun GuitarChordDiagram(
     }
 }
 
+internal fun pianoInversionMidiNotes(
+    rootIndex: Int,
+    intervals: List<Int>,
+    inversion: Int
+): List<Int> {
+    val normalized = intervals.distinct().sorted()
+    if (normalized.isEmpty()) return emptyList()
+    val rotation = inversion.coerceIn(0, normalized.size - 1)
+    val inverted = normalized.drop(rotation) + normalized.take(rotation).map { it + 12 }
+    return inverted.map { 36 + rootIndex.coerceIn(0, 11) + it }.sorted()
+}
+
 @Composable
 private fun PianoChordDiagram(
-    pitchClasses: Set<Int>,
+    intervals: List<Int>,
     rootIndex: Int,
     inversion: Int,
+    preferFlats: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val whitePitchClasses = listOf(0, 2, 4, 5, 7, 9, 11)
-    val whiteNotes = (0..13).map { it % 12 }
-    val orderedNotes = remember(pitchClasses, rootIndex, inversion) {
-        val rootPosition = (0..11).firstOrNull { (rootIndex + it) % 12 == rootIndex } ?: 0
-        val chord = pitchClasses.sortedBy { (it - rootIndex + 12) % 12 }
-        val normalized = if (chord.isEmpty()) chord else chord.drop(inversion % chord.size) + chord.take(inversion % chord.size)
-        normalized
+    val naturalNotes = listOf(0, 2, 4, 5, 7, 9, 11)
+    val whiteMidiNotes = remember {
+        (0 until 21).map { key ->
+            36 + (key / 7) * 12 + naturalNotes[key % 7]
+        }
     }
-    val highlighted = pitchClasses
+    val selectedMidiNotes = remember(intervals, rootIndex, inversion) {
+        pianoInversionMidiNotes(rootIndex, intervals, inversion)
+    }.toSet()
+    val allPitchClasses = remember(intervals, rootIndex) {
+        intervals.map { (rootIndex + it) % 12 }.toSet()
+    }
+    val displayNotes = if (preferFlats) studioFlatRoots else noteNames
     val primary = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.surface
     val outline = MaterialTheme.colorScheme.outlineVariant
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(190.dp)) {
-            val keyWidth = maxWidth / 14
+            val whiteCount = whiteMidiNotes.size
+            val whiteWidth = maxWidth / whiteCount
             Canvas(Modifier.fillMaxSize()) {
-                val w = size.width / 14f
-                val whiteWidth = w
-                for (key in 0 until 14) {
-                    val note = whitePitchClasses[key % 7]
-                    val color = if (note in highlighted) primary.copy(alpha = 0.58f) else surface
+                val w = size.width / whiteCount
+                for (key in 0 until whiteCount) {
+                    val midi = whiteMidiNotes[key]
+                    val color = if (midi in selectedMidiNotes) primary.copy(alpha = 0.62f) else surface
                     drawRect(
                         color = color,
-                        topLeft = Offset(key * whiteWidth, 0f),
-                        size = Size(whiteWidth, size.height)
+                        topLeft = Offset(key * w, 0f),
+                        size = Size(w, size.height)
                     )
                     drawRect(
                         color = outline,
-                        topLeft = Offset(key * whiteWidth, 0f),
-                        size = Size(whiteWidth, size.height),
+                        topLeft = Offset(key * w, 0f),
+                        size = Size(w, size.height),
                         style = Stroke(width = 1.dp.toPx())
                     )
                 }
+
                 val blackAfter = mapOf(0 to 1, 1 to 3, 3 to 6, 4 to 8, 5 to 10)
-                for (white in 0 until 13) {
-                    val note = blackAfter[white % 7] ?: continue
-                    val color = if (note in highlighted) primary else Color(0xFF292929)
+                for (white in 0 until whiteCount) {
+                    val offset = blackAfter[white % 7] ?: continue
+                    val midi = whiteMidiNotes[white] + 1
+                    val color = if (midi in selectedMidiNotes) primary else Color(0xFF292929)
                     drawRect(
                         color = color,
-                        topLeft = Offset((white + 1) * whiteWidth - whiteWidth * 0.31f, 0f),
-                        size = Size(whiteWidth * 0.62f, size.height * 0.62f)
+                        topLeft = Offset((white + 1) * w - w * 0.31f, 0f),
+                        size = Size(w * 0.62f, size.height * 0.62f)
                     )
                 }
             }
@@ -469,17 +489,17 @@ private fun PianoChordDiagram(
                     .padding(bottom = 5.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                (0..13).forEach { index ->
+                whiteMidiNotes.forEach { midi ->
                     Text(
-                        noteNames[whiteNotes[index]],
+                        displayNotes[midi % 12],
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (whiteNotes[index] in highlighted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (midi in selectedMidiNotes) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
         Text(
-            "Selected voicing · ${orderedNotes.joinToString(" – ") { noteNames[it] }}",
+            "Selected voicing · ${selectedMidiNotes.sorted().joinToString(" – ") { displayNotes[it % 12] }}",
             modifier = Modifier.align(Alignment.CenterHorizontally),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
