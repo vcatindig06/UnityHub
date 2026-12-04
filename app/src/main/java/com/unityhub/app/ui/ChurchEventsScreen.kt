@@ -607,16 +607,11 @@ fun ChurchEventsScreen(
     val today = LocalDate.now(zone)
     val categories = events.map { it.category }.filter(String::isNotBlank).distinct().sorted()
     val filtered = events.filter { event ->
-        val day = runCatching { Instant.parse(event.startsAt).atZone(zone).toLocalDate() }.getOrNull()
-        val recurrenceEnd = event.recurrenceRule?.split(';')?.firstOrNull { it.startsWith("UNTIL=") }
-            ?.substringAfter("UNTIL=")
-            ?.let { runCatching { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
-        val hasFutureOccurrence = recurrenceEnd?.isBefore(today) == false
         val matchesStatus = when (filter) {
-            "past" -> day != null && day.isBefore(today) && !hasFutureOccurrence
+            "past" -> churchEventIsPast(event, today, zone) && event.status == "published"
             "draft" -> canManage && event.status == "draft"
             "cancelled" -> event.status == "cancelled"
-            else -> (day == null || !day.isBefore(today) || hasFutureOccurrence) && event.status == "published"
+            else -> churchEventHasUpcomingOccurrence(event, today, zone) && event.status == "published"
         }
         matchesStatus &&
             (search.isBlank() || listOf(event.title, event.summary, event.description, event.venue)
