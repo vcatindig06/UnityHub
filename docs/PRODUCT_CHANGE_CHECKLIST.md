@@ -738,6 +738,22 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Invalidate the organization church snapshot and only the affected Home/Services/Community memory pages after successful writes; include contact changes in cache invalidation.
 - [x] Add fake-gateway tests for all six write paths, invalid inputs, zero-row acknowledgements, backend failures, and invalidation ordering.
 - [x] Add a Community RLS regression proving a leader's contact soft-delete returns its changed row while ordinary members cannot read inactive contacts.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation on the latest M46 branch head.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation on the latest M46 branch head (PR #113 workflow run 47283920458 passed all jobs; stable publisher was skipped).
 
 **Delivery gate:** one narrow RLS policy migration only; no table-shape migration, production data change, app version bump, stable update publication, or release. Do not change existing organization scoping or widen ordinary member visibility.
+
+### M47 — Worship, Studio chord charts, rehearsal stage, and collaboration polish (2026-12-04)
+
+- [~] Consolidate the four core bottom-navigation destinations as **Home · Worship · Studio · Community**. Worship contains Songs & setlists and Services behind one in-section switcher; Studio contains Chord charts and shared Files.
+- [~] Add interactive guitar and piano chord charts with 12 chromatic root notes, sharp/flat spelling, common major/minor/suspended/diminished/augmented and extended/altered chord qualities, up to six guitar voicings, and six piano inversion choices.
+- [~] Keep the song title/actions, performance settings, colored section chips, and reference audio in sticky chart headers while scrolling; reuse the existing reference MP3 player and A/B looping controls.
+- [~] Restrict Live Stage to rehearsal details. Scheduling/editing a rehearsal includes a reference-setlist selector; stage playback uses the selected service-plan item snapshot and is hidden when no reference setlist items are available.
+- [~] Match chat controls more closely to the supplied reference: hide the signed-in user's avatar, retain other members' avatars, use ❤️ 😆 😮 😢 😡 👍 as quick reactions, keep the full emoji picker, and add a message Copy action.
+- [~] Replace the long What's New release history prompt with a compact five-highlight modal and Dismiss action; show an unread dot on the notifications bell until the prompt is dismissed.
+- [~] Mark existing unread notifications as viewed when the notification center opens, remove individual Mark read buttons, and use compact notification rows with concise date/time labels.
+- [~] Add unit tests for the Studio root catalogue, chord extension coverage, and bounded guitar voicing generation.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation on the M47 PR head.
+- [ ] Verify chord charts on a physical phone, including root/flat toggling, six-variation limits, keyboard/fretboard scaling, and accessibility.
+- [ ] Verify rehearsal reference setlists, rehearsal-only Live Stage, chat long-press/copy/reaction behavior, What's New unread dot, and notification auto-read on a physical Android device.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Preserve current organization-scoped data, existing song/service/rehearsal schemas, notification recipient RLS, and offline response queues.
