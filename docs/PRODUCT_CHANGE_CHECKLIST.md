@@ -655,3 +655,19 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Run Android unit tests, debug APK build, Compose emulator tests, and Community SQL/RLS validation.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
+
+
+
+### M41 — Personal availability mutation integration and acknowledgement (2026-12-04)
+
+**Integrated on top of M40; validation is required before merge.**
+
+- [x] Port the personal availability mutation coordinator onto current main without merging stale M35/M36 branch history.
+- [x] Route availability block create/update/delete and recurrence-exception writes through the coordinator.
+- [x] Require returned rows for block creation and recurrence-exception creation, in addition to existing update/delete affected-row checks.
+- [x] Preserve organization/user filters for block update/delete and keep cache invalidation scoped to the signed-in member after acknowledged writes.
+- [x] Add regression coverage for create/exception zero-row acknowledgements, failed writes, invalid identities, and cache invalidation ordering.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation.
+- [ ] Verify recurring availability edit/exception refresh behavior on physical Android devices.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep server-side RLS authoritative.
