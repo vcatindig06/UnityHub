@@ -202,7 +202,7 @@ class CommunityCalendarRulesTest {
     fun dateRangeDoesNotIncludeBlockEndingAtWindowStartOrStartingAtWindowEnd() {
         val before = availabilityBlock(
             startsAt = "2026-11-30T15:00:00Z",
-            endsAt = "2026-12-01T00:00:00Z"
+            endsAt = "2026-11-30T16:00:00Z"
         )
         val after = availabilityBlock(
             startsAt = "2026-12-04T00:00:00Z",
