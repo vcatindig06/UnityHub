@@ -882,6 +882,7 @@ private fun WorkspaceDashboard(
     var requestedLeaveRequestId by remember { mutableStateOf<String?>(null) }
     var songEditorRequestId by rememberSaveable { mutableIntStateOf(0) }
     var createSetlistRequestId by rememberSaveable { mutableIntStateOf(0) }
+    var createServiceRequestId by rememberSaveable { mutableIntStateOf(0) }
     val notificationsRepository = remember { NotificationsRepository(SupabaseClientProvider.client) }
     var unreadNotificationCount by remember(userId) { mutableStateOf(0) }
     val organization = workspace.organization ?: return
@@ -1191,13 +1192,23 @@ private fun WorkspaceDashboard(
                 WorkspaceBottomNavigationBar(
                     selectedTab = selectedTab,
                     onTabSelected = ::navigateToTab,
-                    setlistAction = selectedTab == WORSHIP_TAB_INDEX && worshipSection == "songs",
+                    primaryActionLabel = when {
+                        selectedTab == WORSHIP_TAB_INDEX && worshipSection == "songs" -> "Setlist"
+                        selectedTab == WORSHIP_TAB_INDEX && worshipSection == "services" -> "Service"
+                        else -> "Song"
+                    },
                     onPrimaryAction = {
-                        if (selectedTab == WORSHIP_TAB_INDEX && worshipSection == "songs") {
-                            createSetlistRequestId += 1
-                        } else {
-                            songEditorRequestId += 1
-                            navigateToTab(WORSHIP_TAB_INDEX)
+                        when {
+                            selectedTab == WORSHIP_TAB_INDEX && worshipSection == "songs" -> {
+                                createSetlistRequestId += 1
+                            }
+                            selectedTab == WORSHIP_TAB_INDEX && worshipSection == "services" -> {
+                                createServiceRequestId += 1
+                            }
+                            else -> {
+                                songEditorRequestId += 1
+                                navigateToTab(WORSHIP_TAB_INDEX)
+                            }
                         }
                     }
                 )
@@ -1576,7 +1587,7 @@ internal fun WorkspaceBottomNavigationBar(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     onPrimaryAction: () -> Unit,
-    setlistAction: Boolean = selectedTab == WORSHIP_TAB_INDEX,
+    primaryActionLabel: String = if (selectedTab == WORSHIP_TAB_INDEX) "Setlist" else "Song",
     modifier: Modifier = Modifier
 ) {
     NavigationBar(
@@ -1633,7 +1644,7 @@ internal fun WorkspaceBottomNavigationBar(
                         modifier = Modifier.size(27.dp)
                     )
                     Text(
-                        if (setlistAction) "Setlist" else "Song",
+                        primaryActionLabel,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold
                     )
