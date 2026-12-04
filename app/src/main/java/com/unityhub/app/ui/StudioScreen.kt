@@ -84,9 +84,14 @@ fun StudioScreen(
     organizationId: String,
     userId: String,
     role: String?,
+    openFilesRequestId: Int = 0,
     modifier: Modifier = Modifier
 ) {
     var selectedDestination by rememberSaveable(organizationId) { mutableStateOf("chords") }
+
+    LaunchedEffect(openFilesRequestId) {
+        if (openFilesRequestId > 0) selectedDestination = "files"
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -148,27 +153,6 @@ private fun ChordChartWorkspace(modifier: Modifier = Modifier) {
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(22.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                studioRoots.forEachIndexed { index, root ->
-                    Text(
-                        root,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                            .background(if (rootIndex == index) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                            .padding(horizontal = 9.dp, vertical = 7.dp)
-                            .then(Modifier),
-                        color = if (rootIndex == index) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (rootIndex == index) FontWeight.Bold else FontWeight.Medium
-                    )
-                    if (rootIndex != index) {
-                        // The transparent hit target is intentionally kept compact.
-                    }
-                }
-            }
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
