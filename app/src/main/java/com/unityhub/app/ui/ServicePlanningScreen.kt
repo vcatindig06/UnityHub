@@ -133,6 +133,8 @@ fun ServicePlanningScreen(
     openRehearsalId: String? = null,
     openRehearsalRequestId: String? = null,
     onOpenRehearsalHandled: () -> Unit = {},
+    createServiceRequestId: Int = 0,
+    onCreateServiceRequestHandled: () -> Unit = {},
     offlineOnly: Boolean = false,
     pageActive: Boolean = true,
     modifier: Modifier = Modifier
@@ -287,6 +289,17 @@ fun ServicePlanningScreen(
 
     LaunchedEffect(openRehearsalRequestId) {
         if (!openRehearsalRequestId.isNullOrBlank()) rehearsalsOpen = true
+    }
+
+    LaunchedEffect(createServiceRequestId) {
+        if (createServiceRequestId > 0) {
+            if (canManage) {
+                editingPlan = null
+                error = ""
+                editorOpen = true
+            }
+            onCreateServiceRequestHandled()
+        }
     }
 
     if (rehearsalsOpen) {
