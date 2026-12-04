@@ -417,7 +417,7 @@ fun SongChartScreen(
                                 TextButton(
                                     onClick = {
                                         runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(song.referenceYoutubeUrl)))
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(song.referenceYoutubeUrl.orEmpty())))
                                         }.onFailure {
                                             Toast.makeText(context, "The YouTube reference could not be opened.", Toast.LENGTH_LONG).show()
                                         }
