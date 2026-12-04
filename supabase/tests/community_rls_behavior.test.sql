@@ -1,5 +1,5 @@
 begin;
-select plan(35);
+select plan(37);
 
 -- Deterministic fixtures are created by the migration owner before switching
 -- to the authenticated role, so the assertions exercise actual RLS policies.
@@ -56,6 +56,12 @@ values
  ('10000000-0000-0000-0000-000000000001','Public','Published','organization','published','00000000-0000-0000-0000-000000000001'),
  ('10000000-0000-0000-0000-000000000001','Draft','Not yet visible','organization','draft','00000000-0000-0000-0000-000000000001'),
  ('10000000-0000-0000-0000-000000000001','Leaders','Leaders only','leaders','published','00000000-0000-0000-0000-000000000001');
+
+insert into public.church_contacts
+ (organization_id,full_name,role_label,contact_type,contact_value,visibility,created_by,is_active)
+values
+ ('10000000-0000-0000-0000-000000000001','Main Office','Church office','email',
+  'office@example.test','members','00000000-0000-0000-0000-000000000001',true);
 
 insert into public.church_events(id,organization_id,title,starts_at,ends_at,audience,status,organizer_id,capacity)
 values
@@ -203,9 +209,22 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select lives_ok(
- $$update public.church_profiles set short_description='Updated by admin'
-   where organization_id='10000000-0000-0000-0000-000000000001'$$,
+ $update public.church_profiles set short_description='Updated by admin'
+   where organization_id='10000000-0000-0000-0000-000000000001'$,
  'administrator can update their church profile'
+);
+
+select is(
+ (with changed as (
+    update public.church_contacts
+       set is_active=false
+     where organization_id='10000000-0000-0000-0000-000000000001'
+       and contact_value='office@example.test'
+    returning id
+  )
+  select count(*) from changed),
+ 1::bigint,
+ 'leader can acknowledge a returned row when deactivating an organization contact'
 );
 select lives_ok(
  $$insert into public.church_service_schedules(organization_id,title,day_of_week,start_time,created_by)
@@ -238,6 +257,13 @@ select is(
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+
+select is(
+ (select count(*) from public.church_contacts
+   where contact_value='office@example.test' and not is_active),
+ 0::bigint,
+ 'regular members cannot read inactive church contacts'
+);
 select lives_ok(
  $$update public.church_event_rsvps set response='going'
    where event_id='20000000-0000-0000-0000-000000000001'
