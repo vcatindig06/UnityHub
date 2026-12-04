@@ -99,7 +99,26 @@ internal val studioQualities = listOf(
     ChordQuality("m11", "m11", listOf(0, 3, 7, 10, 14, 17)),
     ChordQuality("maj13", "maj13", listOf(0, 4, 7, 11, 14, 21)),
     ChordQuality("m13", "m13", listOf(0, 3, 7, 10, 14, 21)),
-    ChordQuality("13", "13", listOf(0, 4, 7, 10, 14, 21))
+    ChordQuality("13", "13", listOf(0, 4, 7, 10, 14, 21)),
+    ChordQuality("add2", "add2", listOf(0, 2, 4, 7)),
+    ChordQuality("add4", "add4", listOf(0, 4, 5, 7)),
+    ChordQuality("m(add9)", "m(add9)", listOf(0, 3, 7, 14)),
+    ChordQuality("m(add11)", "m(add11)", listOf(0, 3, 7, 17)),
+    ChordQuality("m(add13)", "m(add13)", listOf(0, 3, 7, 21)),
+    ChordQuality("7sus2", "7sus2", listOf(0, 2, 7, 10)),
+    ChordQuality("7sus4", "7sus4", listOf(0, 5, 7, 10)),
+    ChordQuality("maj7♯5", "maj7♯5", listOf(0, 4, 8, 11)),
+    ChordQuality("maj7♯11", "maj7♯11", listOf(0, 4, 7, 11, 18)),
+    ChordQuality("mMaj9", "mMaj9", listOf(0, 3, 7, 11, 14)),
+    ChordQuality("mMaj11", "mMaj11", listOf(0, 3, 7, 11, 14, 17)),
+    ChordQuality("mMaj13", "mMaj13", listOf(0, 3, 7, 11, 14, 21)),
+    ChordQuality("9♭5", "9♭5", listOf(0, 4, 6, 10, 14)),
+    ChordQuality("9♯5", "9♯5", listOf(0, 4, 8, 10, 14)),
+    ChordQuality("9♯11", "9♯11", listOf(0, 4, 7, 10, 14, 18)),
+    ChordQuality("9♭13", "9♭13", listOf(0, 4, 7, 10, 14, 20)),
+    ChordQuality("13♭9", "13♭9", listOf(0, 4, 7, 10, 13, 21)),
+    ChordQuality("13♯11", "13♯11", listOf(0, 4, 7, 10, 18, 21)),
+    ChordQuality("13♭13", "13♭13", listOf(0, 4, 7, 10, 14, 20))
 )
 
 private val guitarOpenMidi = listOf(40, 45, 50, 55, 59, 64)
@@ -468,8 +487,35 @@ private fun PianoChordDiagram(
     }
 }
 
+internal fun requiredGuitarPitchClasses(root: Int, intervals: List<Int>): Set<Int> {
+    val allChordTones = intervals.map { (root + it) % 12 }.toSet()
+    if (allChordTones.size <= 4) return allChordTones
+
+    val intervalClasses = intervals.map { it % 12 }
+    val required = linkedSetOf(root % 12)
+    intervalClasses.firstOrNull { it in setOf(2, 3, 4, 5) }?.let {
+        required += (root + it) % 12
+    }
+    intervalClasses.firstOrNull { it == 10 || it == 11 }?.let {
+        required += (root + it) % 12
+    }
+
+    val extensions = intervals.filter { it > 7 }.sortedDescending()
+    extensions.firstOrNull()?.let { required += (root + it) % 12 }
+    extensions.drop(1).forEach { extension ->
+        if (required.size < 4) required += (root + extension) % 12
+    }
+    intervalClasses.forEach { interval ->
+        if (required.size < 4 && interval !in setOf(6, 7, 8)) {
+            required += (root + interval) % 12
+        }
+    }
+    return required
+}
+
 internal fun generateGuitarVoicings(root: Int, intervals: List<Int>): List<GuitarVoicing> {
     val target = intervals.map { (root + it) % 12 }.toSet()
+    val required = requiredGuitarPitchClasses(root, intervals)
     val candidatesByString = guitarOpenMidi.map { open ->
         buildList {
             add(-1)
@@ -484,13 +530,10 @@ internal fun generateGuitarVoicings(root: Int, intervals: List<Int>): List<Guita
     fun search(string: Int) {
         if (string == 6) {
             val sounded = current.filter { it >= 0 }
-            if (sounded.isEmpty() || current.count { it == -1 } > (6 - target.size)) return
+            if (sounded.isEmpty() || current.count { it == -1 } > (6 - required.size)) return
             val notes = current.mapIndexedNotNull { index, fret ->
                 if (fret < 0) null else (guitarOpenMidi[index] + fret) % 12
             }.toSet()
-            val required = if (target.size <= 6) target else {
-                target.filterIndexed { index, _ -> index == 0 || index == 1 || index == 2 || index == 3 }.toSet()
-            }
             if (!notes.containsAll(required)) return
             val fretted = sounded.filter { it > 0 }
             val uniqueFrets = fretted.toSet()
