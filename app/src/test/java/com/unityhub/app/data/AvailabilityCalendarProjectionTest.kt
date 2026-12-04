@@ -87,6 +87,45 @@ class AvailabilityCalendarProjectionTest {
         assertEquals(listOf(inMonth.id), result.map { it.id })
     }
 
+    @Test
+    fun includesNonRecurringBlockThatStartsBeforeMonthAndContinuesIntoIt() {
+        val crossing = block(
+            startsAt = "2026-11-30T23:00:00Z",
+            endsAt = "2026-12-02T01:00:00Z",
+            rule = null,
+            timeZone = "UTC"
+        )
+
+        val result = AvailabilityCalendarProjection.forMonth(
+            blocks = listOf(crossing),
+            exceptions = emptyList(),
+            month = YearMonth.of(2026, 12),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertEquals(listOf(crossing.id), result.map { it.id })
+    }
+
+    @Test
+    fun includesRecurringOccurrenceThatStartsInPreviousMonthAndOverlapsVisibleMonth() {
+        val weekly = block(
+            startsAt = "2026-11-30T09:00:00Z",
+            endsAt = "2026-12-02T09:00:00Z",
+            rule = "FREQ=WEEKLY;BYDAY=MO",
+            timeZone = "UTC"
+        )
+
+        val result = AvailabilityCalendarProjection.forMonth(
+            blocks = listOf(weekly),
+            exceptions = emptyList(),
+            month = YearMonth.of(2026, 12),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertTrue(result.any { it.startsAt == "2026-11-30T09:00:00Z" })
+        assertTrue(result.any { it.startsAt == "2026-12-07T09:00:00Z" })
+    }
+
     private fun block(
         startsAt: String,
         endsAt: String,
