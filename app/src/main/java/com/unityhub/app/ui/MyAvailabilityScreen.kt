@@ -124,6 +124,7 @@ fun MyAvailabilityScreen(
 
     var displayedMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    var calendarView by rememberSaveable(organizationId) { mutableStateOf("month") }
     val visibleDateWindow = remember(displayedMonth, selectedDate, calendarView) {
         when (calendarView) {
             "week" -> {
@@ -152,7 +153,6 @@ fun MyAvailabilityScreen(
     var myServiceAssignments by remember(organizationId, userId) { mutableStateOf<List<MyServiceAssignment>>(emptyList()) }
     var myRehearsalIds by remember(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
     var myEventRsvps by remember(organizationId, userId) { mutableStateOf<List<ChurchEventRsvpDto>>(emptyList()) }
-    var calendarView by rememberSaveable(organizationId) { mutableStateOf("month") }
     var memberFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
     var ministryFilterId by rememberSaveable(organizationId) { mutableStateOf("all") }
     var statusFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
