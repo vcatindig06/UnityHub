@@ -59,7 +59,7 @@
 
 ### Availability calendar
 - [ ] Add **My Availability** as a Community destination.
-- [ ] Provide month, week, and agenda/list views with previous/next/today controls.
+- [~] Provide month, week, and agenda/list views with previous/next/today controls; M45 fixes visible-window loading/projection across month boundaries, pending CI.
 - [ ] Show the signed-in member's availability and other organization members' availability according to privacy settings and role permissions.
 - [ ] Use distinct, accessible states: Available, Busy, Unavailable, Tentative, and Not set.
 - [ ] Support all-day and time-range blocks, timezone display, recurring weekly patterns, and one-off exceptions.
@@ -708,6 +708,20 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Combine the existing All / Leaders / Members grouping with a ministry-position filter.
 - [x] Show each listed member's assigned ministry positions and display the Guest label for legacy viewer accounts.
 - [x] Add unit coverage for combined group/ministry filters and role/ministry search.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation (PR #111 workflow run 47266742511 passed; debug APK and isolated test-channel update were verified).
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
+
+
+### M45 — My Availability visible-window data parity (2026-12-04)
+
+- [x] Derive the actual half-open visible date window for Month (42-cell grid), Week (Monday–Sunday), and Agenda (14 days) views.
+- [x] Load organization-scoped availability blocks using the active view's date window instead of always querying the selected month.
+- [x] Load recurrence exceptions far enough before the visible window to cover long multi-day occurrences that began earlier.
+- [x] Project weekly occurrences and skip/replace exceptions into arbitrary date windows while preserving block timezones and exclusive-end semantics.
+- [x] Group blocks by local date over arbitrary windows so week/agenda views can include dates in adjacent months.
+- [x] Key personal-only offline snapshots by the visible date window; keep team data, leave details, and exception data out of the persisted personal cache.
+- [x] Add regression tests for cross-month week projection, prior-month recurring occurrences and exceptions, exclusive boundaries, and reversed windows.
 - [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
