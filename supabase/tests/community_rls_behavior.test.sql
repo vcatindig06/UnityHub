@@ -151,7 +151,7 @@ select is(
 
 select lives_ok(
  $q$insert into public.member_availability_blocks(organization_id,user_id,status,starts_at,ends_at,visibility)
-   values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','available',now(),now()+interval '1 hour','private')$$,
+   values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','available',now(),now()+interval '1 hour','private')$q$,
  'member can create their own availability block'
 );
 select throws_ok(
