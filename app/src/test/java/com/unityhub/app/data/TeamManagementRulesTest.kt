@@ -185,6 +185,52 @@ class TeamManagementRulesTest {
     }
 
     @Test
+    fun churchDirectorySearchMatchesMinistryNameAndRespectsMemberGroup() {
+        val members = listOf(
+            ServiceMemberOption("m1", "u1", "Aaron Dela Cruz", "team_member"),
+            ServiceMemberOption("m2", "u2", "Bea Santos", "worship_leader"),
+            ServiceMemberOption("m3", "u3", "Carlo Reyes", "team_member")
+        )
+        val assigned = mapOf(
+            "m1" to listOf("Electric Guitar"),
+            "m2" to listOf("Vocalist"),
+            "m3" to listOf("Vocalist", "Keys")
+        )
+
+        val result = TeamDirectoryRules.filterChurchMembers(
+            members = members,
+            assignedPositionsByMember = assigned,
+            searchQuery = "vocal",
+            selectedGroup = "members",
+            selectedPosition = "Vocalist"
+        )
+
+        assertEquals(listOf("m3"), result.map { it.memberId })
+    }
+
+    @Test
+    fun churchDirectoryRoleAndMinistrySearchWorksWithoutAnActiveMinistryFilter() {
+        val members = listOf(
+            ServiceMemberOption("m1", "u1", "Aaron Dela Cruz", "team_member"),
+            ServiceMemberOption("m2", "u2", "Bea Santos", "worship_leader")
+        )
+        val assigned = mapOf(
+            "m1" to listOf("Electric Guitar"),
+            "m2" to listOf("Worship Leader")
+        )
+
+        val ministryResult = TeamDirectoryRules.filterChurchMembers(
+            members, assigned, "guitar", "all", ""
+        )
+        val roleResult = TeamDirectoryRules.filterChurchMembers(
+            members, assigned, "worship leader", "all", ""
+        )
+
+        assertEquals(listOf("m1"), ministryResult.map { it.memberId })
+        assertEquals(listOf("m2"), roleResult.map { it.memberId })
+    }
+
+    @Test
     fun emptyDirectoryFiltersReturnAllMembersSortedByName() {
         val members = listOf(
             ServiceMemberOption("m2", "u2", "Bea Santos", "team_member"),
