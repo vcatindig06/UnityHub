@@ -124,8 +124,26 @@ fun MyAvailabilityScreen(
 
     var displayedMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
-    var blocks by remember(organizationId, userId, displayedMonth) { mutableStateOf<List<MemberAvailabilityBlockDto>>(emptyList()) }
-    var exceptions by remember(organizationId, userId, displayedMonth) { mutableStateOf<List<MemberAvailabilityExceptionDto>>(emptyList()) }
+    var calendarView by rememberSaveable(organizationId) { mutableStateOf("month") }
+    val visibleDateWindow = remember(displayedMonth, selectedDate, calendarView) {
+        when (calendarView) {
+            "week" -> {
+                val start = selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
+                start to start.plusDays(7)
+            }
+            "agenda" -> selectedDate to selectedDate.plusDays(14)
+            else -> {
+                val first = displayedMonth.atDay(1)
+                val start = first.minusDays((first.dayOfWeek.value - 1).toLong())
+                start to start.plusDays(42)
+            }
+        }
+    }
+    val visibleWindowStart = visibleDateWindow.first
+    val visibleWindowEndExclusive = visibleDateWindow.second
+    val visibleWindowKey = "${visibleWindowStart}_${visibleWindowEndExclusive}"
+    var blocks by remember(organizationId, userId, visibleWindowKey) { mutableStateOf<List<MemberAvailabilityBlockDto>>(emptyList()) }
+    var exceptions by remember(organizationId, userId, visibleWindowKey) { mutableStateOf<List<MemberAvailabilityExceptionDto>>(emptyList()) }
     var leaveRequests by remember(organizationId, userId, leaderView) { mutableStateOf<List<MemberLeaveRequestDto>>(emptyList()) }
     var members by remember(organizationId, userId, leaderView) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
     var ministryPositions by remember(organizationId) { mutableStateOf<List<MinistryPositionDto>>(emptyList()) }
@@ -135,17 +153,16 @@ fun MyAvailabilityScreen(
     var myServiceAssignments by remember(organizationId, userId) { mutableStateOf<List<MyServiceAssignment>>(emptyList()) }
     var myRehearsalIds by remember(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
     var myEventRsvps by remember(organizationId, userId) { mutableStateOf<List<ChurchEventRsvpDto>>(emptyList()) }
-    var calendarView by rememberSaveable(organizationId) { mutableStateOf("month") }
     var memberFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
     var ministryFilterId by rememberSaveable(organizationId) { mutableStateOf("all") }
     var statusFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
     var memberSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     var availabilityFiltersDialogOpen by rememberSaveable { mutableStateOf(false) }
-    var loading by remember(organizationId, userId, displayedMonth) { mutableStateOf(true) }
+    var loading by remember(organizationId, userId, visibleWindowKey) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var showingCachedAvailability by remember(organizationId, userId, displayedMonth) { mutableStateOf(false) }
-    var cachedAvailabilityAtMillis by remember(organizationId, userId, displayedMonth) { mutableStateOf<Long?>(null) }
+    var showingCachedAvailability by remember(organizationId, userId, visibleWindowKey) { mutableStateOf(false) }
+    var cachedAvailabilityAtMillis by remember(organizationId, userId, visibleWindowKey) { mutableStateOf<Long?>(null) }
     var availabilityDialogOpen by rememberSaveable { mutableStateOf(false) }
     var editingBlock by remember { mutableStateOf<MemberAvailabilityBlockDto?>(null) }
     var blockRepeatWeekly by rememberSaveable { mutableStateOf(false) }
@@ -187,17 +204,17 @@ fun MyAvailabilityScreen(
         scope.launch {
             loading = true
             error = ""
-            val monthKey = displayedMonth.toString()
+            val rangeKey = visibleWindowKey
             if (blocks.isEmpty() && !showingCachedAvailability) {
-                availabilityCache.load(userId, organizationId, monthKey)?.let { snapshot ->
+                availabilityCache.load(userId, organizationId, rangeKey)?.let { snapshot ->
                     blocks = snapshot.blocks
                     cachedAvailabilityAtMillis = snapshot.savedAtMillis
                     showingCachedAvailability = true
                 }
             }
             try {
-                val start = displayedMonth.atDay(1).atStartOfDay(zone).toInstant().toString()
-                val end = displayedMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toString()
+                val start = visibleWindowStart.atStartOfDay(zone).toInstant().toString()
+                val end = visibleWindowEndExclusive.atStartOfDay(zone).toInstant().toString()
                 val loadedBlocks = repository.loadAvailabilityBlocks(organizationId, start, end)
                 val loadedLeaveRequests = repository.loadLeaveRequests(organizationId, userId, leaderView)
                 val loadedMembers = teamRepository.loadTeamMembers(organizationId)
@@ -218,9 +235,20 @@ fun MyAvailabilityScreen(
                         .toSet()
                 }
                 val loadedMyEventRsvps = repository.loadMyEventRsvps(organizationId, userId)
+                val exceptionLookbackDays = loadedBlocks.mapNotNull { block ->
+                    runCatching {
+                        val blockStart = Instant.parse(block.startsAt)
+                        val blockEnd = Instant.parse(block.endsAt)
+                        if (!blockEnd.isAfter(blockStart)) null
+                        else java.time.Duration.between(blockStart, blockEnd).toDays() + 1L
+                    }.getOrNull()
+                }.maxOrNull()?.coerceIn(1L, 740L) ?: 1L
+                // Block-local dates can differ from display dates by one day at timezone extremes.
+                val exceptionStartDate = visibleWindowStart.minusDays(exceptionLookbackDays + 1L)
+                val exceptionEndDate = visibleWindowEndExclusive.plusDays(1)
                 val loadedExceptions = repository.loadAvailabilityExceptions(
-                    organizationId, userId, displayedMonth.atDay(1).toString(),
-                    displayedMonth.plusMonths(1).atDay(1).toString()
+                    organizationId, userId, exceptionStartDate.toString(),
+                    exceptionEndDate.toString()
                 )
                 blocks = loadedBlocks
                 exceptions = loadedExceptions
@@ -234,7 +262,7 @@ fun MyAvailabilityScreen(
                 myRehearsalIds = loadedMyRehearsalIds
                 myEventRsvps = loadedMyEventRsvps
                 val savedAt = System.currentTimeMillis()
-                availabilityCache.saveScoped(userId, organizationId, monthKey, loadedBlocks.filter { it.userId == userId }, savedAt)
+                availabilityCache.saveScoped(userId, organizationId, rangeKey, loadedBlocks.filter { it.userId == userId }, savedAt)
                 cachedAvailabilityAtMillis = savedAt
                 showingCachedAvailability = false
             } catch (cancelled: CancellationException) {
@@ -251,7 +279,7 @@ fun MyAvailabilityScreen(
         }
     }
 
-    LaunchedEffect(organizationId, displayedMonth, userId, leaderView) { loadMonth() }
+    LaunchedEffect(organizationId, visibleWindowKey, userId, leaderView) { loadMonth() }
 
     LaunchedEffect(openLeaveRequestId, leaveRequests) {
         val request = leaveRequests.firstOrNull { it.id == openLeaveRequestId }
@@ -273,16 +301,22 @@ fun MyAvailabilityScreen(
             members.filter { it.memberId in assignedMemberIds }.map { it.userId }.toSet()
         }
     }
-    val recurringBlocks = remember(blocks, exceptions, zone, displayedMonth) {
-        AvailabilityCalendarProjection.forMonth(
+    val recurringBlocks = remember(blocks, exceptions, zone, visibleWindowStart, visibleWindowEndExclusive) {
+        AvailabilityCalendarProjection.forRange(
             blocks = blocks,
             exceptions = exceptions,
-            month = displayedMonth,
+            windowStart = visibleWindowStart,
+            windowEndExclusive = visibleWindowEndExclusive,
             fallbackZone = zone
         )
     }
-    val blocksByDate = remember(recurringBlocks, zone, displayedMonth) {
-        CommunityCalendarRules.availabilityBlocksByDate(recurringBlocks, displayedMonth, zone)
+    val blocksByDate = remember(recurringBlocks, zone, visibleWindowStart, visibleWindowEndExclusive) {
+        CommunityCalendarRules.availabilityBlocksByDateRange(
+            recurringBlocks,
+            visibleWindowStart,
+            visibleWindowEndExclusive,
+            zone
+        )
     }
     val allSelectedBlocks = blocksByDate[selectedDate].orEmpty()
     val selectedBlocks = allSelectedBlocks.filter { block ->
@@ -712,7 +746,16 @@ fun MyAvailabilityScreen(
                         }) { androidx.compose.material3.Icon(Icons.Default.ChevronRight, contentDescription = "Next period") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = calendarView == "month", onClick = { calendarView = "month" }, label = { Text("Month") })
+                        FilterChip(
+                            selected = calendarView == "month",
+                            onClick = {
+                                calendarView = "month"
+                                if (YearMonth.from(selectedDate) != displayedMonth) {
+                                    displayedMonth = YearMonth.from(selectedDate)
+                                }
+                            },
+                            label = { Text("Month") }
+                        )
                         FilterChip(selected = calendarView == "week", onClick = { calendarView = "week" }, label = { Text("Week") })
                         FilterChip(selected = calendarView == "agenda", onClick = { calendarView = "agenda" }, label = { Text("Agenda") })
                     }

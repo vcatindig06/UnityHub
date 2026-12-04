@@ -173,6 +173,52 @@ class CommunityCalendarRulesTest {
         )
     }
 
+    @Test
+    fun dateRangeGroupsBlocksAcrossMonthBoundaryWithoutLeakingOutsideWindow() {
+        val block = availabilityBlock(
+            startsAt = "2026-11-30T16:00:00Z",
+            endsAt = "2026-12-04T16:00:00Z"
+        )
+
+        val result = CommunityCalendarRules.availabilityBlocksByDateRange(
+            blocks = listOf(block),
+            windowStart = LocalDate.of(2026, 12, 1),
+            windowEndExclusive = LocalDate.of(2026, 12, 4),
+            zone = manila
+        )
+
+        assertEquals(
+            setOf(
+                LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 2),
+                LocalDate.of(2026, 12, 3)
+            ),
+            result.keys
+        )
+        result.values.forEach { assertEquals(listOf(block), it) }
+    }
+
+    @Test
+    fun dateRangeDoesNotIncludeBlockEndingAtWindowStartOrStartingAtWindowEnd() {
+        val before = availabilityBlock(
+            startsAt = "2026-11-30T15:00:00Z",
+            endsAt = "2026-11-30T16:00:00Z"
+        )
+        val after = availabilityBlock(
+            startsAt = "2026-12-04T00:00:00Z",
+            endsAt = "2026-12-04T12:00:00Z"
+        )
+
+        val result = CommunityCalendarRules.availabilityBlocksByDateRange(
+            blocks = listOf(before, after),
+            windowStart = LocalDate.of(2026, 12, 1),
+            windowEndExclusive = LocalDate.of(2026, 12, 4),
+            zone = manila
+        )
+
+        assertTrue(result.isEmpty())
+    }
+
     private fun availabilityBlock(
         startsAt: String,
         endsAt: String
