@@ -744,7 +744,16 @@ fun MyAvailabilityScreen(
                         }) { androidx.compose.material3.Icon(Icons.Default.ChevronRight, contentDescription = "Next period") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = calendarView == "month", onClick = { calendarView = "month" }, label = { Text("Month") })
+                        FilterChip(
+                            selected = calendarView == "month",
+                            onClick = {
+                                calendarView = "month"
+                                if (YearMonth.from(selectedDate) != displayedMonth) {
+                                    displayedMonth = YearMonth.from(selectedDate)
+                                }
+                            },
+                            label = { Text("Month") }
+                        )
                         FilterChip(selected = calendarView == "week", onClick = { calendarView = "week" }, label = { Text("Week") })
                         FilterChip(selected = calendarView == "agenda", onClick = { calendarView = "agenda" }, label = { Text("Agenda") })
                     }
