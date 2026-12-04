@@ -51,6 +51,18 @@ internal data class GuitarVoicing(
 )
 
 internal val studioRoots = listOf("C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B")
+internal val studioFlatRoots = listOf("C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B")
+internal fun studioRootLabel(rootIndex: Int, preferFlats: Boolean): String =
+    (if (preferFlats) studioFlatRoots else studioRoots)[rootIndex.coerceIn(0, 11)]
+
+private val guitarFingerColors = listOf(
+    Color(0xFFE6A23C),
+    Color(0xFF2BA7D8),
+    Color(0xFFC754C7),
+    Color(0xFF8BBA62),
+    Color(0xFFE07A55),
+    Color(0xFF6F85D9)
+)
 internal val studioQualities = listOf(
     ChordQuality("Major", "", listOf(0, 4, 7)),
     ChordQuality("Minor", "m", listOf(0, 3, 7)),
@@ -141,9 +153,11 @@ private fun ChordChartWorkspace(modifier: Modifier = Modifier) {
     var qualityIndex by rememberSaveable { mutableIntStateOf(0) }
     var instrument by rememberSaveable { mutableStateOf("guitar") }
     var variation by rememberSaveable { mutableIntStateOf(0) }
+    var preferFlats by rememberSaveable { mutableStateOf(false) }
 
     val quality = studioQualities[qualityIndex]
-    val chordName = studioRoots[rootIndex] + quality.suffix
+    val selectedRootName = studioRootLabel(rootIndex, preferFlats)
+    val chordName = selectedRootName + quality.suffix
     val pitchClasses = remember(rootIndex, qualityIndex) {
         quality.intervals.map { (rootIndex + it) % 12 }.toSet()
     }
@@ -171,12 +185,18 @@ private fun ChordChartWorkspace(modifier: Modifier = Modifier) {
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                studioRoots.forEachIndexed { index, root ->
+                studioRoots.forEachIndexed { index, _ ->
                     FilterChip(
                         selected = rootIndex == index,
                         onClick = { rootIndex = index; variation = 0 },
-                        label = { Text(root) }
+                        label = { Text(studioRootLabel(index, preferFlats)) }
                     )
+                }
+                TextButton(
+                    onClick = { preferFlats = !preferFlats },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text(if (preferFlats) "♯" else "♭")
                 }
             }
         }
@@ -317,7 +337,7 @@ private fun GuitarChordDiagram(
                     if (fret >= first && fret < first + 5) {
                         val x = x0 + stringGap.toPx() * string
                         val y = y0 + fretGap.toPx() * (fret - first + 0.5f)
-                        drawCircle(activeColor, radius = 10.dp.toPx(), center = Offset(x, y))
+                        drawCircle(guitarFingerColors[string], radius = 10.dp.toPx(), center = Offset(x, y))
                     }
                 }
             }
@@ -358,16 +378,8 @@ private fun GuitarChordDiagram(
                     Box(
                         modifier = Modifier.padding(start = x - 12.dp, top = y - 12.dp)
                             .size(24.dp).clip(CircleShape)
-                            .background(activeColor),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            ((fret + guitarOpenMidi[string] - 40) % 12 + 1).toString(),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                            .background(guitarFingerColors[string])
+                    )
                 }
             }
         }
@@ -471,7 +483,7 @@ internal fun generateGuitarVoicings(root: Int, intervals: List<Int>): List<Guita
     fun search(string: Int) {
         if (string == 6) {
             val sounded = current.filter { it >= 0 }
-            if (sounded.isEmpty() || current.count { it == -1 } > 4) return
+            if (sounded.isEmpty() || current.count { it == -1 } > (6 - target.size)) return
             val notes = current.mapIndexedNotNull { index, fret ->
                 if (fret < 0) null else (guitarOpenMidi[index] + fret) % 12
             }.toSet()
