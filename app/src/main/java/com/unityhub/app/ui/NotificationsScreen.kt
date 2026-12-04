@@ -8,7 +8,11 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -74,8 +78,6 @@ fun NotificationsScreen(
     var notifications by remember(userId) { mutableStateOf<List<NotificationDto>>(emptyList()) }
     var loading by remember(userId) { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf("") }
-    var savingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var savingAll by remember { mutableStateOf(false) }
     var unreadOnly by remember(userId) { mutableStateOf(false) }
     var filterDialogOpen by remember { mutableStateOf(false) }
 
@@ -93,69 +95,40 @@ fun NotificationsScreen(
         }
     }
 
-    fun markRead(notification: NotificationDto) {
-        if (!NotificationRules.isUnread(notification) || notification.id in savingIds) return
-        scope.launch {
-            savingIds = savingIds + notification.id
-            try {
-                repository.markAsRead(notification.id, userId)
-                notifications = notifications.map {
-                    if (it.id == notification.id) it.copy(readAt = Instant.now().toString()) else it
-                }
-            } catch (_: Exception) {
-                errorMessage = "This notification could not be marked as read. Please try again."
-            } finally {
-                savingIds = savingIds - notification.id
-            }
-        }
-    }
+    var openingReadCompleted by remember(userId) { mutableStateOf(false) }
 
-    fun markAllRead() {
-        if (savingAll || savingIds.isNotEmpty()) return
-        val unreadIds = notifications
-            .filter { notification ->
-                NotificationRules.isUnread(notification) &&
-                    !(
-                        NotificationRules.hasTeamChatMessage(notification) &&
-                            notification.organizationId == currentOrganizationId
-                    )
-            }
-            .map { it.id }
+    suspend fun markOpenedNotificationsRead(incoming: List<NotificationDto>) {
+        if (openingReadCompleted) return
+        openingReadCompleted = true
+        val unreadIds = incoming.filter(NotificationRules::isUnread).map { it.id }
         if (unreadIds.isEmpty()) return
-
-        scope.launch {
-            savingAll = true
-            errorMessage = ""
-            try {
-                repository.markAllAsRead(unreadIds, userId)
-                val readAt = Instant.now().toString()
-                val markedIds = unreadIds.toSet()
-                notifications = notifications.map { notification ->
-                    if (notification.id in markedIds) notification.copy(readAt = readAt)
-                    else notification
-                }
-            } catch (_: Exception) {
-                errorMessage = "Some notifications could not be marked as read. Refresh to check their latest status."
-                runCatching {
-                    notifications = repository.loadNotifications(userId)
-                }
-            } finally {
-                savingAll = false
+        runCatching {
+            repository.markAllAsRead(unreadIds, userId)
+        }.onSuccess {
+            val readAt = Instant.now().toString()
+            val readIds = unreadIds.toSet()
+            notifications = notifications.map { item ->
+                if (item.id in readIds) item.copy(readAt = readAt) else item
             }
+        }.onFailure {
+            errorMessage = "Some notifications could not be marked as viewed. Refresh to check again."
         }
     }
 
     LaunchedEffect(userId) {
         try {
-            // selectAsFlow emits the initial recipient-scoped rows before streaming changes.
+            // The first list emission is the view event: mark every unread notification as read.
             repository.observeNotifications(userId).collect { incoming ->
                 notifications = NotificationRules.newestFirst(incoming)
                 loading = false
                 errorMessage = ""
+                markOpenedNotificationsRead(incoming)
             }
         } catch (_: Exception) {
             try {
-                notifications = repository.loadNotifications(userId)
+                val loaded = repository.loadNotifications(userId)
+                notifications = loaded
+                markOpenedNotificationsRead(loaded)
                 errorMessage = "Live updates are unavailable. Notifications were loaded once; use Refresh to check again."
             } catch (_: Exception) {
                 errorMessage = "Your notifications could not be loaded. Check your connection and try again."
@@ -166,18 +139,6 @@ fun NotificationsScreen(
     }
 
     val unreadCount = NotificationRules.unreadCount(notifications)
-    val unreadTeamChatCount = notifications.count { notification ->
-        NotificationRules.isUnread(notification) &&
-            NotificationRules.hasTeamChatMessage(notification) &&
-            notification.organizationId == currentOrganizationId
-    }
-    val canMarkOtherNotificationsRead = notifications.any { notification ->
-        NotificationRules.isUnread(notification) &&
-            !(
-                NotificationRules.hasTeamChatMessage(notification) &&
-                    notification.organizationId == currentOrganizationId
-            )
-    }
     val visibleNotifications = NotificationRules.filterNotifications(
         notifications = notifications,
         unreadOnly = unreadOnly
@@ -205,25 +166,6 @@ fun NotificationsScreen(
                 }
                 IconButton(onClick = { filterDialogOpen = true }) {
                     Icon(Icons.Default.FilterList, contentDescription = "Notification filters")
-                }
-            }
-        }
-
-        item {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (unreadCount > 0 && canMarkOtherNotificationsRead) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(
-                            onClick = { markAllRead() },
-                            enabled = !loading && !savingAll && savingIds.isEmpty()
-                        ) {
-                            if (savingAll) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                            else Text(if (unreadTeamChatCount > 0) "Mark other read" else "Mark all read")
-                        }
-                    }
                 }
             }
         }
@@ -257,9 +199,6 @@ fun NotificationsScreen(
             items(visibleNotifications, key = { it.id }) { notification ->
                 NotificationCard(
                     notification = notification,
-                    saving = notification.id in savingIds,
-                    bulkSaving = savingAll,
-                    onMarkRead = { markRead(notification) },
                     onOpenServicePlan = { onOpenServicePlan(notification) },
                     onOpenRehearsal = { onOpenRehearsal(notification) },
                     canOpenTeamChat = notification.organizationId == currentOrganizationId,
@@ -300,7 +239,7 @@ fun NotificationsScreen(
 
 private fun formatNotificationDateTime(value: String): String {
     val instant = runCatching { Instant.parse(value) }.getOrNull() ?: return value
-    return DateTimeFormatter.ofPattern("MM-dd-yyyy hh-mm a", Locale.US)
+    return DateTimeFormatter.ofPattern("MMM d · h:mm a", Locale.getDefault())
         .withZone(ZoneId.systemDefault())
         .format(instant)
 }
@@ -308,9 +247,6 @@ private fun formatNotificationDateTime(value: String): String {
 @Composable
 private fun NotificationCard(
     notification: NotificationDto,
-    saving: Boolean,
-    bulkSaving: Boolean,
-    onMarkRead: () -> Unit,
     onOpenServicePlan: () -> Unit,
     onOpenRehearsal: () -> Unit,
     canOpenTeamChat: Boolean,
@@ -320,88 +256,95 @@ private fun NotificationCard(
     onOpenLeaveRequest: () -> Unit
 ) {
     val unread = NotificationRules.isUnread(notification)
-    val requiresConversationRead = NotificationRules.hasTeamChatMessage(notification) && canOpenTeamChat
     UnityHubSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = if (unread) MaterialTheme.colorScheme.surface
-        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    if (unread) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                    }
                     Text(
                         NotificationRules.typeLabel(notification.notificationType),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (unread) {
-                    UnityHubStatusChip(label = "Unread", tone = UnityHubFeedbackTone.Success)
-                }
-            }
-            Text(
-                listOf(notification.title, notification.message)
-                    .filter(String::isNotBlank)
-                    .joinToString(" · "),
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
                 Text(
                     formatNotificationDateTime(notification.createdAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (unread && !requiresConversationRead) {
-                    TextButton(onClick = onMarkRead, enabled = !saving && !bulkSaving) {
-                        if (saving) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        else {
-                            Icon(Icons.Default.Done, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Mark read")
+            }
+            Text(
+                notification.title,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (notification.message.isNotBlank()) {
+                Text(
+                    notification.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            val hasAction = NotificationRules.hasServicePlan(notification) ||
+                NotificationRules.hasRehearsal(notification) ||
+                (NotificationRules.hasTeamChatMessage(notification) && canOpenTeamChat) ||
+                (NotificationRules.hasChurchAnnouncement(notification) && canOpenCommunity) ||
+                (NotificationRules.hasLeaveRequest(notification) && canOpenCommunity)
+            if (hasAction) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (NotificationRules.hasServicePlan(notification)) {
+                        TextButton(onClick = onOpenServicePlan, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                            Text("Service", style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                }
-            }
-            if (NotificationRules.hasServicePlan(notification)) {
-                TextButton(onClick = onOpenServicePlan, enabled = !saving) {
-                    Text("View service")
-                }
-            }
-            if (NotificationRules.hasRehearsal(notification)) {
-                TextButton(onClick = onOpenRehearsal, enabled = !saving) {
-                    Text("View rehearsal")
-                }
-            }
-            if (NotificationRules.hasTeamChatMessage(notification) && canOpenTeamChat) {
-                TextButton(onClick = onOpenTeamChat, enabled = !saving && !bulkSaving) {
-                    Text("Open Team Chat")
-                }
-            }
-            if (NotificationRules.hasChurchAnnouncement(notification) && canOpenCommunity) {
-                TextButton(onClick = onOpenChurchAnnouncement, enabled = !saving && !bulkSaving) {
-                    Text("Open announcement")
-                }
-            }
-            if (NotificationRules.hasLeaveRequest(notification) && canOpenCommunity) {
-                TextButton(onClick = onOpenLeaveRequest, enabled = !saving && !bulkSaving) {
-                    Text("Open My Availability")
+                    if (NotificationRules.hasRehearsal(notification)) {
+                        TextButton(onClick = onOpenRehearsal, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                            Text("Rehearsal", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    if (NotificationRules.hasTeamChatMessage(notification) && canOpenTeamChat) {
+                        TextButton(onClick = onOpenTeamChat, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                            Text("Chat", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    if (NotificationRules.hasChurchAnnouncement(notification) && canOpenCommunity) {
+                        TextButton(onClick = onOpenChurchAnnouncement, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                            Text("Announcement", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    if (NotificationRules.hasLeaveRequest(notification) && canOpenCommunity) {
+                        TextButton(onClick = onOpenLeaveRequest, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                            Text("Availability", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
             }
         }
