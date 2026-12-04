@@ -1,0 +1,124 @@
+package com.unityhub.app.data
+
+import java.time.ZoneId
+import java.time.YearMonth
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AvailabilityCalendarProjectionTest {
+    @Test
+    fun expandsByDayAndIntervalUsingTheBlocksTimeZone() {
+        val weekly = block(
+            startsAt = "2026-12-07T09:00:00Z",
+            endsAt = "2026-12-07T10:00:00Z",
+            rule = "FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=2"
+        )
+
+        val result = AvailabilityCalendarProjection.forMonth(
+            blocks = listOf(weekly),
+            exceptions = emptyList(),
+            month = YearMonth.of(2026, 12),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertEquals(
+            listOf(
+                "2026-12-07T09:00:00Z",
+                "2026-12-09T09:00:00Z",
+                "2026-12-21T09:00:00Z",
+                "2026-12-23T09:00:00Z"
+            ),
+            result.map { it.startsAt }
+        )
+    }
+
+    @Test
+    fun appliesSkipAndReplacementExceptionsToTheirLocalOccurrenceDate() {
+        val weekly = block(
+            startsAt = "2026-12-07T09:00:00Z",
+            endsAt = "2026-12-07T10:00:00Z",
+            rule = "FREQ=WEEKLY;BYDAY=MO"
+        )
+        val exceptions = listOf(
+            exception("2026-12-14", "skip"),
+            exception(
+                "2026-12-21", "replace",
+                "2026-12-21T12:00:00Z", "2026-12-21T13:30:00Z"
+            )
+        )
+
+        val result = AvailabilityCalendarProjection.forMonth(
+            blocks = listOf(weekly),
+            exceptions = exceptions,
+            month = YearMonth.of(2026, 12),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertEquals(
+            listOf("2026-12-07T09:00:00Z", "2026-12-21T12:00:00Z", "2026-12-28T09:00:00Z"),
+            result.map { it.startsAt }
+        )
+        assertEquals("2026-12-21T13:30:00Z", result[1].endsAt)
+    }
+
+    @Test
+    fun nonRecurringBlocksAreIncludedOnlyWhenTheyOverlapTheDisplayedMonth() {
+        val inMonth = block(
+            startsAt = "2026-12-31T23:30:00Z",
+            endsAt = "2027-01-01T00:30:00Z",
+            rule = null,
+            timeZone = "UTC"
+        )
+        val outside = block(
+            startsAt = "2027-01-01T00:30:00Z",
+            endsAt = "2027-01-01T01:30:00Z",
+            rule = null,
+            timeZone = "UTC"
+        )
+
+        val result = AvailabilityCalendarProjection.forMonth(
+            blocks = listOf(inMonth, outside),
+            exceptions = emptyList(),
+            month = YearMonth.of(2026, 12),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertEquals(listOf(inMonth.id), result.map { it.id })
+    }
+
+    private fun block(
+        startsAt: String,
+        endsAt: String,
+        rule: String?,
+        timeZone: String = "Asia/Manila"
+    ) = MemberAvailabilityBlockDto(
+        id = "block-1",
+        organizationId = "org-1",
+        userId = "user-1",
+        title = "Busy",
+        status = "busy",
+        startsAt = startsAt,
+        endsAt = endsAt,
+        isAllDay = false,
+        timeZone = timeZone,
+        visibility = "private",
+        recurrenceRule = rule
+    )
+
+    private fun exception(
+        date: String,
+        type: String,
+        replacementStart: String? = null,
+        replacementEnd: String? = null
+    ) = MemberAvailabilityExceptionDto(
+        id = "exception-$date",
+        organizationId = "org-1",
+        availabilityBlockId = "block-1",
+        userId = "user-1",
+        exceptionDate = date,
+        exceptionType = type,
+        replacementStartsAt = replacementStart,
+        replacementEndsAt = replacementEnd
+    )
+}
