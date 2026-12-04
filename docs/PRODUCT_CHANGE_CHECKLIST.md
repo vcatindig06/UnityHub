@@ -667,7 +667,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Require returned rows for block creation and recurrence-exception creation, in addition to existing update/delete affected-row checks.
 - [x] Preserve organization/user filters for block update/delete and keep cache invalidation scoped to the signed-in member after acknowledged writes.
 - [x] Add regression coverage for create/exception zero-row acknowledgements, failed writes, invalid identities, and cache invalidation ordering.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation (workflow run 47264731535 passed; PR update test stayed isolated and stable publishing was skipped).
 - [ ] Verify recurring availability edit/exception refresh behavior on physical Android devices.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep server-side RLS authoritative.
@@ -681,7 +681,21 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Verify invalid replacement intervals and duplicate per-date exceptions are rejected by database constraints.
 - [x] Verify a member can submit their own saved leave draft and withdraw their submitted request.
 - [x] Verify a withdrawn leave request cannot be edited by its owner.
-- [ ] Run the Community SQL/RLS workflow and Android unit/debug/emulator validation before merge.
-- [ ] Confirm no migration is required; this milestone is regression coverage for existing policies and constraints.
+- [x] Run the Community SQL/RLS workflow and Android unit/debug/emulator validation before merge (workflow run 47263232969 passed).
+- [x] Confirm no migration is required; this milestone is regression coverage for existing policies and constraints.
 
 **Delivery gate:** no production data changes, app version bump, stable update publication, or release.
+
+
+### M43 — Church event calendar interval accuracy (2026-12-04)
+
+- [x] Project one-off events into calendar windows using half-open interval overlap, including events that begin before the visible window.
+- [x] Expand weekly recurring occurrences from the prior event-local dates needed to include multi-day overlap.
+- [x] Preserve recurring event wall-clock start/end times in the event timezone across daylight-saving transitions.
+- [x] Expand month-view occurrences across the entire 42-cell calendar grid and count an event on every local date it overlaps.
+- [x] Keep active multi-day events in Upcoming until their interval ends; use the next weekly occurrence rather than the original series start for recurring-event date filters.
+- [x] Keep exclusive end timestamps from creating an extra event day at midnight; ignore invalid intervals and reversed windows.
+- [x] Add regression tests for one-off/weekly multi-day overlap, active/upcoming and past filters, DST, midnight boundaries, invalid intervals, and reversed windows.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation.
+
+**Delivery gate:** no database migration, production data change, app version bump, stable update publication, or release.
