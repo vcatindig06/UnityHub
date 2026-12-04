@@ -626,3 +626,17 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify recurrence edits and exception changes refresh the displayed month without stale occurrences.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep the existing month/agenda UI and server-side RLS unchanged.
+
+
+### M39 — Multi-day availability calendar accuracy (2026-12-04)
+
+**Implemented on the milestone branch; Android unit/build, emulator, and Community SQL/RLS validation are required before merge.**
+
+- [x] Project availability occurrences by interval overlap with the displayed month, rather than requiring the occurrence start date to fall inside the month.
+- [x] Preserve the occurrence's original start date for resolving skip/replacement exceptions.
+- [x] Include non-recurring blocks that begin in the previous month and continue into the visible month.
+- [x] Include recurring multi-day occurrences that begin before the visible month and overlap it.
+- [x] Add regression tests for previous-month overlap and recurring multi-day occurrences.
+- [ ] Verify month-boundary rendering and continuation-day labels in Compose emulator/device tests.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep the existing calendar layout and server-side RLS unchanged.
