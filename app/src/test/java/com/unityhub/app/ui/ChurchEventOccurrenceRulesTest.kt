@@ -2,6 +2,7 @@ package com.unityhub.app.ui
 
 import com.unityhub.app.data.ChurchEventDto
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -57,7 +58,7 @@ class ChurchEventOccurrenceRulesTest {
     }
 
     @Test
-    fun nonRecurringEventAppearsOnlyOnItsDisplayZoneDate() {
+    fun nonRecurringEventAppearsOnItsDisplayZoneDate() {
         val event = event(
             startsAt = "2026-12-03T10:00:00+08:00",
             endsAt = "2026-12-03T11:00:00+08:00"
@@ -80,9 +81,121 @@ class ChurchEventOccurrenceRulesTest {
         assertTrue(otherDate.isEmpty())
     }
 
+    @Test
+    fun nonRecurringMultiDayEventIsIncludedWhenItStartsBeforeWindow() {
+        val event = event(
+            startsAt = "2026-12-02T22:00:00+08:00",
+            endsAt = "2026-12-04T08:00:00+08:00"
+        )
+
+        val result = expandChurchEventOccurrences(
+            listOf(event),
+            LocalDate.of(2026, 12, 3),
+            LocalDate.of(2026, 12, 3),
+            manila
+        )
+
+        assertEquals(1, result.size)
+        assertTrue(churchEventOverlapsLocalDate(result.single(), LocalDate.of(2026, 12, 3), manila))
+        assertTrue(churchEventOverlapsLocalDate(result.single(), LocalDate.of(2026, 12, 4), manila))
+    }
+
+    @Test
+    fun weeklyMultiDayOccurrenceIsIncludedWhenItStartsBeforeWindow() {
+        val event = event(
+            startsAt = "2026-12-03T22:00:00+08:00",
+            endsAt = "2026-12-05T08:00:00+08:00",
+            recurrenceRule = "FREQ=WEEKLY;UNTIL=20261231"
+        )
+
+        val result = expandChurchEventOccurrences(
+            listOf(event),
+            LocalDate.of(2026, 12, 4),
+            LocalDate.of(2026, 12, 4),
+            manila
+        )
+
+        assertEquals(1, result.size)
+        assertEquals(
+            Instant.parse("2026-12-03T14:00:00Z"),
+            Instant.parse(result.single().startsAt)
+        )
+        assertTrue(churchEventOverlapsLocalDate(result.single(), LocalDate.of(2026, 12, 4), manila))
+    }
+
+    @Test
+    fun weeklyRecurrencePreservesLocalTimeAcrossDaylightSavingTransition() {
+        val newYork = ZoneId.of("America/New_York")
+        val event = event(
+            startsAt = "2026-03-01T09:00:00-05:00",
+            endsAt = "2026-03-01T10:30:00-05:00",
+            timeZone = "America/New_York",
+            recurrenceRule = "FREQ=WEEKLY;UNTIL=20260308"
+        )
+
+        val result = expandChurchEventOccurrences(
+            listOf(event),
+            LocalDate.of(2026, 3, 8),
+            LocalDate.of(2026, 3, 8),
+            newYork
+        )
+
+        assertEquals(1, result.size)
+        assertEquals(Instant.parse("2026-03-08T13:00:00Z"), Instant.parse(result.single().startsAt))
+        assertEquals(Instant.parse("2026-03-08T14:30:00Z"), Instant.parse(result.single().endsAt))
+    }
+
+    @Test
+    fun exclusiveMidnightEndDoesNotOverlapFollowingDate() {
+        val event = event(
+            startsAt = "2026-12-02T22:00:00+08:00",
+            endsAt = "2026-12-03T00:00:00+08:00"
+        )
+
+        assertTrue(churchEventOverlapsLocalDate(event, LocalDate.of(2026, 12, 2), manila))
+        assertFalse(churchEventOverlapsLocalDate(event, LocalDate.of(2026, 12, 3), manila))
+        assertTrue(
+            expandChurchEventOccurrences(
+                listOf(event),
+                LocalDate.of(2026, 12, 3),
+                LocalDate.of(2026, 12, 3),
+                manila
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun invalidIntervalsAndReversedWindowsAreIgnored() {
+        val zeroLength = event(
+            startsAt = "2026-12-03T10:00:00+08:00",
+            endsAt = "2026-12-03T10:00:00+08:00"
+        )
+        val reversed = event(
+            startsAt = "2026-12-04T10:00:00+08:00",
+            endsAt = "2026-12-03T10:00:00+08:00"
+        )
+
+        val result = expandChurchEventOccurrences(
+            listOf(zeroLength, reversed),
+            LocalDate.of(2026, 12, 3),
+            LocalDate.of(2026, 12, 4),
+            manila
+        )
+        val reversedWindow = expandChurchEventOccurrences(
+            listOf(event("2026-12-03T10:00:00+08:00", "2026-12-03T11:00:00+08:00")),
+            LocalDate.of(2026, 12, 4),
+            LocalDate.of(2026, 12, 3),
+            manila
+        )
+
+        assertTrue(result.isEmpty())
+        assertTrue(reversedWindow.isEmpty())
+    }
+
     private fun event(
         startsAt: String,
         endsAt: String,
+        timeZone: String = "Asia/Manila",
         recurrenceRule: String? = null
     ) = ChurchEventDto(
         id = "event-1",
@@ -93,7 +206,7 @@ class ChurchEventOccurrenceRulesTest {
         category = "Church",
         startsAt = startsAt,
         endsAt = endsAt,
-        timeZone = "Asia/Manila",
+        timeZone = timeZone,
         venue = "",
         address = "",
         meetingUrl = "",
