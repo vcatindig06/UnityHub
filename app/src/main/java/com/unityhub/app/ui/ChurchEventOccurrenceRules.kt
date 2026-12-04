@@ -110,3 +110,38 @@ internal fun churchEventOverlapsLocalDate(
     val dayEndExclusive = date.plusDays(1).atStartOfDay(displayZone).toInstant()
     return end.isAfter(dayStart) && start.isBefore(dayEndExclusive)
 }
+
+/**
+ * Date-based Upcoming/Past filters keep an event visible while it is active.
+ * Weekly series are evaluated over the next seven local dates so the next
+ * weekly occurrence is included even when the original series began earlier.
+ */
+internal fun churchEventHasUpcomingOccurrence(
+    event: ChurchEventDto,
+    today: LocalDate,
+    displayZone: ZoneId
+): Boolean {
+    val start = runCatching { Instant.parse(event.startsAt) }.getOrNull() ?: return true
+    if (!start.atZone(displayZone).toLocalDate().isBefore(today)) return true
+    return expandChurchEventOccurrences(
+        events = listOf(event),
+        windowStart = today,
+        windowEnd = today.plusDays(6),
+        displayZone = displayZone
+    ).isNotEmpty()
+}
+
+internal fun churchEventIsPast(
+    event: ChurchEventDto,
+    today: LocalDate,
+    displayZone: ZoneId
+): Boolean {
+    val start = runCatching { Instant.parse(event.startsAt) }.getOrNull() ?: return false
+    if (!start.atZone(displayZone).toLocalDate().isBefore(today)) return false
+    return expandChurchEventOccurrences(
+        events = listOf(event),
+        windowStart = today,
+        windowEnd = today.plusDays(6),
+        displayZone = displayZone
+    ).isEmpty()
+}
