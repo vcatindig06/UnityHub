@@ -578,3 +578,18 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Add repository-level integration coverage for RLS-scoped zero-row writes and physical-device checks for administrator/member role behavior.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep server-side RLS authoritative and preserve the existing Team Management UI.
+
+
+### M35 — Personal availability mutation boundaries (2026-12-04)
+
+**Implemented on the milestone branch; Android unit/build, emulator, and Community SQL/RLS validation are required before merge.**
+
+- [x] Extract personal availability block create/update/delete and recurrence-exception writes behind an injectable mutation gateway.
+- [x] Validate user, organization, block, status, visibility, recurrence-exception type, and replacement time range before remote writes.
+- [x] Preserve organization and user filters for update/delete; require a returned row for update/delete so RLS-filtered zero-row mutations are surfaced as failures.
+- [x] Invalidate only the signed-in user's organization-scoped availability snapshots after successful writes.
+- [x] Add fake-gateway tests for commit-before-invalidation ordering, failed-write propagation, invalid identities, and invalid replacement ranges.
+- [ ] Extend repository-level integration coverage for RLS-scoped availability and recurrence-exception writes.
+- [ ] Add equivalent affected-row verification for leave-request draft/submit/withdraw/review transitions and physical-device checks for personal availability recurrence.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Personal availability cache continues to exclude other members' schedules and private leave details.
