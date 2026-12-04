@@ -57,6 +57,9 @@ jobs:
       - name: Apply Community workflow completion migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203004122_complete_community_workflows.sql
 
+      - name: Apply My Church contact soft-delete acknowledgement policy migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204061200_allow_leaders_to_read_inactive_church_contacts.sql
+
       - name: Revoke Community trigger function RPC execution
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203004147_revoke_community_trigger_rpc_execute.sql
 
