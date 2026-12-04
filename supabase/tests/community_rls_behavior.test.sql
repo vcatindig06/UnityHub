@@ -209,8 +209,8 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select lives_ok(
- $update public.church_profiles set short_description='Updated by admin'
-   where organization_id='10000000-0000-0000-0000-000000000001'$,
+ $$update public.church_profiles set short_description='Updated by admin'
+   where organization_id='10000000-0000-0000-0000-000000000001'$$,
  'administrator can update their church profile'
 );
 
