@@ -2,7 +2,7 @@
 
 UnityHub is a native Android application for worship-team coordination, song management, and service planning.
 
-The four core destinations are **Home**, **Worship**, **Studio**, and **Community**. Worship groups Songs & setlists with Services under one destination; Studio groups chord charts and shared files, with room for additional worship preparation tools.
+The four core destinations are **Home**, **Worship**, **Studio**, and **Community**. Worship groups Songs & setlists with Services under one destination; its centered add action changes between Song, Setlist, and Service based on the selected Worship section. Studio groups chord charts and shared files, with room for additional worship preparation tools.
 
 ## Development environment
 
