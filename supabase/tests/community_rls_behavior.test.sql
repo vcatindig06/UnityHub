@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(35);
 
 -- Deterministic fixtures are created by the migration owner before switching
 -- to the authenticated role, so the assertions exercise actual RLS policies.
@@ -33,6 +33,12 @@ values
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Admin leaders','busy',now(),now()+interval '1 hour','leaders'),
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Admin shared','available',now(),now()+interval '1 hour','organization'),
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','Member private','busy',now(),now()+interval '1 hour','private');
+
+insert into public.member_availability_exceptions
+ (organization_id,availability_block_id,user_id,exception_date,exception_type)
+select organization_id,id,user_id,current_date + 10,'skip'
+from public.member_availability_blocks
+where title='Admin private';
 
 insert into public.member_leave_requests
  (organization_id,user_id,starts_at,ends_at,reason,status)
@@ -78,8 +84,73 @@ select is((select count(*) from public.church_announcements),1::bigint,'member s
 select is((select count(*) from public.church_events),1::bigint,'member sees published organization events only');
 select is((select count(*) from public.church_event_rsvps),2::bigint,'published organization event RSVP summaries are visible to members');
 
+select is((select count(*) from public.member_availability_exceptions),0::bigint,
+ 'member cannot read another member''s private recurrence exceptions');
+
 select lives_ok(
- $$insert into public.member_availability_blocks(organization_id,user_id,status,starts_at,ends_at,visibility)
+ $insert into public.member_availability_exceptions
+   (organization_id,availability_block_id,user_id,exception_date,exception_type)
+   select organization_id,id,'00000000-0000-0000-0000-000000000002',current_date + 11,'skip'
+   from public.member_availability_blocks where title='Member private'$,
+ 'member can create a recurrence exception for their own availability series'
+);
+select is((select count(*) from public.member_availability_exceptions),1::bigint,
+ 'member can read their own recurrence exception');
+
+select throws_ok(
+ $insert into public.member_availability_exceptions
+   (organization_id,availability_block_id,user_id,exception_date,exception_type)
+   select organization_id,id,'00000000-0000-0000-0000-000000000002',current_date + 12,'skip'
+   from public.member_availability_blocks where title='Admin private'$,
+ '42501', null, 'member cannot attach an exception to another member''s series'
+);
+select throws_ok(
+ $insert into public.member_availability_exceptions
+   (organization_id,availability_block_id,user_id,exception_date,exception_type)
+   select organization_id,id,'00000000-0000-0000-0000-000000000001',current_date + 13,'skip'
+   from public.member_availability_blocks where title='Member private'$,
+ '42501', null, 'member cannot spoof another owner on their own availability series'
+);
+select throws_ok(
+ $insert into public.member_availability_exceptions
+   (organization_id,availability_block_id,user_id,exception_date,exception_type,
+    replacement_starts_at,replacement_ends_at)
+   select organization_id,id,'00000000-0000-0000-0000-000000000002',current_date + 14,'replace',
+          now()+interval '2 hours',now()+interval '1 hour'
+   from public.member_availability_blocks where title='Member private'$,
+ '23514', null, 'database rejects recurrence replacement ranges whose end is not after start'
+);
+select throws_ok(
+ $insert into public.member_availability_exceptions
+   (organization_id,availability_block_id,user_id,exception_date,exception_type)
+   select organization_id,id,'00000000-0000-0000-0000-000000000002',current_date + 11,'skip'
+   from public.member_availability_blocks where title='Member private'$,
+ '23505', null, 'a recurring availability series accepts only one exception per local date'
+);
+
+select lives_ok(
+ $update public.member_leave_requests set status='pending'
+   where user_id='00000000-0000-0000-0000-000000000002' and status='draft'$,
+ 'member can submit their own saved leave draft'
+);
+select lives_ok(
+ $update public.member_leave_requests set status='withdrawn'
+   where user_id='00000000-0000-0000-0000-000000000002'
+     and reason='' and status='pending'$,
+ 'member can withdraw their own submitted leave request'
+);
+select is(
+ (with changed as (
+   update public.member_leave_requests set notes='should not change'
+   where user_id='00000000-0000-0000-0000-000000000002' and reason='' and status='withdrawn'
+   returning 1
+ ) select count(*) from changed),
+ 0::bigint,
+ 'withdrawn leave requests cannot be edited by their owner'
+);
+
+select lives_ok(
+ $insert into public.member_availability_blocks(organization_id,user_id,status,starts_at,ends_at,visibility)
    values('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','available',now(),now()+interval '1 hour','private')$$,
  'member can create their own availability block'
 );
