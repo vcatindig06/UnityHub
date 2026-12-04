@@ -38,8 +38,9 @@ internal object AvailabilityCalendarProjection {
         return buildList {
             blocks.forEach { block ->
                 val blockZone = runCatching { ZoneId.of(block.timeZone) }.getOrDefault(fallbackZone)
-                val visibleStart = windowStart.atStartOfDay(blockZone).toInstant()
-                val visibleEnd = windowEndExclusive.atStartOfDay(blockZone).toInstant()
+                // Visible dates are device-local; recurrence weekdays/times remain block-local.
+                val visibleStart = windowStart.atStartOfDay(fallbackZone).toInstant()
+                val visibleEnd = windowEndExclusive.atStartOfDay(fallbackZone).toInstant()
                 val baseStart = runCatching { Instant.parse(block.startsAt) }.getOrNull()
                     ?: return@forEach
                 val baseEnd = runCatching { Instant.parse(block.endsAt) }.getOrNull()
