@@ -173,6 +173,31 @@ internal object TeamDirectoryRules {
                 .thenBy { it.memberId }
         )
     }
+
+    /**
+     * My Church uses a compact leadership/member group instead of the exact
+     * access-role filter shown in Team Management. Keep its grouping semantics
+     * while sharing the same searchable name, role, and ministry-position fields.
+     */
+    fun filterChurchMembers(
+        members: List<ServiceMemberOption>,
+        assignedPositionsByMember: Map<String, List<String>>,
+        searchQuery: String,
+        selectedGroup: String,
+        selectedPosition: String
+    ): List<ServiceMemberOption> =
+        filterMembers(
+            members = members,
+            assignedPositionsByMember = assignedPositionsByMember,
+            searchQuery = searchQuery,
+            selectedPosition = selectedPosition
+        ).filter { member ->
+            when (selectedGroup) {
+                "leaders" -> member.teamRole in setOf("admin", "worship_leader")
+                "members" -> member.teamRole !in setOf("admin", "worship_leader")
+                else -> true
+            }
+        }
 }
 
 class TeamManagementRepository(private val client: SupabaseClient) {
