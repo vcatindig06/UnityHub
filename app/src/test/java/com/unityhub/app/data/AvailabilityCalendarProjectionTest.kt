@@ -126,6 +126,77 @@ class AvailabilityCalendarProjectionTest {
         assertTrue(result.any { it.startsAt == "2026-12-07T09:00:00Z" })
     }
 
+    @Test
+    fun forRangeIncludesPreviousMonthRecurringOccurrencesThatOverlapWeekWindow() {
+        val weeklyMultiDay = block(
+            startsAt = "2026-11-30T09:00:00Z",
+            endsAt = "2026-12-02T09:00:00Z",
+            rule = "FREQ=WEEKLY;BYDAY=MO",
+            timeZone = "UTC"
+        )
+
+        val result = AvailabilityCalendarProjection.forRange(
+            blocks = listOf(weeklyMultiDay),
+            exceptions = emptyList(),
+            windowStart = java.time.LocalDate.of(2026, 12, 1),
+            windowEndExclusive = java.time.LocalDate.of(2026, 12, 8),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertEquals(
+            listOf("2026-11-30T09:00:00Z", "2026-12-07T09:00:00Z"),
+            result.map { it.startsAt }
+        )
+    }
+
+    @Test
+    fun forRangeAppliesExceptionsForOccurrencesBeginningBeforeVisibleWeek() {
+        val weeklyMultiDay = block(
+            startsAt = "2026-11-30T09:00:00Z",
+            endsAt = "2026-12-02T09:00:00Z",
+            rule = "FREQ=WEEKLY;BYDAY=MO",
+            timeZone = "UTC"
+        )
+        val skipPreviousMonthOccurrence = exception("2026-11-30", "skip")
+
+        val result = AvailabilityCalendarProjection.forRange(
+            blocks = listOf(weeklyMultiDay),
+            exceptions = listOf(skipPreviousMonthOccurrence),
+            windowStart = java.time.LocalDate.of(2026, 12, 1),
+            windowEndExclusive = java.time.LocalDate.of(2026, 12, 8),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertEquals(listOf("2026-12-07T09:00:00Z"), result.map { it.startsAt })
+    }
+
+    @Test
+    fun forRangeUsesExclusiveEndAndRejectsReversedWindows() {
+        val endsAtWindowStart = block(
+            startsAt = "2026-11-30T23:00:00Z",
+            endsAt = "2026-12-01T00:00:00Z",
+            rule = null,
+            timeZone = "UTC"
+        )
+        val result = AvailabilityCalendarProjection.forRange(
+            blocks = listOf(endsAtWindowStart),
+            exceptions = emptyList(),
+            windowStart = java.time.LocalDate.of(2026, 12, 1),
+            windowEndExclusive = java.time.LocalDate.of(2026, 12, 8),
+            fallbackZone = ZoneId.of("UTC")
+        )
+        val reversed = AvailabilityCalendarProjection.forRange(
+            blocks = listOf(endsAtWindowStart),
+            exceptions = emptyList(),
+            windowStart = java.time.LocalDate.of(2026, 12, 8),
+            windowEndExclusive = java.time.LocalDate.of(2026, 12, 1),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertTrue(result.isEmpty())
+        assertTrue(reversed.isEmpty())
+    }
+
     private fun block(
         startsAt: String,
         endsAt: String,
