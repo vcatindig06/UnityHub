@@ -165,6 +165,43 @@ class ChurchEventOccurrenceRulesTest {
     }
 
     @Test
+    fun ongoingMultiDayEventRemainsInUpcomingAndNotPast() {
+        val event = event(
+            startsAt = "2026-12-02T22:00:00+08:00",
+            endsAt = "2026-12-05T08:00:00+08:00"
+        )
+        val today = LocalDate.of(2026, 12, 4)
+
+        assertTrue(churchEventHasUpcomingOccurrence(event, today, manila))
+        assertFalse(churchEventIsPast(event, today, manila))
+    }
+
+    @Test
+    fun weeklySeriesWithEarlierOriginalStartRemainsUpcomingForNextOccurrence() {
+        val event = event(
+            startsAt = "2026-12-03T10:00:00+08:00",
+            endsAt = "2026-12-03T11:00:00+08:00",
+            recurrenceRule = "FREQ=WEEKLY;UNTIL=20261231"
+        )
+        val today = LocalDate.of(2026, 12, 4)
+
+        assertTrue(churchEventHasUpcomingOccurrence(event, today, manila))
+        assertFalse(churchEventIsPast(event, today, manila))
+    }
+
+    @Test
+    fun completedOneOffEventIsPastAfterItsExclusiveEnd() {
+        val event = event(
+            startsAt = "2026-12-03T09:00:00+08:00",
+            endsAt = "2026-12-03T10:00:00+08:00"
+        )
+        val today = LocalDate.of(2026, 12, 4)
+
+        assertFalse(churchEventHasUpcomingOccurrence(event, today, manila))
+        assertTrue(churchEventIsPast(event, today, manila))
+    }
+
+    @Test
     fun invalidIntervalsAndReversedWindowsAreIgnored() {
         val zeroLength = event(
             startsAt = "2026-12-03T10:00:00+08:00",
