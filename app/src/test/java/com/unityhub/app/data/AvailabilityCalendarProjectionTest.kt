@@ -191,6 +191,61 @@ class AvailabilityCalendarProjectionTest {
     }
 
     @Test
+    fun forRangeProjectsOldWeeklySeriesIntoTheCurrentVisibleWindow() {
+        val oldWeeklySeries = block(
+            startsAt = "2020-01-06T09:00:00Z",
+            endsAt = "2020-01-06T10:00:00Z",
+            rule = "FREQ=WEEKLY;BYDAY=MO",
+            timeZone = "UTC"
+        )
+
+        val result = AvailabilityCalendarProjection.forRange(
+            blocks = listOf(oldWeeklySeries),
+            exceptions = emptyList(),
+            windowStart = java.time.LocalDate.of(2026, 12, 1),
+            windowEndExclusive = java.time.LocalDate.of(2026, 12, 15),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertEquals(
+            listOf("2026-12-07T09:00:00Z", "2026-12-14T09:00:00Z"),
+            result.map { it.startsAt }
+        )
+    }
+
+    @Test
+    fun forRangePreservesCountForOldWeeklySeries() {
+        val stillActive = block(
+            startsAt = "2020-01-06T09:00:00Z",
+            endsAt = "2020-01-06T10:00:00Z",
+            rule = "FREQ=WEEKLY;BYDAY=MO;COUNT=400",
+            timeZone = "UTC"
+        )
+        val expired = stillActive.copy(recurrenceRule = "FREQ=WEEKLY;BYDAY=MO;COUNT=3")
+
+        val activeResult = AvailabilityCalendarProjection.forRange(
+            blocks = listOf(stillActive),
+            exceptions = emptyList(),
+            windowStart = java.time.LocalDate.of(2026, 12, 1),
+            windowEndExclusive = java.time.LocalDate.of(2026, 12, 15),
+            fallbackZone = ZoneId.of("UTC")
+        )
+        val expiredResult = AvailabilityCalendarProjection.forRange(
+            blocks = listOf(expired),
+            exceptions = emptyList(),
+            windowStart = java.time.LocalDate.of(2026, 12, 1),
+            windowEndExclusive = java.time.LocalDate.of(2026, 12, 15),
+            fallbackZone = ZoneId.of("UTC")
+        )
+
+        assertEquals(
+            listOf("2026-12-07T09:00:00Z", "2026-12-14T09:00:00Z"),
+            activeResult.map { it.startsAt }
+        )
+        assertTrue(expiredResult.isEmpty())
+    }
+
+    @Test
     fun forRangeUsesExclusiveEndAndRejectsReversedWindows() {
         val endsAtWindowStart = block(
             startsAt = "2026-11-30T23:00:00Z",
