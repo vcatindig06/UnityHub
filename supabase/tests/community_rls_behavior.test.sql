@@ -214,15 +214,15 @@ select lives_ok(
  'administrator can update their church profile'
 );
 
+with changed as (
+ update public.church_contacts
+    set is_active=false
+  where organization_id='10000000-0000-0000-0000-000000000001'
+    and contact_value='office@example.test'
+  returning id
+)
 select is(
- (with changed as (
-    update public.church_contacts
-       set is_active=false
-     where organization_id='10000000-0000-0000-0000-000000000001'
-       and contact_value='office@example.test'
-    returning id
-  )
-  select count(*) from changed),
+ (select count(*) from changed),
  1::bigint,
  'leader can acknowledge a returned row when deactivating an organization contact'
 );
