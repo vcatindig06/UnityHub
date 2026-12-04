@@ -14,6 +14,8 @@ import java.time.ZoneId
  * that window, including occurrences which start before the first visible day.
  */
 internal object AvailabilityCalendarProjection {
+    private val MAX_RECURRENCE_LOOKBACK = Duration.ofDays(740)
+
     fun forMonth(
         blocks: Collection<MemberAvailabilityBlockDto>,
         exceptions: Collection<MemberAvailabilityExceptionDto>,
@@ -53,11 +55,14 @@ internal object AvailabilityCalendarProjection {
                     listOf(baseStart to baseEnd)
                 } else {
                     // Include any earlier occurrence whose original duration
-                    // overlaps the first visible instant. The recurrence engine
-                    // accounts for earlier COUNT instances without scanning all
-                    // dates from DTSTART, so old series remain bounded and valid.
+                    // overlaps the first visible instant. The bounded lookback
+                    // is longer than the maximum supported weekly interval;
+                    // the recurrence engine counts earlier instances exactly
+                    // so COUNT remains valid without replaying years of dates.
+                    val recurrenceLookback = Duration.between(baseStart, baseEnd)
+                        .coerceAtMost(MAX_RECURRENCE_LOOKBACK)
                     val recurrenceWindowStart = runCatching {
-                        visibleStart.minus(Duration.between(baseStart, baseEnd))
+                        visibleStart.minus(recurrenceLookback)
                     }.getOrDefault(baseStart)
                     AvailabilityRecurrenceRules.occurrences(
                         startsAt = block.startsAt,
