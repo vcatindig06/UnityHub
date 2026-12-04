@@ -104,11 +104,9 @@ private data class AppDestination(
 )
 
 private const val HOME_TAB_INDEX = 0
-private const val SONGS_TAB_INDEX = 1
+private const val WORSHIP_TAB_INDEX = 1
 private const val STUDIO_TAB_INDEX = 2
 private const val COMMUNITY_TAB_INDEX = 3
-// Services are a sub-destination inside Worship, not a fifth bottom-navigation item.
-private const val SERVICES_TAB_INDEX = 4
 
 private val destinations = listOf(
     AppDestination("Home", Icons.Default.Home),
@@ -906,8 +904,8 @@ private fun WorkspaceDashboard(
     )
     val screenStateKey = WorkspaceScreenStateRules.stateKey(
         screenStateScopeKey,
-        if (selectedTab == SONGS_TAB_INDEX || selectedTab == SERVICES_TAB_INDEX) {
-            "$screenDestination-worship-$selectedTab"
+        if (selectedTab == WORSHIP_TAB_INDEX) {
+            "$screenDestination-worship-$worshipSection"
         } else screenDestination
     )
 
@@ -935,6 +933,14 @@ private fun WorkspaceDashboard(
         tabHistory = AppBackNavigationRules.recordTabChange(tabHistory, selectedTab, destination)
         selectedTab = destination
         showCommunityHub = destination == COMMUNITY_TAB_INDEX
+        if (destination == WORSHIP_TAB_INDEX) worshipSection = "songs"
+    }
+
+    fun navigateToServices() {
+        tabHistory = AppBackNavigationRules.recordTabChange(tabHistory, selectedTab, WORSHIP_TAB_INDEX)
+        selectedTab = WORSHIP_TAB_INDEX
+        worshipSection = "services"
+        showCommunityHub = false
     }
 
     fun openStudioFiles() {
@@ -1039,12 +1045,12 @@ private fun WorkspaceDashboard(
             !navigation.rehearsalId.isNullOrBlank() -> {
                 requestedRehearsalId = navigation.rehearsalId
                 rehearsalNavigationRequestId = navigation.notificationId ?: navigation.rehearsalId
-                navigateToTab(SERVICES_TAB_INDEX)
+                navigateToTab(WORSHIP_TAB_INDEX)
             }
             !navigation.servicePlanId.isNullOrBlank() -> {
                 requestedServicePlanId = navigation.servicePlanId
                 serviceNavigationRequestId = navigation.notificationId ?: navigation.servicePlanId
-                navigateToTab(SERVICES_TAB_INDEX)
+                navigateToTab(WORSHIP_TAB_INDEX)
             }
             !navigation.eventId.isNullOrBlank() -> {
                 if (navigation.organizationId == organization.id) {
@@ -1133,7 +1139,7 @@ private fun WorkspaceDashboard(
                             showTeamChat -> "Team Chat"
                             showSharedFiles -> "Shared files"
                             showCommunityHub -> "Community"
-                            selectedTab == SONGS_TAB_INDEX || selectedTab == SERVICES_TAB_INDEX -> "Worship"
+                            selectedTab == WORSHIP_TAB_INDEX || selectedTab == WORSHIP_TAB_INDEX -> "Worship"
                             selectedTab == STUDIO_TAB_INDEX -> "Studio"
                             else -> "Home"
                         },
@@ -1184,12 +1190,13 @@ private fun WorkspaceDashboard(
                 WorkspaceBottomNavigationBar(
                     selectedTab = selectedTab,
                     onTabSelected = ::navigateToTab,
+                    setlistAction = selectedTab == WORSHIP_TAB_INDEX && worshipSection == "songs",
                     onPrimaryAction = {
-                        if (selectedTab == SONGS_TAB_INDEX) {
+                        if (selectedTab == WORSHIP_TAB_INDEX && worshipSection == "songs") {
                             createSetlistRequestId += 1
                         } else {
                             songEditorRequestId += 1
-                            navigateToTab(SONGS_TAB_INDEX)
+                            navigateToTab(WORSHIP_TAB_INDEX)
                         }
                     }
                 )
@@ -1227,7 +1234,7 @@ private fun WorkspaceDashboard(
                         serviceNavigationRequestId = notification.id
                         requestedRehearsalId = null
                         rehearsalNavigationRequestId = null
-                        navigateToTab(SERVICES_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     }
                 },
                 onOpenRehearsal = { notification ->
@@ -1238,7 +1245,7 @@ private fun WorkspaceDashboard(
                         rehearsalNavigationRequestId = notification.id
                         requestedServicePlanId = null
                         serviceNavigationRequestId = null
-                        navigateToTab(SERVICES_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     }
                 },
                 onOpenTeamChat = { notification ->
@@ -1340,7 +1347,7 @@ private fun WorkspaceDashboard(
                 },
                 onOpenServices = {
                     communityFeature = null
-                    navigateToTab(SERVICES_TAB_INDEX)
+                    navigateToTab(WORSHIP_TAB_INDEX)
                 },
                 onOpenEvents = { communityFeature = "events" },
                 onOpenFiles = {
@@ -1400,13 +1407,13 @@ private fun WorkspaceDashboard(
                 },
                 onOpenServices = {
                     showCommunityHub = false
-                    navigateToTab(SERVICES_TAB_INDEX)
+                    navigateToTab(WORSHIP_TAB_INDEX)
                 },
                 onOpenServicePlan = { planId ->
                     showCommunityHub = false
                     requestedServicePlanId = planId
                     serviceNavigationRequestId = null
-                    navigateToTab(SERVICES_TAB_INDEX)
+                    navigateToTab(WORSHIP_TAB_INDEX)
                 },
                 onOpenMyChurch = {
                     communityFeature = "church"
@@ -1429,23 +1436,23 @@ private fun WorkspaceDashboard(
                     role = workspace.role,
                     memberCount = workspace.members.size,
                     pendingCount = workspace.pendingRequests.size,
-                    onOpenSongs = { navigateToTab(SONGS_TAB_INDEX) },
+                    onOpenSongs = { navigateToTab(WORSHIP_TAB_INDEX) },
                     onOpenServices = {
                         requestedServicePlanId = null
                         serviceNavigationRequestId = null
-                        navigateToTab(SERVICES_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     },
                     onOpenServicePlan = { planId ->
                         requestedServicePlanId = planId
                         serviceNavigationRequestId = "dashboard-$planId"
-                        navigateToTab(SERVICES_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     },
                     onOpenRehearsal = { rehearsalId ->
                         requestedRehearsalId = rehearsalId
                         rehearsalNavigationRequestId = "dashboard-$rehearsalId"
                         requestedServicePlanId = null
                         serviceNavigationRequestId = null
-                        navigateToTab(SERVICES_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     },
                     onRefreshWorkspace = onRefresh,
                     onOpenTeam = {
@@ -1458,11 +1465,11 @@ private fun WorkspaceDashboard(
                     },
                     onAddSong = {
                         songEditorRequestId += 1
-                        navigateToTab(SONGS_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     },
                     onCreateSetlist = {
                         createSetlistRequestId += 1
-                        navigateToTab(SONGS_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     },
                     modifier = Modifier.padding(innerPadding)
                 )
@@ -1473,53 +1480,75 @@ private fun WorkspaceDashboard(
                     openFilesRequestId = studioFilesRequestId,
                     modifier = Modifier.padding(innerPadding)
                 )
-                SONGS_TAB_INDEX -> SongLibraryScreen(
-                    organizationId = organization.id,
-                    userId = userId,
-                    role = workspace.role,
-                    openSongEditorRequestId = songEditorRequestId,
-                    onSongEditorRequestHandled = { songEditorRequestId = 0 },
-                    openCreateSetlistRequestId = createSetlistRequestId,
-                    onCreateSetlistRequestHandled = { createSetlistRequestId = 0 },
-                    modifier = Modifier.padding(innerPadding)
-                )
-                SERVICES_TAB_INDEX -> ServicePlanningScreen(
-                    organizationId = organization.id,
-                    userId = userId,
-                    role = workspace.role,
-                    openServicePlanId = requestedServicePlanId,
-                    openServicePlanRequestId = serviceNavigationRequestId,
-                    onOpenServicePlanHandled = {
-                        requestedServicePlanId = null
-                        serviceNavigationRequestId = null
-                    },
-                    openRehearsalId = requestedRehearsalId,
-                    openRehearsalRequestId = rehearsalNavigationRequestId,
-                    onOpenRehearsalHandled = {
-                        requestedRehearsalId = null
-                        rehearsalNavigationRequestId = null
-                    },
-                    modifier = Modifier.padding(innerPadding)
-                )
+                WORSHIP_TAB_INDEX -> Column(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = worshipSection == "songs",
+                            onClick = { worshipSection = "songs" },
+                            label = { Text("Songs & setlists") }
+                        )
+                        FilterChip(
+                            selected = worshipSection == "services",
+                            onClick = { worshipSection = "services" },
+                            label = { Text("Services") }
+                        )
+                    }
+                    if (worshipSection == "services") {
+                        ServicePlanningScreen(
+                            organizationId = organization.id,
+                            userId = userId,
+                            role = workspace.role,
+                            openServicePlanId = requestedServicePlanId,
+                            openServicePlanRequestId = serviceNavigationRequestId,
+                            onOpenServicePlanHandled = {
+                                requestedServicePlanId = null
+                                serviceNavigationRequestId = null
+                            },
+                            openRehearsalId = requestedRehearsalId,
+                            openRehearsalRequestId = rehearsalNavigationRequestId,
+                            onOpenRehearsalHandled = {
+                                requestedRehearsalId = null
+                                rehearsalNavigationRequestId = null
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        SongLibraryScreen(
+                            organizationId = organization.id,
+                            userId = userId,
+                            role = workspace.role,
+                            openSongEditorRequestId = songEditorRequestId,
+                            onSongEditorRequestHandled = { songEditorRequestId = 0 },
+                            openCreateSetlistRequestId = createSetlistRequestId,
+                            onCreateSetlistRequestHandled = { createSetlistRequestId = 0 },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
                 else -> HomeDashboardScreen(
                     organizationId = organization.id,
                     userId = userId,
                     role = workspace.role,
                     memberCount = workspace.members.size,
                     pendingCount = workspace.pendingRequests.size,
-                    onOpenSongs = { navigateToTab(SONGS_TAB_INDEX) },
-                    onOpenServices = { navigateToTab(SERVICES_TAB_INDEX) },
+                    onOpenSongs = { navigateToTab(WORSHIP_TAB_INDEX) },
+                    onOpenServices = { navigateToServices() },
                     onOpenServicePlan = { planId ->
                         requestedServicePlanId = planId
                         serviceNavigationRequestId = "dashboard-$planId"
-                        navigateToTab(SERVICES_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     },
                     onOpenRehearsal = { rehearsalId ->
                         requestedRehearsalId = rehearsalId
                         rehearsalNavigationRequestId = "dashboard-$rehearsalId"
                         requestedServicePlanId = null
                         serviceNavigationRequestId = null
-                        navigateToTab(SERVICES_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     },
                     onRefreshWorkspace = onRefresh,
                     onOpenTeam = {
@@ -1528,11 +1557,11 @@ private fun WorkspaceDashboard(
                     },
                     onAddSong = {
                         songEditorRequestId += 1
-                        navigateToTab(SONGS_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     },
                     onCreateSetlist = {
                         createSetlistRequestId += 1
-                        navigateToTab(SONGS_TAB_INDEX)
+                        navigateToTab(WORSHIP_TAB_INDEX)
                     },
                     modifier = Modifier.padding(innerPadding)
                 )
@@ -1546,6 +1575,7 @@ internal fun WorkspaceBottomNavigationBar(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     onPrimaryAction: () -> Unit,
+    setlistAction: Boolean = selectedTab == WORSHIP_TAB_INDEX,
     modifier: Modifier = Modifier
 ) {
     NavigationBar(
@@ -1568,8 +1598,8 @@ internal fun WorkspaceBottomNavigationBar(
             )
         )
         NavigationBarItem(
-            selected = selectedTab == SONGS_TAB_INDEX || selectedTab == SERVICES_TAB_INDEX,
-            onClick = { onTabSelected(SONGS_TAB_INDEX) },
+            selected = selectedTab == WORSHIP_TAB_INDEX,
+            onClick = { onTabSelected(WORSHIP_TAB_INDEX) },
             icon = { Icon(destinations[1].icon, contentDescription = null) },
             label = { Text(destinations[1].label) },
             alwaysShowLabel = true,
@@ -1586,7 +1616,6 @@ internal fun WorkspaceBottomNavigationBar(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.Center
         ) {
-            val setlistAction = selectedTab == SONGS_TAB_INDEX
             FloatingActionButton(
                 onClick = onPrimaryAction,
                 modifier = Modifier.size(72.dp),
