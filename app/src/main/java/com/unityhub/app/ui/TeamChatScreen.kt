@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Reply
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -2092,6 +2093,7 @@ private fun TeamChatMessageBubble(
     onSeekVoice: (Float) -> Unit
 ) {
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
+    val context = LocalContext.current
     var showQuickReactionTray by remember(message.id) { mutableStateOf(false) }
     var swipeOffsetPx by remember(message.id) { mutableFloatStateOf(0f) }
     val animatedSwipeOffset by animateFloatAsState(
@@ -2402,6 +2404,19 @@ private fun TeamChatMessageBubble(
                         leadingIcon = { Icon(Icons.Default.Reply, contentDescription = null) },
                         text = { Text("Reply") },
                         onClick = { menuExpanded = false; onReply() }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                        text = { Text("Copy") },
+                        onClick = {
+                            menuExpanded = false
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as? android.content.ClipboardManager
+                            clipboard?.setPrimaryClip(
+                                android.content.ClipData.newPlainText("Message", message.content)
+                            )
+                        },
+                        enabled = message.content.isNotBlank()
                     )
                     DropdownMenuItem(
                         leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) },
