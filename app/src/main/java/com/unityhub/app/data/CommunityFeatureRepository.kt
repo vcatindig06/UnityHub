@@ -339,6 +339,120 @@ class CommunityFeatureRepository(
         },
         cacheInvalidator = mutationCacheInvalidator
     )
+    private val leaveRequestMutations = LeaveRequestMutationCoordinator(
+        gateway = object : LeaveRequestMutationGateway {
+            override suspend fun createDraft(mutation: LeaveRequestDraftMutation) {
+                val created = client.from("member_leave_requests").insert(
+                    NewLeaveRequest(
+                        mutation.organizationId, mutation.userId, mutation.leaveType,
+                        mutation.startsAt, mutation.endsAt, mutation.allDay, mutation.timeZone,
+                        mutation.reason.trim(), mutation.notes.trim(), mutation.handoffNotes.trim(),
+                        mutation.status, mutation.partialStartTime, mutation.partialEndTime,
+                        mutation.affectedCommitmentIds.distinct()
+                    )
+                ) { select() }.decodeList<MemberLeaveRequestDto>()
+                require(created.isNotEmpty()) { "The leave request was not created." }
+            }
+
+            override suspend fun updateDraft(mutation: LeaveRequestDraftMutation) {
+                val updated = client.from("member_leave_requests").update({
+                    set("leave_type", mutation.leaveType)
+                    set("starts_at", mutation.startsAt)
+                    set("ends_at", mutation.endsAt)
+                    set("is_all_day", mutation.allDay)
+                    set("time_zone", mutation.timeZone)
+                    set("reason", mutation.reason.trim())
+                    set("notes", mutation.notes.trim())
+                    set("handoff_notes", mutation.handoffNotes.trim())
+                    set("partial_start_time", mutation.partialStartTime)
+                    set("partial_end_time", mutation.partialEndTime)
+                    set("affected_commitment_ids", mutation.affectedCommitmentIds.distinct())
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.requestId!!)
+                        eq("organization_id", mutation.organizationId)
+                        eq("user_id", mutation.userId)
+                        eq("status", "draft")
+                    }
+                }.decodeList<MemberLeaveRequestDto>()
+                require(updated.isNotEmpty()) {
+                    "This draft no longer exists or you do not have permission to edit it."
+                }
+            }
+
+            override suspend fun submit(organizationId: String, requestId: String, userId: String) {
+                val updated = client.from("member_leave_requests").update({
+                    set("status", "pending")
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", requestId)
+                        eq("organization_id", organizationId)
+                        eq("user_id", userId)
+                        eq("status", "draft")
+                    }
+                }.decodeList<MemberLeaveRequestDto>()
+                require(updated.isNotEmpty()) { "Only an existing draft can be submitted." }
+            }
+
+            override suspend fun deleteDraft(organizationId: String, requestId: String, userId: String) {
+                val deleted = client.from("member_leave_requests").delete {
+                    select()
+                    filter {
+                        eq("id", requestId)
+                        eq("organization_id", organizationId)
+                        eq("user_id", userId)
+                        eq("status", "draft")
+                    }
+                }.decodeList<MemberLeaveRequestDto>()
+                require(deleted.isNotEmpty()) { "Only an existing draft can be deleted." }
+            }
+
+            override suspend fun withdraw(organizationId: String, requestId: String, userId: String) {
+                val updated = client.from("member_leave_requests").update({
+                    set("status", "withdrawn")
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", requestId)
+                        eq("organization_id", organizationId)
+                        eq("user_id", userId)
+                        eq("status", "pending")
+                    }
+                }.decodeList<MemberLeaveRequestDto>()
+                require(updated.isNotEmpty()) { "Only a pending request can be withdrawn." }
+            }
+
+            override suspend fun review(
+                organizationId: String, requestId: String, reviewerId: String,
+                status: String, reviewerNote: String
+            ) {
+                val updated = client.from("member_leave_requests").update({
+                    set("status", status)
+                    set("reviewer_id", reviewerId)
+                    set("reviewer_note", reviewerNote)
+                    set("reviewed_at", Instant.now().toString())
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", requestId)
+                        eq("organization_id", organizationId)
+                        eq("status", "pending")
+                    }
+                }.decodeList<MemberLeaveRequestDto>()
+                require(updated.isNotEmpty()) { "This request is no longer pending or cannot be reviewed." }
+            }
+        },
+        invalidateOwnerSnapshot = { userId, organizationId ->
+            mutationCacheInvalidator.availabilityChanged(userId, organizationId)
+        }
+    )
+
     suspend fun loadChurchProfile(organizationId: String): ChurchProfileDto? {
         require(organizationId.isNotBlank())
         return client.from("church_profiles").select {
@@ -738,40 +852,18 @@ class CommunityFeatureRepository(
     }
 
     suspend fun createLeaveRequest(
-        organizationId: String,
-        userId: String,
-        leaveType: String,
-        startsAt: String,
-        endsAt: String,
-        allDay: Boolean,
-        timeZone: String,
-        reason: String,
-        notes: String,
-        handoffNotes: String,
-        partialStartTime: String? = null,
-        partialEndTime: String? = null,
-        affectedCommitmentIds: List<String> = emptyList(),
-        status: String = "pending"
+        organizationId: String, userId: String, leaveType: String, startsAt: String, endsAt: String,
+        allDay: Boolean, timeZone: String, reason: String, notes: String, handoffNotes: String,
+        partialStartTime: String? = null, partialEndTime: String? = null,
+        affectedCommitmentIds: List<String> = emptyList(), status: String = "pending"
     ) {
-        require(status in setOf("draft", "pending"))
-        require(leaveType in setOf("personal", "sick", "family", "travel", "emergency", "other"))
-        require((partialStartTime == null) == (partialEndTime == null))
-        if (partialStartTime != null && partialEndTime != null) {
-            require(java.time.LocalTime.parse(partialEndTime).isAfter(java.time.LocalTime.parse(partialStartTime)))
-        }
-        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
-            "Enter valid start and end dates. The end must be after the start."
-        }
-        require(reason.trim().length <= 1_000)
-        require(status == "draft" || reason.trim().isNotEmpty()) {
-            "Enter a reason so your leader can review the request."
-        }
-        require(notes.length <= 2_000 && handoffNotes.length <= 1_000)
-        client.from("member_leave_requests").insert(
-            NewLeaveRequest(
-                organizationId, userId, leaveType, startsAt, endsAt, allDay,
-                timeZone, reason.trim(), notes.trim(), handoffNotes.trim(),
-                status, partialStartTime, partialEndTime, affectedCommitmentIds.distinct()
+        leaveRequestMutations.createDraft(
+            LeaveRequestDraftMutation(
+                organizationId, userId, leaveType = leaveType, startsAt = startsAt, endsAt = endsAt,
+                allDay = allDay, timeZone = timeZone, reason = reason, notes = notes,
+                handoffNotes = handoffNotes, partialStartTime = partialStartTime,
+                partialEndTime = partialEndTime, affectedCommitmentIds = affectedCommitmentIds,
+                status = status
             )
         )
     }
@@ -786,112 +878,32 @@ class CommunityFeatureRepository(
             .sortedByDescending { it.createdAt }
 
     suspend fun updateLeaveDraft(
-        organizationId: String,
-        requestId: String,
-        userId: String,
-        leaveType: String,
-        startsAt: String,
-        endsAt: String,
-        allDay: Boolean,
-        timeZone: String,
-        reason: String,
-        notes: String,
-        handoffNotes: String,
-        partialStartTime: String? = null,
-        partialEndTime: String? = null,
-        affectedCommitmentIds: List<String> = emptyList()
+        organizationId: String, requestId: String, userId: String, leaveType: String,
+        startsAt: String, endsAt: String, allDay: Boolean, timeZone: String, reason: String,
+        notes: String, handoffNotes: String, partialStartTime: String? = null,
+        partialEndTime: String? = null, affectedCommitmentIds: List<String> = emptyList()
     ) {
-        require(leaveType in setOf("personal", "sick", "family", "travel", "emergency", "other"))
-        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt))
-        require((partialStartTime == null) == (partialEndTime == null))
-        if (partialStartTime != null && partialEndTime != null) {
-            require(java.time.LocalTime.parse(partialEndTime).isAfter(java.time.LocalTime.parse(partialStartTime)))
-        }
-        require(reason.length <= 1_000 && notes.length <= 2_000 && handoffNotes.length <= 1_000)
-        client.from("member_leave_requests").update({
-            set("leave_type", leaveType)
-            set("starts_at", startsAt)
-            set("ends_at", endsAt)
-            set("is_all_day", allDay)
-            set("time_zone", timeZone)
-            set("reason", reason.trim())
-            set("notes", notes.trim())
-            set("handoff_notes", handoffNotes.trim())
-            set("partial_start_time", partialStartTime)
-            set("partial_end_time", partialEndTime)
-            set("affected_commitment_ids", affectedCommitmentIds.distinct())
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter {
-                eq("id", requestId)
-                eq("organization_id", organizationId)
-                eq("user_id", userId)
-                eq("status", "draft")
-            }
-        }
+        leaveRequestMutations.updateDraft(
+            LeaveRequestDraftMutation(
+                organizationId, userId, requestId, leaveType, startsAt, endsAt, allDay, timeZone,
+                reason, notes, handoffNotes, partialStartTime, partialEndTime, affectedCommitmentIds
+            )
+        )
     }
 
-    suspend fun submitLeaveDraft(organizationId: String, requestId: String, userId: String) {
-        client.from("member_leave_requests").update({
-            set("status", "pending")
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter {
-                eq("id", requestId)
-                eq("organization_id", organizationId)
-                eq("user_id", userId)
-                eq("status", "draft")
-            }
-        }
-    }
+    suspend fun submitLeaveDraft(organizationId: String, requestId: String, userId: String) =
+        leaveRequestMutations.submit(organizationId, requestId, userId)
 
-    suspend fun deleteLeaveDraft(organizationId: String, requestId: String, userId: String) {
-        client.from("member_leave_requests").delete {
-            filter {
-                eq("id", requestId)
-                eq("organization_id", organizationId)
-                eq("user_id", userId)
-                eq("status", "draft")
-            }
-        }
-    }
+    suspend fun deleteLeaveDraft(organizationId: String, requestId: String, userId: String) =
+        leaveRequestMutations.deleteDraft(organizationId, requestId, userId)
 
-    suspend fun withdrawLeaveRequest(organizationId: String, requestId: String, userId: String) {
-        client.from("member_leave_requests").update({
-            set("status", "withdrawn")
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter {
-                eq("id", requestId)
-                eq("organization_id", organizationId)
-                eq("user_id", userId)
-                eq("status", "pending")
-            }
-        }
-    }
+    suspend fun withdrawLeaveRequest(organizationId: String, requestId: String, userId: String) =
+        leaveRequestMutations.withdraw(organizationId, requestId, userId)
 
     suspend fun reviewLeaveRequest(
-        organizationId: String,
-        requestId: String,
-        reviewerId: String,
-        status: String,
-        reviewerNote: String
-    ) {
-        require(status in setOf("approved", "declined", "cancelled"))
-        require(reviewerNote.length <= 1_000)
-        client.from("member_leave_requests").update({
-            set("status", status)
-            set("reviewer_id", reviewerId)
-            set("reviewer_note", reviewerNote.trim())
-            set("reviewed_at", Instant.now().toString())
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter {
-                eq("id", requestId)
-                eq("organization_id", organizationId)
-            }
-        }
-    }
+        organizationId: String, requestId: String, reviewerId: String, status: String, reviewerNote: String
+    ) = leaveRequestMutations.review(organizationId, requestId, reviewerId, status, reviewerNote)
+
 
     suspend fun loadMyEventRsvps(organizationId: String, userId: String): List<ChurchEventRsvpDto> =
         client.from("church_event_rsvps").select {
