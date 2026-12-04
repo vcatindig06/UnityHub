@@ -339,6 +339,74 @@ class CommunityFeatureRepository(
         },
         cacheInvalidator = mutationCacheInvalidator
     )
+    private val availabilityMutationCoordinator = CommunityAvailabilityMutationCoordinator(
+        gateway = object : CommunityAvailabilityMutationGateway {
+            override suspend fun createBlock(mutation: AvailabilityBlockMutation) {
+                client.from("member_availability_blocks").insert(
+                    NewAvailabilityBlock(
+                        mutation.organizationId, mutation.userId, mutation.title.trim(),
+                        mutation.status, mutation.startsAt, mutation.endsAt, mutation.allDay,
+                        mutation.timeZone, mutation.visibility,
+                        mutation.recurrenceRule?.takeIf(String::isNotBlank)
+                    )
+                )
+            }
+
+            override suspend fun updateBlock(mutation: AvailabilityBlockMutation) {
+                val updated = client.from("member_availability_blocks").update({
+                    set("title", mutation.title.trim().take(120))
+                    set("status", mutation.status)
+                    set("starts_at", mutation.startsAt)
+                    set("ends_at", mutation.endsAt)
+                    set("is_all_day", mutation.allDay)
+                    set("time_zone", mutation.timeZone)
+                    set("visibility", mutation.visibility)
+                    set("recurrence_rule", mutation.recurrenceRule?.takeIf(String::isNotBlank))
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.blockId!!)
+                        eq("organization_id", mutation.organizationId)
+                        eq("user_id", mutation.userId)
+                    }
+                }.decodeList<MemberAvailabilityBlockDto>()
+                require(updated.isNotEmpty()) {
+                    "That availability block no longer exists or you do not have permission to update it."
+                }
+            }
+
+            override suspend fun deleteBlock(organizationId: String, blockId: String, userId: String) {
+                val deleted = client.from("member_availability_blocks").delete {
+                    select()
+                    filter {
+                        eq("id", blockId)
+                        eq("organization_id", organizationId)
+                        eq("user_id", userId)
+                    }
+                }.decodeList<MemberAvailabilityBlockDto>()
+                require(deleted.isNotEmpty()) {
+                    "That availability block no longer exists or you do not have permission to delete it."
+                }
+            }
+
+            override suspend fun saveException(mutation: AvailabilityExceptionMutation) {
+                client.from("member_availability_exceptions").insert(mapOf(
+                    "organization_id" to mutation.organizationId,
+                    "availability_block_id" to mutation.blockId,
+                    "user_id" to mutation.userId,
+                    "exception_date" to mutation.exceptionDate,
+                    "exception_type" to mutation.exceptionType,
+                    "replacement_starts_at" to mutation.replacementStartsAt,
+                    "replacement_ends_at" to mutation.replacementEndsAt,
+                    "note" to mutation.note.trim().take(240)
+                ))
+            }
+        },
+        invalidateAvailability = { userId, organizationId ->
+            mutationCacheInvalidator.availabilityChanged(userId, organizationId)
+        }
+    )
     suspend fun loadChurchProfile(organizationId: String): ChurchProfileDto? {
         require(organizationId.isNotBlank())
         return client.from("church_profiles").select {
@@ -637,19 +705,13 @@ class CommunityFeatureRepository(
         visibility: String,
         recurrenceRule: String? = null
     ) {
-        require(status in setOf("available", "busy", "unavailable", "tentative"))
-        require(visibility in setOf("private", "leaders", "organization"))
-        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
-            "Enter valid start and end times. The end must be after the start."
-        }
-        require(title.trim().length <= 120)
-        client.from("member_availability_blocks").insert(
-            NewAvailabilityBlock(
-                organizationId, userId, title.trim(), status, startsAt, endsAt,
-                allDay, timeZone, visibility, recurrenceRule?.takeIf(String::isNotBlank)
+        availabilityMutationCoordinator.createBlock(
+            AvailabilityBlockMutation(
+                organizationId, userId, title = title, status = status, startsAt = startsAt,
+                endsAt = endsAt, allDay = allDay, timeZone = timeZone, visibility = visibility,
+                recurrenceRule = recurrenceRule
             )
         )
-        mutationCacheInvalidator.availabilityChanged(userId, organizationId)
     }
 
     suspend fun updateAvailabilityBlock(
@@ -665,23 +727,12 @@ class CommunityFeatureRepository(
         visibility: String,
         recurrenceRule: String?
     ) {
-        require(status in setOf("available", "busy", "unavailable", "tentative"))
-        require(visibility in setOf("private", "leaders", "organization"))
-        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt))
-        client.from("member_availability_blocks").update({
-            set("title", title.trim().take(120))
-            set("status", status)
-            set("starts_at", startsAt)
-            set("ends_at", endsAt)
-            set("is_all_day", allDay)
-            set("time_zone", timeZone)
-            set("visibility", visibility)
-            set("recurrence_rule", recurrenceRule?.takeIf(String::isNotBlank))
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter { eq("id", blockId); eq("organization_id", organizationId); eq("user_id", userId) }
-        }
-        mutationCacheInvalidator.availabilityChanged(userId, organizationId)
+        availabilityMutationCoordinator.updateBlock(
+            AvailabilityBlockMutation(
+                organizationId, userId, blockId, title, status, startsAt, endsAt,
+                allDay, timeZone, visibility, recurrenceRule
+            )
+        )
     }
 
     suspend fun saveAvailabilityException(
@@ -694,22 +745,12 @@ class CommunityFeatureRepository(
         replacementEndsAt: String? = null,
         note: String = ""
     ) {
-        require(exceptionType in setOf("skip", "replace"))
-        if (exceptionType == "replace") {
-            require(replacementStartsAt != null && replacementEndsAt != null &&
-                CommunityCalendarRules.isValidInstantRange(replacementStartsAt, replacementEndsAt))
-        }
-        client.from("member_availability_exceptions").insert(mapOf(
-            "organization_id" to organizationId,
-            "availability_block_id" to blockId,
-            "user_id" to userId,
-            "exception_date" to exceptionDate,
-            "exception_type" to exceptionType,
-            "replacement_starts_at" to replacementStartsAt,
-            "replacement_ends_at" to replacementEndsAt,
-            "note" to note.trim().take(240)
-        ))
-        mutationCacheInvalidator.availabilityChanged(userId, organizationId)
+        availabilityMutationCoordinator.saveException(
+            AvailabilityExceptionMutation(
+                organizationId, userId, blockId, exceptionDate, exceptionType,
+                replacementStartsAt, replacementEndsAt, note
+            )
+        )
     }
 
     suspend fun loadAvailabilityExceptions(
@@ -727,14 +768,7 @@ class CommunityFeatureRepository(
         }.decodeList<MemberAvailabilityExceptionDto>()
 
     suspend fun deleteAvailabilityBlock(organizationId: String, blockId: String, userId: String) {
-        client.from("member_availability_blocks").delete {
-            filter {
-                eq("id", blockId)
-                eq("organization_id", organizationId)
-                eq("user_id", userId)
-            }
-        }
-        mutationCacheInvalidator.availabilityChanged(userId, organizationId)
+        availabilityMutationCoordinator.deleteBlock(organizationId, blockId, userId)
     }
 
     suspend fun createLeaveRequest(
