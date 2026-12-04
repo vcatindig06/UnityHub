@@ -27,12 +27,12 @@ values
  ('10000000-0000-0000-0000-000000000002','Church B','00000000-0000-0000-0000-000000000004');
 
 insert into public.member_availability_blocks
- (organization_id,user_id,title,status,starts_at,ends_at,visibility)
+ (id,organization_id,user_id,title,status,starts_at,ends_at,visibility)
 values
- ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Admin private','busy',now(),now()+interval '1 hour','private'),
- ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Admin leaders','busy',now(),now()+interval '1 hour','leaders'),
- ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Admin shared','available',now(),now()+interval '1 hour','organization'),
- ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','Member private','busy',now(),now()+interval '1 hour','private');
+ ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Admin private','busy',now(),now()+interval '1 hour','private'),
+ ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Admin leaders','busy',now(),now()+interval '1 hour','leaders'),
+ ('30000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Admin shared','available',now(),now()+interval '1 hour','organization'),
+ ('30000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','Member private','busy',now(),now()+interval '1 hour','private');
 
 insert into public.member_availability_exceptions
  (organization_id,availability_block_id,user_id,exception_date,exception_type)
@@ -100,8 +100,9 @@ select is((select count(*) from public.member_availability_exceptions),1::bigint
 select throws_ok(
  $q$insert into public.member_availability_exceptions
    (organization_id,availability_block_id,user_id,exception_date,exception_type)
-   select organization_id,id,'00000000-0000-0000-0000-000000000002',current_date + 12,'skip'
-   from public.member_availability_blocks where title='Admin private'$q$,
+   values('10000000-0000-0000-0000-000000000001',
+          '30000000-0000-0000-0000-000000000001',
+          '00000000-0000-0000-0000-000000000002',current_date + 12,'skip')$q$,
  '42501', null, 'member cannot attach an exception to another member''s series'
 );
 select throws_ok(
@@ -139,12 +140,12 @@ select lives_ok(
      and reason='' and status='pending'$q$,
  'member can withdraw their own submitted leave request'
 );
+update public.member_leave_requests set notes='should not change'
+where user_id='00000000-0000-0000-0000-000000000002' and reason='' and status='withdrawn';
 select is(
- (with changed as (
-   update public.member_leave_requests set notes='should not change'
-   where user_id='00000000-0000-0000-0000-000000000002' and reason='' and status='withdrawn'
-   returning 1
- ) select count(*) from changed),
+ (select count(*) from public.member_leave_requests
+  where user_id='00000000-0000-0000-0000-000000000002'
+    and reason='' and status='withdrawn' and notes='should not change'),
  0::bigint,
  'withdrawn leave requests cannot be edited by their owner'
 );
