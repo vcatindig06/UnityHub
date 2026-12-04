@@ -611,3 +611,18 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Add end-to-end verification for recurring blocks across daylight-saving transitions and real commitment feeds.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
+
+
+### M38 — My Availability calendar recurrence parity (2026-12-04)
+
+**Implemented on the milestone branch; Android unit/build and Community SQL/RLS validation are required before merge.**
+
+- [x] Replace the calendar's one-day-only weekly recurrence loop with the shared timezone-aware recurrence engine used by availability conflict analysis.
+- [x] Render weekly BYDAY and INTERVAL occurrences consistently in the month calendar.
+- [x] Apply per-occurrence skip and replacement exceptions using the block's local timezone.
+- [x] Preserve non-recurring blocks that overlap the displayed month, including blocks crossing a month boundary.
+- [x] Add projection tests for BYDAY/INTERVAL, skip/replace exceptions, and month-boundary behavior.
+- [ ] Verify long-running weekly series older than the recurrence engine's bounded expansion window and daylight-saving transitions on physical devices.
+- [ ] Verify recurrence edits and exception changes refresh the displayed month without stale occurrences.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep the existing month/agenda UI and server-side RLS unchanged.
