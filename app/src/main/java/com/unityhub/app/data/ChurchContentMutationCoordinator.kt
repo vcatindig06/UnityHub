@@ -95,13 +95,8 @@ internal class ChurchContentMutationCoordinator(
 ) {
     suspend fun saveProfile(mutation: ChurchProfileMutation) {
         requireIdentity(mutation.organizationId, mutation.userId)
+        // Enforce only the bounded fields defined by the existing database schema.
         require(mutation.shortDescription.length <= 280 && mutation.bio.length <= 3_000)
-        require(mutation.vision.length <= 3_000 && mutation.mission.length <= 3_000)
-        require(mutation.address.length <= 240 && mutation.city.length <= 120)
-        require(mutation.region.length <= 120 && mutation.country.length <= 120)
-        require(mutation.phone.length <= 80 && mutation.email.length <= 254)
-        require(mutation.website.length <= 500 && mutation.facebook.length <= 500)
-        require(mutation.instagram.length <= 500 && mutation.youtube.length <= 500)
         val changed = gateway.saveProfile(mutation.copy(
             shortDescription = mutation.shortDescription.trim(),
             bio = mutation.bio.trim(),
@@ -147,7 +142,7 @@ internal class ChurchContentMutationCoordinator(
     suspend fun saveSchedule(mutation: ChurchServiceScheduleMutation) {
         requireIdentity(mutation.organizationId, mutation.userId)
         require(mutation.title.trim().length in 2..120 && mutation.serviceType.length <= 60)
-        require(mutation.dayOfWeek in 1..7 && mutation.venue.length <= 300)
+        require(mutation.dayOfWeek in 1..7)
         val start = LocalTime.parse(mutation.startTime)
         val finish = mutation.endTime?.takeIf(String::isNotBlank)?.let(LocalTime::parse)
         require(finish == null || finish.isAfter(start)) {
@@ -178,7 +173,6 @@ internal class ChurchContentMutationCoordinator(
         require(mutation.body.length <= 8_000)
         require(mutation.audience in setOf("organization", "leaders"))
         require(mutation.status in setOf("draft", "published", "archived"))
-        require(mutation.attachmentPath == null || mutation.attachmentPath.length <= 1_024)
         val publishAt = mutation.publishAt?.let { Instant.parse(it) }
         val expiresAt = mutation.expiresAt?.let { Instant.parse(it) }
         require(publishAt == null || expiresAt == null || expiresAt.isAfter(publishAt)) {
