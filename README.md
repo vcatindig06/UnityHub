@@ -2,6 +2,8 @@
 
 UnityHub is a native Android application for worship-team coordination, song management, and service planning.
 
+The four core destinations are **Home**, **Worship**, **Studio**, and **Community**. Worship groups Songs & setlists with Services under one destination; Studio groups chord charts and shared files, with room for additional worship preparation tools.
+
 ## Development environment
 
 Use **Android Studio stable** as the primary IDE. The repository is a standard Gradle Android project and includes a Gradle Wrapper.
@@ -70,9 +72,9 @@ The Service Planning screen supports searching service titles, dates, and notes,
 
 Administrators and worship leaders can set or edit a duration for each song, prayer, reading, announcement, or other service item. The Run of Show summary totals all entered durations and estimates the finish time only when every item has a duration and the service start time is set. Missing durations are counted explicitly rather than treated as zero. Duration edits use the existing service-item duration field and are retained by the existing offline cache and setlist-template copying. See [Service Run of Show](docs/SERVICE_RUN_SHEET.md) for the complete workflow.
 
-### Live Stage
+### Rehearsal Live Stage
 
-Service details include **Start Live Stage** when a setlist is available. Live Stage provides an immersive, high-contrast display for worship teams, with large lyrics, optional chord rows, per-item semitone transposition, adjustable text size, optional lyric auto-scroll with Slow / Normal / Fast speed controls, and previous/next navigation through the ordered service setlist. It keeps the phone awake and temporarily hides system bars while active, restoring them when Live Stage closes. The view also works with locally cached service setlists in offline read-only mode.
+Rehearsal details include **Start rehearsal stage** when a reference setlist is selected. Live Stage provides an immersive, high-contrast display for rehearsal, with large lyrics, optional chord rows, per-item semitone transposition, adjustable text size, optional lyric auto-scroll with Slow / Normal / Fast speed controls, and previous/next navigation through the ordered reference setlist. It keeps the phone awake and temporarily hides system bars while active, restoring them when Live Stage closes. Live Stage is a rehearsal-only workflow; ordinary service details do not expose the stage action.
 
 ### Rehearsal management
 
@@ -85,6 +87,14 @@ The migration `supabase/migrations/20261112022019_create_rehearsal_management.sq
 Administrators and worship leaders can save a service's setlist as a named template, browse the team's reusable templates, rename or delete them, and append a saved template to another draft or published service. Applying a template appends items after the existing setlist; it does not replace existing items. Song references, custom items, durations, notes, item order, and ChordPro snapshots are retained.
 
 The migration `supabase/migrations/20261106125100_create_service_templates.sql` creates organization-scoped template and template-item tables. Both tables use row-level security. Organization members can read their team's templates; only administrators and worship leaders can create, rename, delete, or apply them. The Data API grants are explicit and limited to authenticated users.
+
+### Worship and Studio workspaces
+
+The bottom navigation keeps **Worship** as one destination for Songs & setlists and Services. Use its in-section switcher to move between the song/setlist workspace and service planning. The **Studio** destination groups Chord charts and shared Files.
+
+### Guitar and piano chord charts
+
+Studio includes interactive guitar and piano chord charts. Select any of the 12 chromatic root notes (with sharp/flat spelling), then choose from common triads, suspended, diminished, augmented, sixth, seventh, ninth, eleventh, thirteenth, and altered extensions. Guitar charts show up to six playable fretboard voicings; piano charts use the same root/quality/inversion selection pattern on a keyboard diagram.
 
 ### Personal song favorites
 
