@@ -578,3 +578,19 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Add repository-level integration coverage for RLS-scoped zero-row writes and physical-device checks for administrator/member role behavior.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep server-side RLS authoritative and preserve the existing Team Management UI.
+
+
+### M34 — Team Management member, ownership, and assignment mutation boundaries (2026-12-04)
+
+**Implemented on the milestone branch; Android unit/build, emulator, and Community SQL/RLS validation are required before merge.**
+
+- [x] Route member role changes, member removal, ownership transfer, and member ministry-position assignment/removal through an injectable mutation coordinator.
+- [x] Validate organization/member/position identities before remote writes.
+- [x] Preserve the existing Supabase RPCs and organization-scoped RLS-backed table operations; no client-side authorization is introduced.
+- [x] Invalidate Community, shared-file permission, and ownership-related caches only after successful writes.
+- [x] Require a returned assignment row for removal so an RLS-filtered zero-row delete is not reported as success.
+- [x] Add fake-gateway tests for successful operation ordering, failure propagation, invalid identities, and cache invalidation behavior.
+- [ ] Verify the existing member-management RPCs raise on unauthorized/no-op outcomes; add server-side affected-row acknowledgement only if current function behavior permits silent no-ops.
+- [ ] Add repository-level integration coverage for RLS-scoped writes and complete physical-device role/ownership QA.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Keep existing server-side RPC authorization and RLS authoritative.
