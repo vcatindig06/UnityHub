@@ -45,7 +45,7 @@
 - [ ] Preserve compatibility with existing organization records; use the existing organization as the church/workspace identity unless a verified product requirement proves otherwise.
 
 ### Members and announcements
-- [~] Show an organization-scoped My Church member directory with search across names, app roles, and ministry assignments; combine leadership/member grouping with a ministry-position filter and display assigned positions in member previews. M44 implementation is in CI validation.
+- [x] Show an organization-scoped My Church member directory with search across names, app roles, and ministry assignments; combine leadership/member grouping with a ministry-position filter and display assigned positions in member previews. M44 passed Android, Compose emulator, and Community SQL/RLS validation in PR #111.
 - [ ] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules.
 - [ ] Link to existing member profiles; do not duplicate profile data.
 - [ ] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment.
@@ -59,7 +59,7 @@
 
 ### Availability calendar
 - [ ] Add **My Availability** as a Community destination.
-- [~] Provide month, week, and agenda/list views with previous/next/today controls; M45 fixes visible-window loading/projection across month boundaries, pending CI.
+- [x] Provide month, week, and agenda/list views with previous/next/today controls; M45 also aligns data loading and recurrence projection to each active visible window.
 - [ ] Show the signed-in member's availability and other organization members' availability according to privacy settings and role permissions.
 - [ ] Use distinct, accessible states: Available, Busy, Unavailable, Tentative, and Not set.
 - [ ] Support all-day and time-range blocks, timezone display, recurring weekly patterns, and one-off exceptions.
@@ -724,6 +724,19 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Add regression tests for cross-month week projection, prior-month recurring occurrences and exceptions, exclusive boundaries, and reversed windows.
 - [x] Add regression coverage for weekly series older than 740 days and verify that `COUNT` remains accurate when expansion jumps forward to the visible window.
 - [x] Apply and test replacement exceptions whose original recurring occurrence falls just before the visible window but whose replacement interval moves into it.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation (PR #112 workflow run 47270172793 passed; debug APK and isolated test-update publication verified; stable publisher skipped).
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
+
+
+### M46 — My Church mutation acknowledgement and cache consistency (2026-12-04)
+
+- [x] Route church profile create/update, contact create/update/deactivate, service schedule create/update/deactivate, and announcement create/update through an injectable mutation gateway.
+- [x] Require an acknowledged returned row for inserts, updates, and soft deletes so RLS-filtered zero-row writes cannot be reported as successful.
+- [x] Preserve organization-scoped filters for all row updates and deactivations; Supabase RLS remains the authorization boundary.
+- [x] Validate profile/contact limits, schedule weekday/time/timezone rules, and announcement audience/status/publication-expiry ranges before remote writes.
+- [x] Invalidate the organization church snapshot and only the affected Home/Services/Community memory pages after successful writes; include contact changes in cache invalidation.
+- [x] Add fake-gateway tests for all six write paths, invalid inputs, zero-row acknowledgements, backend failures, and invalidation ordering.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation on the M46 branch.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Do not change existing organization scoping or server-side role policies.
