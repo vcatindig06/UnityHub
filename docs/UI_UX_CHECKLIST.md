@@ -34,7 +34,7 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Preserve the last consistent Team snapshot during failed reloads and distinguish saved changes from refresh failures.
 - [x] Expose shared section headers as accessible headings and keep filter chips at a 48 dp minimum touch height.
 - [x] Keep the existing brand palette, Material 3 theme, typography, shapes, light/dark modes and font scaling.
-- [x] Make Profile the fourth core bottom destination; keep Community available from the top app bar as a secondary destination.
+- [x] Keep Home, Worship, Studio, and Community as the four core bottom destinations; open My Profile from Community and Account settings.
 - [ ] Manually verify the updated navigation and shared components on a physical Android device.
 
 ## Visual restraint and product credibility
@@ -65,9 +65,10 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 
 ## Navigation and refresh
 
-- [x] Keep four core bottom destinations: Home, Songs, Services, and Profile.
+- [x] Keep four core bottom destinations: Home, Worship, Studio, and Community.
 - [x] Emphasize the center Song / Setlist action and change its action based on the selected destination.
 - [x] Keep Notifications in the top-right app-bar action with an unread badge.
+- [x] Keep My Church, My Availability, and Events visible in a quick-access row near the top of the Community hub.
 - [x] Keep Team management and Team Chat reachable without consuming a core bottom-navigation slot.
 - [x] Support pull-to-refresh from the top of the Home dashboard.
 - [x] Remove the dashboard offline-sync status card while preserving local queues, offline caches, WorkManager retries, and background uploads.
