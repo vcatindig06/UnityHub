@@ -46,7 +46,7 @@
 
 ### Members and announcements
 - [x] Show an organization-scoped My Church member directory with search across names, app roles, and ministry assignments; combine leadership/member grouping with a ministry-position filter and display assigned positions in member previews. M44 passed Android, Compose emulator, and Community SQL/RLS validation in PR #111.
-- [ ] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules.
+- [~] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules (M52 implemented; validation pending).
 - [ ] Link to existing member profiles; do not duplicate profile data.
 - [ ] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment.
 - [ ] Provide draft/published/archived states and read/unread state where useful.
@@ -217,8 +217,7 @@
 - [ ] Event card, event date/time block, RSVP state selector, attendee summary, and event status chip.
 - [ ] Shared month/week/agenda calendar primitives with date selection, status marks, day overflow, legend, timezone, and accessible descriptions.
 - [ ] Availability-state chip, availability block editor, recurring schedule selector, and conflict indicator.
-- [ ] Leave request form sections, date-range/time-range inputs, reason field, attachment picker, impact summary, and approval timeline.- [ ] Shared warning/amber semantic token for Awaiting/Pending state, applied consistently in both themes.
-- [ ] Practice transport controls, metronome beat/pulse indicator, tap-tempo control, reference-media player, and loop range selector.
+- [ ] Leave request form sections, date-range/time-range inputs, reason field, attachment picker, impact summary, and approval timeline.- [ ] Shared warning/amber semantic token for Awaiting/Pending state, applied consistently in both themes.- [ ] Practice transport controls, metronome beat/pulse indicator, tap-tempo control, reference-media player, and loop range selector.
 - [ ] Print preview action state and document-generation progress/error feedback.
 - [ ] Bookmark icon button with selected/unselected semantics.
 - [ ] Setlist library overflow icon menu and long-press reorder row with drag/drop semantics.
@@ -228,7 +227,6 @@
 ---
 
 ## 10. Delivery milestones and evidence
-
 | Milestone | Scope | Status | PR / evidence |
 |---|---|---|---|
 | M0 — Request baseline | Canonical product checklist and UI/UX library mapping | Complete in PR #74 | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
@@ -437,8 +435,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Scope every entry by authenticated user ID, organization ID, and stable page key.
 - [x] Clear cache entries outside the active account/workspace scope when the root workspace identity changes.
 - [x] Hydrate Home dashboard data, Getting Started song/setlist counts, and church summary before issuing duplicate requests when a fresh cache exists.- [x] Hydrate Community overview members, ministry positions, upcoming services, assignments, and attendance from the matching fresh snapshot.
-- [x] Hydrate Songs and Services library lists from fresh memory snapshots when screens are recreated.
-- [x] Bypass warm snapshots on explicit pull-to-refresh and normal mutation reload paths; successful refreshes write the new data back to cache.
+- [x] Hydrate Songs and Services library lists from fresh memory snapshots when screens are recreated.- [x] Bypass warm snapshots on explicit pull-to-refresh and normal mutation reload paths; successful refreshes write the new data back to cache.
 - [~] Add cache invalidation for every cross-screen mutation (church schedules/announcements, events/RSVPs, services/assignments, and songs) so affected summaries update immediately instead of waiting for the TTL or a manual refresh.
 - [~] Extend scoped snapshots to My Church, My Availability, Events, Shared Files, Member Profile, Notifications, Chat, and secondary feature pages. M29 adds a short-lived Shared Files metadata snapshot; sensitive member activity, notifications, chat, signed URLs, and file bytes remain live-loaded.
 - [x] Preserve `rememberSaveable`-backed scroll position, selected filters, and form drafts on workspace destination switches with a bounded `SaveableStateHolder`; screens remain demand-composed rather than permanently mounted.
@@ -459,8 +456,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Invalidate Home, Services, and Community overview snapshots after service plan and setlist-item mutations.
 - [x] Invalidate Home and Community overview snapshots after service assignment creation, response, and removal.
 - [x] Invalidate Community overview after ministry position create/update/delete and member-position assignment/removal.
-- [x] Invalidate Home church and Community summary snapshots after church profile, service schedule, and announcement mutations.
-- [x] Add a regression test proving organization-wide invalidation removes only the selected page keys and preserves other organizations and unrelated snapshots.
+- [x] Invalidate Home church and Community summary snapshots after church profile, service schedule, and announcement mutations.- [x] Add a regression test proving organization-wide invalidation removes only the selected page keys and preserves other organizations and unrelated snapshots.
 - [x] Add scoped invalidation for persisted church, event, and personal-availability snapshots, plus in-memory Community member/profile snapshots after successful relevant writes.
 - [x] Keep RSVP, waitlist, reminder, attendance, and leave-request records out of these persisted snapshots; they remain server-loaded, so their mutations do not purge unrelated calendar data.
 - [x] Test that snapshot invalidation runs after a successful fake backend mutation and does not run when the fake write fails; verify organization and user scoping.
@@ -658,7 +654,6 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 ### M41 — Personal availability mutation integration and acknowledgement (2026-12-04)
 
 **Integrated on top of M40; validation is required before merge.**
-
 - [x] Port the personal availability mutation coordinator onto current main without merging stale M35/M36 branch history.
 - [x] Route availability block create/update/delete and recurrence-exception writes through the coordinator.
 - [x] Require returned rows for block creation and recurrence-exception creation, in addition to existing update/delete affected-row checks.
@@ -690,8 +685,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Expand weekly recurring occurrences from the prior event-local dates needed to include multi-day overlap.
 - [x] Preserve recurring event wall-clock start/end times in the event timezone across daylight-saving transitions.
 - [x] Expand month-view occurrences across the entire 42-cell calendar grid and count an event on every local date it overlaps.
-- [x] Keep active multi-day events in Upcoming until their interval ends; use the next weekly occurrence rather than the original series start for recurring-event date filters.
-- [x] Keep exclusive end timestamps from creating an extra event day at midnight; ignore invalid intervals and reversed windows.
+- [x] Keep active multi-day events in Upcoming until their interval ends; use the next weekly occurrence rather than the original series start for recurring-event date filters.- [x] Keep exclusive end timestamps from creating an extra event day at midnight; ignore invalid intervals and reversed windows.
 - [x] Add regression tests for one-off/weekly multi-day overlap, active/upcoming and past filters, DST, midnight boundaries, invalid intervals, and reversed windows.
 - [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation (workflow run 47265497254 passed; test-channel update verification passed and stable publishing was skipped).
 
@@ -814,3 +808,16 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, Community SQL/RLS, isolated update-publisher tests, and pull-request test-channel publication on PR #118 (workflow run 47633928298 passed all jobs; stable publishing was skipped).
 
 **Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Preserve rehearsal and assignment table shapes, organization scoping, and the existing offline availability-response queue.
+
+### M52 — My Church member directory avatars (2026-12-06)
+
+**Implemented on `feat/unityhub-m52-my-church-member-avatars`; validation pending.**
+
+- [x] Reuse the existing organization member directory's `avatarPath` rather than adding a duplicate profile query or storing duplicate member data.
+- [x] Resolve saved profile-media paths through the existing `AccountRepository.publicMediaUrl` helper.
+- [x] Display a compact `UnityHubAvatar` beside each member in the My Church preview list; use the member's initials when no avatar is saved.
+- [x] Preserve the existing member-row profile navigation, app-role label, ministry-position labels, directory filters, and organization scope.
+- [x] Add unit tests for two-name initials, extra whitespace, single-name fallback, and blank names.
+- [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS validation on PR #119 (workflow run 47635699800 passed all jobs; debug APK and Compose emulator tests passed; stable update publication was skipped).
+
+**Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Continue to use the existing profile-media bucket and organization-scoped member directory data.

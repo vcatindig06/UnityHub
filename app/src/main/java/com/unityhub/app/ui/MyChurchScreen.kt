@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.unityhub.app.data.AccountRepository
 import com.unityhub.app.data.ChurchAnnouncementDto
 import com.unityhub.app.data.ChurchContactDto
 import com.unityhub.app.data.ServiceAssignmentRepository
@@ -73,6 +74,7 @@ import com.unityhub.app.data.CommunityChurchCache
 import com.unityhub.app.data.CommunityMutationCacheInvalidator
 import com.unityhub.app.data.CommunityChurchSnapshot
 import com.unityhub.app.data.SupabaseClientProvider
+import com.unityhub.app.ui.components.UnityHubAvatar
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
@@ -107,6 +109,7 @@ fun MyChurchScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val accountRepository = remember { AccountRepository(SupabaseClientProvider.client) }
     val teamRepository = remember { ServiceAssignmentRepository(SupabaseClientProvider.client) }
     val managementRepository = remember { TeamManagementRepository(SupabaseClientProvider.client) }
     val churchCache = remember(context) { CommunityChurchCache(context) }
@@ -789,8 +792,15 @@ fun MyChurchScreen(
                             visibleMembers.take(10).forEach { member ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth().clickable { onOpenMember(member) }.padding(vertical = 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                 ) {
+                                    UnityHubAvatar(
+                                        imageUrl = accountRepository.publicMediaUrl(member.avatarPath),
+                                        contentDescription = "${member.displayName} profile photo",
+                                        size = 40.dp,
+                                        initials = TeamDirectoryRules.memberInitials(member.displayName)
+                                    )
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(member.displayName, fontWeight = FontWeight.Medium)
                                         Text(

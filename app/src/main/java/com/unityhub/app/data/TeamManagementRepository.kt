@@ -198,6 +198,17 @@ internal object TeamDirectoryRules {
                 else -> true
             }
         }
+
+    /** Stable two-character fallback for directory avatars without a saved photo. */
+    fun memberInitials(displayName: String): String {
+        val parts = displayName.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+        return when {
+            parts.isEmpty() -> ""
+            parts.size == 1 -> parts.first().take(2).uppercase()
+            else -> parts.take(2).mapNotNull { it.firstOrNull()?.toString() }
+                .joinToString("").uppercase()
+        }
+    }
 }
 
 class TeamManagementRepository(private val client: SupabaseClient) {

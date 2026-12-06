@@ -209,6 +209,19 @@ class TeamManagementRulesTest {
     }
 
     @Test
+    fun memberInitialsUseFirstAndLastNameInitials() {
+        assertEquals("AL", TeamDirectoryRules.memberInitials("Ada Lovelace"))
+        assertEquals("MC", TeamDirectoryRules.memberInitials("  Marie   Curie  "))
+    }
+
+    @Test
+    fun memberInitialsUseTwoCharactersForSingleNamesAndStayEmptyForBlankNames() {
+        assertEquals("PR", TeamDirectoryRules.memberInitials("Prince"))
+        assertEquals("A", TeamDirectoryRules.memberInitials("A"))
+        assertEquals("", TeamDirectoryRules.memberInitials("   "))
+    }
+
+    @Test
     fun churchDirectoryRoleAndMinistrySearchWorksWithoutAnActiveMinistryFilter() {
         val members = listOf(
             ServiceMemberOption("m1", "u1", "Aaron Dela Cruz", "team_member"),
