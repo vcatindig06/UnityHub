@@ -914,6 +914,6 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Align Services and Rehearsals to the shared 42-date window so the final adjacent-month week cannot render without its corresponding date data.
 - [x] Keep date selection connected to each screen's existing selected-date and displayed-month state; selecting an adjacent-month date moves the calendar to that month.
 - [x] Add unit tests for six-week Monday-first dates, leap-year February, and duplicate-free date generation; add Compose coverage for accessible date labels and adjacent-month selection.
-- [ ] Run Android unit tests, debug APK assembly, workspace Compose UI tests, Community SQL/RLS validation, and APK artifact upload on the PR branch.
+- [x] Run Android unit tests and debug APK assembly, workspace Compose UI tests, Community SQL/RLS validation, APK and Gradle Wrapper artifact uploads, and isolated test-update publishing on PR #125 (workflow #47662563949 passed; stable publishing was skipped).
 
 **Delivery gate:** UI/presentation and date-projection reuse only. No schema migration, RLS change, production data change, app version bump, stable update publication, or release. Verify touch targets and small-screen/large-font behavior on a physical device; keep week/agenda behavior and feature-specific legends unchanged.
