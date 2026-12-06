@@ -61,6 +61,7 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [ ] Validate input before submission and retain form values when an action fails.
 - [ ] Keep destructive actions separate and confirm irreversible operations.
 - [ ] Check keyboard/IME behavior so primary form actions remain reachable.
+- [ ] Use full-screen Community editors for long, multi-section forms; keep the title and primary action visible while the form body scrolls.
 - [ ] Avoid decorative animation, excessive shadows, gradients, and corner radii; use them only when they support hierarchy or feedback.
 
 ## Navigation and refresh
@@ -69,6 +70,7 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Emphasize the center Song / Setlist action and change its action based on the selected destination.
 - [x] Keep Notifications in the top-right app-bar action with an unread badge.
 - [x] Keep My Church, My Availability, and Events visible in a quick-access row near the top of the Community hub.
+- [x] Use a full-screen editor for Events create/edit with a sticky action footer and scrollable, sectioned form.
 - [x] Keep Team management and Team Chat reachable without consuming a core bottom-navigation slot.
 - [x] Support pull-to-refresh from the top of the Home dashboard.
 - [x] Remove the dashboard offline-sync status card while preserving local queues, offline caches, WorkManager retries, and background uploads.
