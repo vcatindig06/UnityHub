@@ -435,6 +435,80 @@ class CommunityFeatureRepository(
                     }.decodeList<ChurchEventRsvpDto>().size
                 }
             }
+
+            override suspend fun joinWaitlist(mutation: ChurchEventWaitlistMutation): Int =
+                client.from("church_event_waitlist").insert(mapOf(
+                    "organization_id" to mutation.organizationId,
+                    "event_id" to mutation.eventId,
+                    "user_id" to mutation.userId,
+                    "status" to "waiting"
+                )) { select() }.decodeList<ChurchEventWaitlistDto>().size
+
+            override suspend fun acceptWaitlistOffer(mutation: ChurchEventWaitlistMutation): Int =
+                client.from("church_event_waitlist").update({
+                    set("status", "accepted")
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("organization_id", mutation.organizationId)
+                        eq("event_id", mutation.eventId)
+                        eq("user_id", mutation.userId)
+                        eq("status", "offered")
+                        gt("offer_expires_at", Instant.now().toString())
+                    }
+                }.decodeList<ChurchEventWaitlistDto>().size
+
+            override suspend fun leaveWaitlist(mutation: ChurchEventWaitlistMutation): Int =
+                client.from("church_event_waitlist").update({
+                    set("status", "cancelled")
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("organization_id", mutation.organizationId)
+                        eq("event_id", mutation.eventId)
+                        eq("user_id", mutation.userId)
+                    }
+                }.decodeList<ChurchEventWaitlistDto>().size
+
+            override suspend fun checkInAttendee(mutation: ChurchEventAttendanceMutation): Int =
+                client.from("church_event_attendance").insert(mapOf(
+                    "organization_id" to mutation.organizationId,
+                    "event_id" to mutation.eventId,
+                    "user_id" to mutation.userId,
+                    "checked_in_by" to mutation.checkedInBy,
+                    "note" to mutation.note
+                )) { select() }.decodeList<ChurchEventAttendanceDto>().size
+
+            override suspend fun removeAttendance(mutation: ChurchEventAttendanceMutation): Int =
+                client.from("church_event_attendance").delete {
+                    select()
+                    filter {
+                        eq("organization_id", mutation.organizationId)
+                        eq("event_id", mutation.eventId)
+                        eq("user_id", mutation.userId)
+                    }
+                }.decodeList<ChurchEventAttendanceDto>().size
+
+            override suspend fun setReminder(mutation: ChurchEventReminderMutation): Int =
+                client.from("church_event_reminders").insert(mapOf(
+                    "organization_id" to mutation.organizationId,
+                    "event_id" to mutation.eventId,
+                    "user_id" to mutation.userId,
+                    "minutes_before" to mutation.minutesBefore
+                )) { select() }.decodeList<ChurchEventReminderDto>().size
+
+            override suspend fun removeReminder(mutation: ChurchEventReminderMutation): Int =
+                client.from("church_event_reminders").delete {
+                    select()
+                    filter {
+                        eq("organization_id", mutation.organizationId)
+                        eq("event_id", mutation.eventId)
+                        eq("user_id", mutation.userId)
+                        eq("minutes_before", mutation.minutesBefore)
+                    }
+                }.decodeList<ChurchEventReminderDto>().size
         },
         cacheInvalidator = mutationCacheInvalidator
     )
@@ -1261,40 +1335,15 @@ class CommunityFeatureRepository(
         }.decodeList<ChurchEventWaitlistDto>().sortedBy { it.createdAt }
 
     suspend fun joinEventWaitlist(organizationId: String, eventId: String, userId: String) {
-        client.from("church_event_waitlist").insert(mapOf(
-            "organization_id" to organizationId,
-            "event_id" to eventId,
-            "user_id" to userId,
-            "status" to "waiting"
-        ))
+        eventMutationCoordinator.joinWaitlist(ChurchEventWaitlistMutation(organizationId, eventId, userId))
     }
 
     suspend fun acceptEventWaitlistOffer(organizationId: String, eventId: String, userId: String) {
-        client.from("church_event_waitlist").update({
-            set("status", "accepted")
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter {
-                eq("organization_id", organizationId)
-                eq("event_id", eventId)
-                eq("user_id", userId)
-                eq("status", "offered")
-                gt("offer_expires_at", Instant.now().toString())
-            }
-        }
+        eventMutationCoordinator.acceptWaitlistOffer(ChurchEventWaitlistMutation(organizationId, eventId, userId))
     }
 
     suspend fun leaveEventWaitlist(organizationId: String, eventId: String, userId: String) {
-        client.from("church_event_waitlist").update({
-            set("status", "cancelled")
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter {
-                eq("organization_id", organizationId)
-                eq("event_id", eventId)
-                eq("user_id", userId)
-            }
-        }
+        eventMutationCoordinator.leaveWaitlist(ChurchEventWaitlistMutation(organizationId, eventId, userId))
     }
 
     suspend fun loadEventAttendance(organizationId: String, eventId: String): List<ChurchEventAttendanceDto> =
@@ -1309,24 +1358,15 @@ class CommunityFeatureRepository(
         checkedInBy: String,
         note: String = ""
     ) {
-        require(note.length <= 300)
-        client.from("church_event_attendance").insert(mapOf(
-            "organization_id" to organizationId,
-            "event_id" to eventId,
-            "user_id" to userId,
-            "checked_in_by" to checkedInBy,
-            "note" to note.trim()
-        ))
+        eventMutationCoordinator.checkInAttendee(
+            ChurchEventAttendanceMutation(organizationId, eventId, userId, checkedInBy, note)
+        )
     }
 
     suspend fun removeEventAttendance(organizationId: String, eventId: String, userId: String) {
-        client.from("church_event_attendance").delete {
-            filter {
-                eq("organization_id", organizationId)
-                eq("event_id", eventId)
-                eq("user_id", userId)
-            }
-        }
+        eventMutationCoordinator.removeAttendance(
+            ChurchEventAttendanceMutation(organizationId, eventId, userId, checkedInBy = userId)
+        )
     }
 
     suspend fun loadEventReminders(
@@ -1343,27 +1383,18 @@ class CommunityFeatureRepository(
         }.decodeList<ChurchEventReminderDto>()
 
     suspend fun setEventReminder(organizationId: String, eventId: String, userId: String, minutesBefore: Int) {
-        require(minutesBefore in setOf(5, 10, 15, 30, 60, 120, 1440))
         val current = loadEventReminders(organizationId, eventId, userId)
         if (current.none { it.minutesBefore == minutesBefore }) {
-            client.from("church_event_reminders").insert(mapOf(
-                "organization_id" to organizationId,
-                "event_id" to eventId,
-                "user_id" to userId,
-                "minutes_before" to minutesBefore
-            ))
+            eventMutationCoordinator.setReminder(
+                ChurchEventReminderMutation(organizationId, eventId, userId, minutesBefore)
+            )
         }
     }
 
     suspend fun removeEventReminder(organizationId: String, eventId: String, userId: String, minutesBefore: Int) {
-        client.from("church_event_reminders").delete {
-            filter {
-                eq("organization_id", organizationId)
-                eq("event_id", eventId)
-                eq("user_id", userId)
-                eq("minutes_before", minutesBefore)
-            }
-        }
+        eventMutationCoordinator.removeReminder(
+            ChurchEventReminderMutation(organizationId, eventId, userId, minutesBefore)
+        )
     }
 
     suspend fun markAnnouncementRead(organizationId: String, announcementId: String, userId: String) {

@@ -217,7 +217,9 @@
 - [ ] Event card, event date/time block, RSVP state selector, attendee summary, and event status chip.
 - [ ] Shared month/week/agenda calendar primitives with date selection, status marks, day overflow, legend, timezone, and accessible descriptions.
 - [ ] Availability-state chip, availability block editor, recurring schedule selector, and conflict indicator.
-- [ ] Leave request form sections, date-range/time-range inputs, reason field, attachment picker, impact summary, and approval timeline.- [ ] Shared warning/amber semantic token for Awaiting/Pending state, applied consistently in both themes.- [ ] Practice transport controls, metronome beat/pulse indicator, tap-tempo control, reference-media player, and loop range selector.
+- [ ] Leave request form sections, date-range/time-range inputs, reason field, attachment picker, impact summary, and approval timeline.
+- [ ] Shared warning/amber semantic token for Awaiting/Pending state, applied consistently in both themes.
+- [ ] Practice transport controls, metronome beat/pulse indicator, tap-tempo control, reference-media player, and loop range selector.
 - [ ] Print preview action state and document-generation progress/error feedback.
 - [ ] Bookmark icon button with selected/unselected semantics.
 - [ ] Setlist library overflow icon menu and long-press reorder row with drag/drop semantics.
@@ -227,7 +229,8 @@
 ---
 
 ## 10. Delivery milestones and evidence
-| Milestone | Scope | Status | PR / evidence ||---|---|---|---|
+| Milestone | Scope | Status | PR / evidence |
+|---|---|---|---|
 | M0 — Request baseline | Canonical product checklist and UI/UX library mapping | Complete in PR #74 | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M1 — UI foundation + launch | Reusable roadmap components, amber Awaiting semantic, native animated splash | Implemented; combined Android CI passed; device motion/accessibility QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M2 — Service/calendar polish | List-first default and status-coded service/rehearsal calendars | Implemented; combined Android CI passed; physical-device calendar QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
@@ -433,8 +436,10 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Add a bounded, process-local page snapshot cache with a two-minute freshness window and LRU eviction at 24 entries.
 - [x] Scope every entry by authenticated user ID, organization ID, and stable page key.
 - [x] Clear cache entries outside the active account/workspace scope when the root workspace identity changes.
-- [x] Hydrate Home dashboard data, Getting Started song/setlist counts, and church summary before issuing duplicate requests when a fresh cache exists.- [x] Hydrate Community overview members, ministry positions, upcoming services, assignments, and attendance from the matching fresh snapshot.
-- [x] Hydrate Songs and Services library lists from fresh memory snapshots when screens are recreated.- [x] Bypass warm snapshots on explicit pull-to-refresh and normal mutation reload paths; successful refreshes write the new data back to cache.
+- [x] Hydrate Home dashboard data, Getting Started song/setlist counts, and church summary before issuing duplicate requests when a fresh cache exists.
+- [x] Hydrate Community overview members, ministry positions, upcoming services, assignments, and attendance from the matching fresh snapshot.
+- [x] Hydrate Songs and Services library lists from fresh memory snapshots when screens are recreated.
+- [x] Bypass warm snapshots on explicit pull-to-refresh and normal mutation reload paths; successful refreshes write the new data back to cache.
 - [~] Add cache invalidation for every cross-screen mutation (church schedules/announcements, events/RSVPs, services/assignments, and songs) so affected summaries update immediately instead of waiting for the TTL or a manual refresh.
 - [~] Extend scoped snapshots to My Church, My Availability, Events, Shared Files, Member Profile, Notifications, Chat, and secondary feature pages. M29 adds a short-lived Shared Files metadata snapshot; sensitive member activity, notifications, chat, signed URLs, and file bytes remain live-loaded.
 - [x] Preserve `rememberSaveable`-backed scroll position, selected filters, and form drafts on workspace destination switches with a bounded `SaveableStateHolder`; screens remain demand-composed rather than permanently mounted.
@@ -455,8 +460,10 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Invalidate Home, Services, and Community overview snapshots after service plan and setlist-item mutations.
 - [x] Invalidate Home and Community overview snapshots after service assignment creation, response, and removal.
 - [x] Invalidate Community overview after ministry position create/update/delete and member-position assignment/removal.
-- [x] Invalidate Home church and Community summary snapshots after church profile, service schedule, and announcement mutations.- [x] Add a regression test proving organization-wide invalidation removes only the selected page keys and preserves other organizations and unrelated snapshots.
-- [x] Add scoped invalidation for persisted church, event, and personal-availability snapshots, plus in-memory Community member/profile snapshots after successful relevant writes.- [x] Keep RSVP, waitlist, reminder, attendance, and leave-request records out of these persisted snapshots; they remain server-loaded, so their mutations do not purge unrelated calendar data.
+- [x] Invalidate Home church and Community summary snapshots after church profile, service schedule, and announcement mutations.
+- [x] Add a regression test proving organization-wide invalidation removes only the selected page keys and preserves other organizations and unrelated snapshots.
+- [x] Add scoped invalidation for persisted church, event, and personal-availability snapshots, plus in-memory Community member/profile snapshots after successful relevant writes.
+- [x] Keep RSVP, waitlist, reminder, attendance, and leave-request records out of these persisted snapshots; they remain server-loaded, so their mutations do not purge unrelated calendar data.
 - [x] Test that snapshot invalidation runs after a successful fake backend mutation and does not run when the fake write fails; verify organization and user scoping.
 - [~] Add repository mutation tests with fake data gateways; M32 introduces an injectable event-status write boundary and verifies commit/failure invalidation. Other Community write paths still need equivalent coverage.
 - [~] Continue the full mutation-entry-point audit; the church, event, availability-block, membership, and profile paths above now invalidate only after success. Leave/RSVP/waitlist/reminder/attendance records are not cached by these snapshots and remain server-loaded.
@@ -683,7 +690,8 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Expand weekly recurring occurrences from the prior event-local dates needed to include multi-day overlap.
 - [x] Preserve recurring event wall-clock start/end times in the event timezone across daylight-saving transitions.
 - [x] Expand month-view occurrences across the entire 42-cell calendar grid and count an event on every local date it overlaps.
-- [x] Keep active multi-day events in Upcoming until their interval ends; use the next weekly occurrence rather than the original series start for recurring-event date filters.- [x] Keep exclusive end timestamps from creating an extra event day at midnight; ignore invalid intervals and reversed windows.
+- [x] Keep active multi-day events in Upcoming until their interval ends; use the next weekly occurrence rather than the original series start for recurring-event date filters.
+- [x] Keep exclusive end timestamps from creating an extra event day at midnight; ignore invalid intervals and reversed windows.
 - [x] Add regression tests for one-off/weekly multi-day overlap, active/upcoming and past filters, DST, midnight boundaries, invalid intervals, and reversed windows.
 - [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation (workflow run 47265497254 passed; test-channel update verification passed and stable publishing was skipped).
 **Delivery gate:** no database migration, production data change, app version bump, stable update publication, or release.
@@ -808,7 +816,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M52 — My Church member directory avatars (2026-12-06)
 
-**Implemented on `feat/unityhub-m52-my-church-member-avatars`; validation pending.**
+**Merged to `main` in PR #119; Android, Compose emulator, and Community SQL/RLS validation passed in workflow #47635699800.**
 
 - [x] Reuse the existing organization member directory's `avatarPath` rather than adding a duplicate profile query or storing duplicate member data.
 - [x] Resolve saved profile-media paths through the existing `AccountRepository.publicMediaUrl` helper.
@@ -822,7 +830,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M53 — My Church announcement expiry management (2026-12-06)
 
-**Implemented on `feat/unityhub-m53-announcement-expiry`; validation pending.**
+**Merged to `main` in PR #120; Android, Compose emulator, isolated test-channel publisher, and Community SQL/RLS validation passed in workflow #47637459727.**
 
 - [x] Add an expiry-date picker to the existing leader announcement editor, with an explicit clear/no-expiry action.
 - [x] Treat the selected date as inclusive and store the exclusive start of the following local day in `expires_at`, preserving the full selected date in the selected device timezone.
@@ -831,7 +839,23 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Preserve the original `publish_at` when editing an already-published announcement so edits do not emit duplicate publication notifications.
 - [x] Add unit tests for timezone conversion, DST boundaries, inclusive date round-tripping, exclusive expiry boundaries, and invalid expiry ordering.
 - [x] Add Community RLS behavior tests proving members cannot read expired announcements while church leaders retain access for moderation.
-- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS validation on this milestone branch.
+- [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, isolated update-publisher tests, pull-request test-channel publication, and Community SQL/RLS validation (PR #120 workflow #47637459727 passed all automated gates; stable publishing was skipped).
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Reuse the existing `expires_at` column, existing announcement audience policies, and existing notification trigger; do not introduce scheduled publication or a client-side authorization substitute.
+
+### M54 — Event interaction write integrity (2026-12-06)
+
+**Implemented on `feat/unityhub-m54-event-ancillary-write-integrity`; validation pending.**
+
+- [x] Route event waitlist join/accept/leave, attendee check-in/undo, and personal event reminder create/remove through the existing injectable event mutation boundary.
+- [x] Require returned PostgREST rows for inserts, filtered updates, and deletes; zero-row/RLS-filtered operations fail visibly rather than reporting success.
+- [x] Preserve organization, event, and member filters; keep expired waitlist offers ineligible for acceptance and leave server-enforced RLS as the authorization boundary.
+- [x] Validate user/event identities, check-in actor, check-in note length, and supported reminder intervals before any remote write.
+- [x] Keep waitlist, attendance, and reminder details out of the event-list snapshot; these records remain fetched when event details open, so ancillary writes do not invalidate unrelated list data.
+- [x] Add fake-gateway tests for all seven write paths, successful acknowledgement, zero-row failures, invalid inputs, note normalization, and no unnecessary event-cache invalidation.
+- [x] Extend Community RLS behavior tests proving regular members can manage only their own reminders, cannot self-authorize attendance, and church administrators can check in and undo attendee records.
+- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, isolated update-publisher tests, pull-request test-channel publication, and Community SQL/RLS validation on this milestone branch.
+
+**Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Reuse the existing event waitlist, attendance, reminder tables, organization scoping, and policies.
+
 

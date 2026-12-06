@@ -35,17 +35,45 @@ internal data class ChurchEventRsvpMutation(
     val note: String
 )
 
+internal data class ChurchEventWaitlistMutation(
+    val organizationId: String,
+    val eventId: String,
+    val userId: String
+)
+
+internal data class ChurchEventAttendanceMutation(
+    val organizationId: String,
+    val eventId: String,
+    val userId: String,
+    val checkedInBy: String,
+    val note: String = ""
+)
+
+internal data class ChurchEventReminderMutation(
+    val organizationId: String,
+    val eventId: String,
+    val userId: String,
+    val minutesBefore: Int
+)
+
 /** Repository gateway returns the number of rows PostgREST acknowledged for each write. */
 internal interface CommunityEventMutationGateway {
     suspend fun createEvent(mutation: ChurchEventMutation): Int
     suspend fun updateEvent(mutation: ChurchEventMutation): Int
     suspend fun updateStatus(organizationId: String, eventId: String, status: String): Int
     suspend fun saveRsvp(mutation: ChurchEventRsvpMutation): Int
+    suspend fun joinWaitlist(mutation: ChurchEventWaitlistMutation): Int
+    suspend fun acceptWaitlistOffer(mutation: ChurchEventWaitlistMutation): Int
+    suspend fun leaveWaitlist(mutation: ChurchEventWaitlistMutation): Int
+    suspend fun checkInAttendee(mutation: ChurchEventAttendanceMutation): Int
+    suspend fun removeAttendance(mutation: ChurchEventAttendanceMutation): Int
+    suspend fun setReminder(mutation: ChurchEventReminderMutation): Int
+    suspend fun removeReminder(mutation: ChurchEventReminderMutation): Int
 }
 
 /**
  * Validates event writes and treats filtered zero-row responses as failures.
- * Event snapshots are invalidated only after the server acknowledges event changes.
+ * Event snapshots are invalidated only after acknowledged event changes.
  * RLS remains the authorization boundary for every operation.
  */
 internal class CommunityEventMutationCoordinator(
@@ -89,6 +117,67 @@ internal class CommunityEventMutationCoordinator(
         requireAcknowledged(changed, "Your event response was not saved.")
     }
 
+    suspend fun joinWaitlist(mutation: ChurchEventWaitlistMutation) {
+        validateWaitlist(mutation)
+        requireAcknowledged(
+            gateway.joinWaitlist(mutation),
+            "You could not be added to the waitlist."
+        )
+    }
+
+    suspend fun acceptWaitlistOffer(mutation: ChurchEventWaitlistMutation) {
+        validateWaitlist(mutation)
+        requireAcknowledged(
+            gateway.acceptWaitlistOffer(mutation),
+            "This waitlist offer is no longer available."
+        )
+    }
+
+    suspend fun leaveWaitlist(mutation: ChurchEventWaitlistMutation) {
+        validateWaitlist(mutation)
+        requireAcknowledged(
+            gateway.leaveWaitlist(mutation),
+            "Your waitlist entry could not be cancelled."
+        )
+    }
+
+    suspend fun checkInAttendee(mutation: ChurchEventAttendanceMutation) {
+        requireIdentity(mutation.organizationId, mutation.eventId)
+        require(mutation.userId.isNotBlank() && mutation.checkedInBy.isNotBlank()) {
+            "Choose a valid attendee and check-in account."
+        }
+        require(mutation.note.length <= 300) { "The check-in note must be 300 characters or fewer." }
+        requireAcknowledged(
+            gateway.checkInAttendee(mutation.copy(note = mutation.note.trim())),
+            "The attendee could not be checked in."
+        )
+    }
+
+    suspend fun removeAttendance(mutation: ChurchEventAttendanceMutation) {
+        requireIdentity(mutation.organizationId, mutation.eventId)
+        require(mutation.userId.isNotBlank()) { "Choose a valid attendee." }
+        requireAcknowledged(
+            gateway.removeAttendance(mutation),
+            "The check-in could not be undone."
+        )
+    }
+
+    suspend fun setReminder(mutation: ChurchEventReminderMutation) {
+        validateReminder(mutation)
+        requireAcknowledged(
+            gateway.setReminder(mutation),
+            "The event reminder could not be saved."
+        )
+    }
+
+    suspend fun removeReminder(mutation: ChurchEventReminderMutation) {
+        validateReminder(mutation)
+        requireAcknowledged(
+            gateway.removeReminder(mutation),
+            "The event reminder could not be removed."
+        )
+    }
+
     private fun validateEvent(mutation: ChurchEventMutation, creating: Boolean) {
         require(mutation.organizationId.isNotBlank()) { "Choose a valid church." }
         if (creating) {
@@ -108,6 +197,17 @@ internal class CommunityEventMutationCoordinator(
             "Enter valid event times. The end must be after the start."
         }
         ZoneId.of(mutation.timeZone)
+    }
+
+    private fun validateWaitlist(mutation: ChurchEventWaitlistMutation) {
+        requireIdentity(mutation.organizationId, mutation.eventId)
+        require(mutation.userId.isNotBlank()) { "Choose a valid member account." }
+    }
+
+    private fun validateReminder(mutation: ChurchEventReminderMutation) {
+        requireIdentity(mutation.organizationId, mutation.eventId)
+        require(mutation.userId.isNotBlank()) { "Choose a valid member account." }
+        require(mutation.minutesBefore in REMINDER_OPTIONS) { "Choose a supported event reminder time." }
     }
 
     private fun ChurchEventMutation.normalized() = copy(
@@ -135,5 +235,6 @@ internal class CommunityEventMutationCoordinator(
         val EVENT_STATUSES = setOf("draft", "published", "completed", "cancelled", "archived")
         val EVENT_AUDIENCES = setOf("organization", "leaders")
         val RSVP_RESPONSES = setOf("going", "maybe", "not_going")
+        val REMINDER_OPTIONS = setOf(5, 10, 15, 30, 60, 120, 1440)
     }
 }
