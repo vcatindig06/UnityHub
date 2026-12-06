@@ -761,13 +761,29 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M48 — Event mutation acknowledgement and cache consistency (2026-12-06)
 
-**Implemented on `feat/unityhub-m48-event-mutation-acknowledgement`; Android CI validation pending.**
+**Merged to `main` in PR #115; Android CI and Community SQL/RLS validation passed.**
 
 - [x] Route event creation, editing, publish/cancel/archive status changes, and RSVP creation/update through one injectable mutation boundary.
 - [x] Require PostgREST-returned rows for event inserts and filtered updates; zero-row/RLS-filtered writes now fail visibly instead of being treated as success.
 - [x] Keep organization, event, and member filters on RSVP updates; validate event identity, audience, status, capacity, timezone, and event time range before the backend write.
 - [x] Invalidate organization event snapshots only after an acknowledged event create/update/status write. RSVP writes do not clear the event-list snapshot because RSVP rows are not part of that cached projection.
 - [x] Add fake-gateway regression coverage for create/update/status/RSVP acknowledgements, zero-row responses, invalid inputs, normalized RSVP notes, and cache invalidation ordering.
-- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch.
+- [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow (PR #115 workflow run 47628418413 passed all jobs; isolated pull-request test update publication passed and stable publishing was skipped).
 
 **Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Existing RLS remains the authorization boundary.
+
+
+### M49 — Privacy-aware availability response coverage across the visible calendar window (2026-12-06)
+
+**Implemented on `feat/unityhub-m49-availability-coverage`; PR #116 workflow #1020 passed all automated gates.**
+
+- [x] Add a pure coverage projection for each date in the active Month (42-day grid), Week, or Agenda window.
+- [x] Count each organization member at most once per date for response coverage, regardless of how many availability blocks they created.
+- [x] Keep separate per-state unique-member counts while calculating overall response coverage from unique member-days, avoiding double-counting people with multiple status blocks.
+- [x] Add member, ministry, and search scope to the leader coverage summary while keeping the status filter from hiding other states in the summary.
+- [x] Label the remainder as **No visible response**, not as unavailable; private blocks and their reasons remain undisclosed and are never inferred.
+- [x] Make each date in the horizontal coverage strip select that date in the existing calendar.
+- [x] Add regression tests for duplicate blocks, mixed statuses, private/unshared data, scoped member denominators, empty dates, and invalid ranges.
+- [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch (PR #116 workflow #1020 / run 47631099720 passed; debug APK upload and isolated test-channel publication passed; stable publisher was skipped).
+
+**Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Coverage is derived only from availability rows already visible through the signed-in leader's existing RLS access.
