@@ -102,9 +102,18 @@ class ChurchContentMutationCoordinatorTest {
                 )
             )
         }.exceptionOrNull()
+        val invalidExpiry = runCatching {
+            coordinator.saveAnnouncement(
+                announcementMutation(
+                    publishAt = "2026-12-05T00:00:00Z",
+                    expiresAt = "2026-12-05T00:00:00Z"
+                )
+            )
+        }.exceptionOrNull()
 
         assertTrue(scheduleFailure is IllegalArgumentException)
         assertTrue(announcementFailure is IllegalArgumentException)
+        assertTrue(invalidExpiry is IllegalArgumentException)
         assertTrue(gateway.calls.isEmpty())
         assertTrue(invalidations.isEmpty())
     }

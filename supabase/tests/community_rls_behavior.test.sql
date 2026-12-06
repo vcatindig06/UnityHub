@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(39);
 
 -- Deterministic fixtures are created by the migration owner before switching
 -- to the authenticated role, so the assertions exercise actual RLS policies.
@@ -51,11 +51,12 @@ insert into public.member_leave_requests
 values
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002',now()+interval '2 days',now()+interval '3 days','','draft');
 
-insert into public.church_announcements(organization_id,title,body,audience,status,created_by)
+insert into public.church_announcements(organization_id,title,body,audience,status,created_by,expires_at)
 values
- ('10000000-0000-0000-0000-000000000001','Public','Published','organization','published','00000000-0000-0000-0000-000000000001'),
- ('10000000-0000-0000-0000-000000000001','Draft','Not yet visible','organization','draft','00000000-0000-0000-0000-000000000001'),
- ('10000000-0000-0000-0000-000000000001','Leaders','Leaders only','leaders','published','00000000-0000-0000-0000-000000000001');
+ ('10000000-0000-0000-0000-000000000001','Public','Published','organization','published','00000000-0000-0000-0000-000000000001',null),
+ ('10000000-0000-0000-0000-000000000001','Draft','Not yet visible','organization','draft','00000000-0000-0000-0000-000000000001',null),
+ ('10000000-0000-0000-0000-000000000001','Leaders','Leaders only','leaders','published','00000000-0000-0000-0000-000000000001',null),
+ ('10000000-0000-0000-0000-000000000001','Expired','Past announcement','organization','published','00000000-0000-0000-0000-000000000001',now()-interval '1 second');
 
 insert into public.church_contacts
  (organization_id,full_name,role_label,contact_type,contact_value,visibility,created_by,is_active)
@@ -87,6 +88,11 @@ select is((select count(*) from public.church_profiles),1::bigint,'member reads 
 select is((select count(*) from public.member_availability_blocks),2::bigint,'member sees own private block and organization-shared blocks, not leaders/private others');
 select is((select count(*) from public.member_leave_requests),2::bigint,'member sees their own pending request and draft, not another member reason');
 select is((select count(*) from public.church_announcements),1::bigint,'member sees published organization announcements only');
+select is(
+ (select count(*) from public.church_announcements where title='Expired'),
+ 0::bigint,
+ 'members cannot read announcements after their expiry instant'
+);
 select is((select count(*) from public.church_events),1::bigint,'member sees published organization events only');
 select is((select count(*) from public.church_event_rsvps),2::bigint,'published organization event RSVP summaries are visible to members');
 
@@ -212,6 +218,11 @@ select lives_ok(
  $$update public.church_profiles set short_description='Updated by admin'
    where organization_id='10000000-0000-0000-0000-000000000001'$$,
  'administrator can update their church profile'
+);
+select is(
+ (select count(*) from public.church_announcements where title='Expired'),
+ 1::bigint,
+ 'church leaders can still read expired announcements for moderation'
 );
 
 with changed as (
