@@ -875,14 +875,30 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M56 — Community hub quick-access navigation polish (2026-12-06)
 
-**Implemented on `feat/community-hub-quick-access-polish-m56`; validation pending.**
+**Merged to `main` in PR #123; Android and Community SQL/RLS workflow #47658519856 passed.**
 
 - [x] Surface **My Church**, **My Availability**, and **Events** as three compact, clearly labeled quick-access actions near the top of the Community hub.
 - [x] Group **Team**, **Team Chat**, **Shared files**, and **My Profile** under a secondary **People and resources** section.
 - [x] Reuse existing UnityHub surface cards, Material 3 typography, semantic primary colors, and minimum touch-target sizing; no new visual theme or navigation destination.
 - [x] Preserve all existing destination callbacks, Community data loading, cache behavior, organization scope, role permissions, and backend contracts.
 - [x] Add a Compose UI test for the three quick-access labels and click callbacks.
-- [ ] Run Android unit tests, debug APK assembly, workspace Compose UI tests, and APK artifact upload on the PR branch.
+- [x] Run Android unit tests, debug APK assembly, workspace Compose UI tests, and APK artifact upload on PR #123 (workflow #47658519856 passed; stable publishing was skipped).
 
 **Delivery gate:** UI-only change. No schema migration, RLS change, production data change, app version bump, stable update publication, or release. Complete physical-device checks for compact widths, 1.3x–2.0x font scale, TalkBack, and navigation gestures before marking the UI polish fully validated.
+
+### M57 — Full-screen Community event editor (2026-12-06)
+
+**Implemented on `feat/community-event-full-screen-editor-m57`; validation pending.**
+
+- [x] Add a reusable full-screen Community editor shell with a fixed title/header, scrollable content area, and persistent Close / primary action footer.
+- [x] Keep the footer responsive to the Android IME and navigation-bar insets; disable dismissal while a save or banner upload is active.
+- [x] Convert Events create/edit from a height-constrained AlertDialog into the full-screen editor.
+- [x] Organize event details into labeled sections for event information, date/location, capacity/recurrence, banner, related services/rehearsals, and audience.
+- [x] Make text fields use the available screen width and keep related-item chips horizontally scrollable on narrow phones.
+- [x] Keep the existing event create/update validations, draft behavior, recurrence semantics, banner upload, linked item IDs, audience values, repository calls, cache invalidation, and organization/RLS boundaries unchanged.
+- [x] Keep validation and save/upload errors visible within the editor instead of requiring the user to leave the form to see the error.
+- [x] Add Compose UI tests for sticky action availability during form scrolling and the close callback.
+- [ ] Run Android unit tests, debug APK assembly, all workspace Compose UI tests, Community SQL/RLS validation, and APK artifact upload on the PR branch.
+
+**Delivery gate:** UI-only presentation change. No schema migration, RLS change, production data change, app version bump, stable update publication, or release. Physically verify date/time keyboard behavior, scrolling, banner selection/upload, TalkBack focus order, and compact-phone/1.3x–2.0x font layouts. Event details and My Church / leave-request editors remain candidates for subsequent full-screen conversions.
 
