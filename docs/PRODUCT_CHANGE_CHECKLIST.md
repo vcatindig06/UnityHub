@@ -46,9 +46,9 @@
 
 ### Members and announcements
 - [x] Show an organization-scoped My Church member directory with search across names, app roles, and ministry assignments; combine leadership/member grouping with a ministry-position filter and display assigned positions in member previews. M44 passed Android, Compose emulator, and Community SQL/RLS validation in PR #111.
-- [~] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules (M52 implemented; validation pending).
-- [ ] Link to existing member profiles; do not duplicate profile data.
-- [ ] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment.
+- [x] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules; M52 passed Android, Compose emulator, and Community SQL/RLS validation in PR #119 (workflow #47635699800).
+- [x] Link directory rows to existing member profiles; do not duplicate profile data (preserved and verified as part of M44/M52).
+- [~] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment (M53 expiry controls implemented; validation pending).
 - [ ] Provide draft/published/archived states and read/unread state where useful.
 - [x] Notify only the intended organization/audience through the existing in-app/push notification pipeline; announcement alerts are audience-scoped and deduplicated.
 - [ ] Keep announcement authoring and moderation behind server-enforced roles.
@@ -227,8 +227,7 @@
 ---
 
 ## 10. Delivery milestones and evidence
-| Milestone | Scope | Status | PR / evidence |
-|---|---|---|---|
+| Milestone | Scope | Status | PR / evidence ||---|---|---|---|
 | M0 — Request baseline | Canonical product checklist and UI/UX library mapping | Complete in PR #74 | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M1 — UI foundation + launch | Reusable roadmap components, amber Awaiting semantic, native animated splash | Implemented; combined Android CI passed; device motion/accessibility QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
 | M2 — Service/calendar polish | List-first default and status-coded service/rehearsal calendars | Implemented; combined Android CI passed; physical-device calendar QA pending | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
@@ -457,8 +456,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Invalidate Home and Community overview snapshots after service assignment creation, response, and removal.
 - [x] Invalidate Community overview after ministry position create/update/delete and member-position assignment/removal.
 - [x] Invalidate Home church and Community summary snapshots after church profile, service schedule, and announcement mutations.- [x] Add a regression test proving organization-wide invalidation removes only the selected page keys and preserves other organizations and unrelated snapshots.
-- [x] Add scoped invalidation for persisted church, event, and personal-availability snapshots, plus in-memory Community member/profile snapshots after successful relevant writes.
-- [x] Keep RSVP, waitlist, reminder, attendance, and leave-request records out of these persisted snapshots; they remain server-loaded, so their mutations do not purge unrelated calendar data.
+- [x] Add scoped invalidation for persisted church, event, and personal-availability snapshots, plus in-memory Community member/profile snapshots after successful relevant writes.- [x] Keep RSVP, waitlist, reminder, attendance, and leave-request records out of these persisted snapshots; they remain server-loaded, so their mutations do not purge unrelated calendar data.
 - [x] Test that snapshot invalidation runs after a successful fake backend mutation and does not run when the fake write fails; verify organization and user scoping.
 - [~] Add repository mutation tests with fake data gateways; M32 introduces an injectable event-status write boundary and verifies commit/failure invalidation. Other Community write paths still need equivalent coverage.
 - [~] Continue the full mutation-entry-point audit; the church, event, availability-block, membership, and profile paths above now invalidate only after success. Leave/RSVP/waitlist/reminder/attendance records are not cached by these snapshots and remain server-loaded.
@@ -688,7 +686,6 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Keep active multi-day events in Upcoming until their interval ends; use the next weekly occurrence rather than the original series start for recurring-event date filters.- [x] Keep exclusive end timestamps from creating an extra event day at midnight; ignore invalid intervals and reversed windows.
 - [x] Add regression tests for one-off/weekly multi-day overlap, active/upcoming and past filters, DST, midnight boundaries, invalid intervals, and reversed windows.
 - [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation (workflow run 47265497254 passed; test-channel update verification passed and stable publishing was skipped).
-
 **Delivery gate:** no database migration, production data change, app version bump, stable update publication, or release.
 
 
@@ -821,3 +818,20 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS validation on PR #119 (workflow run 47635699800 passed all jobs; debug APK and Compose emulator tests passed; stable update publication was skipped).
 
 **Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Continue to use the existing profile-media bucket and organization-scoped member directory data.
+
+
+### M53 — My Church announcement expiry management (2026-12-06)
+
+**Implemented on `feat/unityhub-m53-announcement-expiry`; validation pending.**
+
+- [x] Add an expiry-date picker to the existing leader announcement editor, with an explicit clear/no-expiry action.
+- [x] Treat the selected date as inclusive and store the exclusive start of the following local day in `expires_at`, preserving the full selected date in the selected device timezone.
+- [x] Restore the selected local expiry date when editing an existing announcement and show its expiry date in the My Church announcement list.
+- [x] Hide expired announcements from ordinary member views, including previously cached offline snapshots and notification deep links; retain expired announcements for leaders to moderate.
+- [x] Preserve the original `publish_at` when editing an already-published announcement so edits do not emit duplicate publication notifications.
+- [x] Add unit tests for timezone conversion, DST boundaries, inclusive date round-tripping, exclusive expiry boundaries, and invalid expiry ordering.
+- [x] Add Community RLS behavior tests proving members cannot read expired announcements while church leaders retain access for moderation.
+- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS validation on this milestone branch.
+
+**Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Reuse the existing `expires_at` column, existing announcement audience policies, and existing notification trigger; do not introduce scheduled publication or a client-side authorization substitute.
+
