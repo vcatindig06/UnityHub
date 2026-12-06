@@ -215,7 +215,7 @@
 - [ ] Home church summary card that suppresses unconfigured fields.
 - [ ] Announcement card, pinned/expired state, audience label, and attachment preview.
 - [ ] Event card, event date/time block, RSVP state selector, attendee summary, and event status chip.
-- [ ] Shared month/week/agenda calendar primitives with date selection, status marks, day overflow, legend, timezone, and accessible descriptions.
+- [~] Shared calendar primitives: the six-week Monday-first month grid, date selection, and accessible date descriptions are shared across Availability, Events, Services, and Rehearsals; week/agenda views and feature-specific legends remain screen-owned.
 - [ ] Availability-state chip, availability block editor, recurring schedule selector, and conflict indicator.
 - [ ] Leave request form sections, date-range/time-range inputs, reason field, attachment picker, impact summary, and approval timeline.
 - [ ] Shared warning/amber semantic token for Awaiting/Pending state, applied consistently in both themes.
@@ -888,7 +888,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M57 — Full-screen Community event editor (2026-12-06)
 
-**Implemented on `feat/community-event-full-screen-editor-m57`; validation pending.**
+**Merged to `main` in PR #124; Android and Community SQL/RLS workflow #47659540402 passed.**
 
 - [x] Add a reusable full-screen Community editor shell with a fixed title/header, scrollable content area, and persistent Close / primary action footer.
 - [x] Keep the footer responsive to the Android IME and navigation-bar insets; disable dismissal while a save or banner upload is active.
@@ -898,7 +898,22 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Keep the existing event create/update validations, draft behavior, recurrence semantics, banner upload, linked item IDs, audience values, repository calls, cache invalidation, and organization/RLS boundaries unchanged.
 - [x] Keep validation and save/upload errors visible within the editor instead of requiring the user to leave the form to see the error.
 - [x] Add Compose UI tests for sticky action availability during form scrolling and the close callback.
-- [ ] Run Android unit tests, debug APK assembly, all workspace Compose UI tests, Community SQL/RLS validation, and APK artifact upload on the PR branch.
+- [x] Run Android unit tests, debug APK assembly, workspace Compose UI tests, Community SQL/RLS validation, and APK artifact upload on PR #124 (workflow #47659540402 passed; stable publishing was skipped).
 
 **Delivery gate:** UI-only presentation change. No schema migration, RLS change, production data change, app version bump, stable update publication, or release. Physically verify date/time keyboard behavior, scrolling, banner selection/upload, TalkBack focus order, and compact-phone/1.3x–2.0x font layouts. Event details and My Church / leave-request editors remain candidates for subsequent full-screen conversions.
 
+
+
+### M58 — Shared month-calendar grid (2026-12-06)
+
+**Implemented on `feat/shared-calendar-month-grid-m58`; validation pending.**
+
+- [x] Add a feature-neutral Compose month-grid component with a Monday-first 42-date projection, six consistent week rows, weekday labels, selected/today/adjacent-month states, and accessible date descriptions.
+- [x] Reuse the same month-grid UI in My Availability, Church Events, Service Planning, and Rehearsal Management.
+- [x] Keep feature-specific data projections and semantics intact: availability status dots, event counts, service status markers/legend, and rehearsal status markers/legend remain owned by their screens.
+- [x] Align Services and Rehearsals to the shared 42-date window so the final adjacent-month week cannot render without its corresponding date data.
+- [x] Keep date selection connected to each screen's existing selected-date and displayed-month state; selecting an adjacent-month date moves the calendar to that month.
+- [x] Add unit tests for six-week Monday-first dates, leap-year February, and duplicate-free date generation; add Compose coverage for accessible date labels and adjacent-month selection.
+- [ ] Run Android unit tests, debug APK assembly, workspace Compose UI tests, Community SQL/RLS validation, and APK artifact upload on the PR branch.
+
+**Delivery gate:** UI/presentation and date-projection reuse only. No schema migration, RLS change, production data change, app version bump, stable update publication, or release. Verify touch targets and small-screen/large-font behavior on a physical device; keep week/agenda behavior and feature-specific legends unchanged.
