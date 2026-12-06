@@ -860,7 +860,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M55 — Leave-request impact and history (2026-12-06)
 
-**Implemented on `feat/unityhub-m55-leave-impact-history`; validation pending.**
+**Merged to `main` in PR #122; Android, Compose emulator, and Community SQL/RLS validation passed in workflow #47655752773.**
 
 - [x] Project the signed-in member's eligible service assignments, service role labels, accepted/invited rehearsals, and published Going/Maybe or organizer events into the full inclusive leave date range.
 - [x] Include multi-day event overlaps and separate weekly recurring-event occurrences; clamp displayed occurrence dates to the requested leave window.
@@ -869,9 +869,20 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Scope the private leave editor, reason, notes, handoff text, affected IDs, and reviewer note to the active user and organization so saveable state is not reused after an identity/workspace switch.
 - [x] Add All / Open / History filters to owner and permitted leader views; show submitted and reviewed timestamps in the request's timezone while preserving existing RLS privacy for draft, reason, and reviewer-note visibility.
 - [x] Add pure projection tests for inclusive boundaries, multi-day overlaps, recurring occurrences, duplicate rows, deterministic ordering, reversed ranges, and saved-ID restoration.
-- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, isolated update-publisher tests, pull-request test-channel publication, and Community SQL/RLS validation on this milestone branch.
+- [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, isolated update-publisher tests, pull-request test-channel publication, and Community SQL/RLS validation (PR #122 workflow #47655752773 passed; stable publishing was skipped).
 
 **Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Reuse existing leave-request fields and policies. Do not auto-decline service assignments or remove rehearsal members; approved-request cancellation remains unavailable until its RLS/business rule is designed and validated.
 
+### M56 — Community hub quick-access navigation polish (2026-12-06)
 
+**Implemented on `feat/community-hub-quick-access-polish-m56`; validation pending.**
+
+- [x] Surface **My Church**, **My Availability**, and **Events** as three compact, clearly labeled quick-access actions near the top of the Community hub.
+- [x] Group **Team**, **Team Chat**, **Shared files**, and **My Profile** under a secondary **People and resources** section.
+- [x] Reuse existing UnityHub surface cards, Material 3 typography, semantic primary colors, and minimum touch-target sizing; no new visual theme or navigation destination.
+- [x] Preserve all existing destination callbacks, Community data loading, cache behavior, organization scope, role permissions, and backend contracts.
+- [x] Add a Compose UI test for the three quick-access labels and click callbacks.
+- [ ] Run Android unit tests, debug APK assembly, workspace Compose UI tests, and APK artifact upload on the PR branch.
+
+**Delivery gate:** UI-only change. No schema migration, RLS change, production data change, app version bump, stable update publication, or release. Complete physical-device checks for compact widths, 1.3x–2.0x font scale, TalkBack, and navigation gestures before marking the UI polish fully validated.
 
