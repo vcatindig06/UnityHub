@@ -892,7 +892,12 @@ fun MyAvailabilityScreen(
                         UnityHubMonthCalendarGrid(
                             displayedMonth = displayedMonth,
                             selectedDate = selectedDate,
-                            onDateSelected = { selectedDate = it },
+                            onDateSelected = {
+                                selectedDate = it
+                                if (YearMonth.from(it) != displayedMonth) {
+                                    displayedMonth = YearMonth.from(it)
+                                }
+                            },
                             dayDescription = { calendarDay ->
                                 val dayBlocks = blocksByDate[calendarDay.date].orEmpty()
                                 if (dayBlocks.isEmpty()) {
