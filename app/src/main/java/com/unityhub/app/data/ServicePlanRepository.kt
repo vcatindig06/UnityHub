@@ -35,7 +35,7 @@ data class ServicePlanItemDto(
 )
 
 @Serializable
-private data class NewServicePlan(
+internal data class NewServicePlan(
     @SerialName("organization_id") val organizationId: String,
     val title: String,
     @SerialName("service_date") val serviceDate: String?,
@@ -45,7 +45,7 @@ private data class NewServicePlan(
 )
 
 @Serializable
-private data class NewServicePlanItem(
+internal data class NewServicePlanItem(
     @SerialName("organization_id") val organizationId: String,
     @SerialName("service_plan_id") val servicePlanId: String,
     @SerialName("song_id") val songId: String?,
@@ -58,6 +58,97 @@ private data class NewServicePlanItem(
 )
 
 class ServicePlanRepository(private val client: SupabaseClient) {
+    private val mutationCoordinator = ServicePlanMutationCoordinator(
+        gateway = object : ServicePlanMutationGateway {
+            override suspend fun createPlan(mutation: NewServicePlan): ServicePlanDto? =
+                client.from("service_plans").insert(mutation) { select() }
+                    .decodeList<ServicePlanDto>().singleOrNull()
+
+            override suspend fun updatePlan(mutation: ServicePlanUpdateMutation): Int =
+                client.from("service_plans").update({
+                    set("title", mutation.title)
+                    set("service_date", mutation.serviceDate)
+                    set("start_time", mutation.startTime)
+                    set("notes", mutation.notes)
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.planId)
+                        eq("organization_id", mutation.organizationId)
+                    }
+                }.decodeList<ServicePlanDto>().size
+
+            override suspend fun updateStatus(
+                planId: String,
+                organizationId: String,
+                status: String
+            ): Int =
+                client.from("service_plans").update({ set("status", status) }) {
+                    select()
+                    filter {
+                        eq("id", planId)
+                        eq("organization_id", organizationId)
+                    }
+                }.decodeList<ServicePlanDto>().size
+
+            override suspend fun insertItems(items: List<NewServicePlanItem>): Int =
+                client.from("service_plan_items").insert(items) { select() }
+                    .decodeList<ServicePlanItemDto>().size
+
+            override suspend fun updateItemNotes(
+                identity: ServicePlanItemMutationIdentity,
+                notes: String
+            ): Int =
+                client.from("service_plan_items").update({ set("notes", notes) }) {
+                    select()
+                    filter {
+                        eq("id", identity.itemId)
+                        eq("service_plan_id", identity.planId)
+                        eq("organization_id", identity.organizationId)
+                    }
+                }.decodeList<ServicePlanItemDto>().size
+
+            override suspend fun updateItemDuration(
+                identity: ServicePlanItemMutationIdentity,
+                durationMinutes: Int?
+            ): Int =
+                client.from("service_plan_items").update({
+                    set("duration_minutes", durationMinutes)
+                }) {
+                    select()
+                    filter {
+                        eq("id", identity.itemId)
+                        eq("service_plan_id", identity.planId)
+                        eq("organization_id", identity.organizationId)
+                    }
+                }.decodeList<ServicePlanItemDto>().size
+
+            override suspend fun deleteItem(identity: ServicePlanItemMutationIdentity): Int =
+                client.from("service_plan_items").delete {
+                    select()
+                    filter {
+                        eq("id", identity.itemId)
+                        eq("service_plan_id", identity.planId)
+                        eq("organization_id", identity.organizationId)
+                    }
+                }.decodeList<ServicePlanItemDto>().size
+
+            override suspend fun updateItemOrder(
+                identity: ServicePlanItemMutationIdentity,
+                itemOrder: Int
+            ): Int =
+                client.from("service_plan_items").update({ set("item_order", itemOrder) }) {
+                    select()
+                    filter {
+                        eq("id", identity.itemId)
+                        eq("service_plan_id", identity.planId)
+                        eq("organization_id", identity.organizationId)
+                    }
+                }.decodeList<ServicePlanItemDto>().size
+        },
+        invalidateSnapshots = { organizationId -> invalidateServiceSnapshots(organizationId) }
+    )
+
     suspend fun loadPlans(organizationId: String): List<ServicePlanDto> =
         client.from("service_plans").select {
             filter { eq("organization_id", organizationId) }
@@ -87,58 +178,32 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         val normalizedDate = ServicePlanRules.normalizeDate(serviceDate)
         val normalizedTime = ServicePlanRules.normalizeTime(startTime)
         val normalizedNotes = notes.trim()
-        client.from("service_plans").insert(
+        return mutationCoordinator.createPlan(
             NewServicePlan(
                 organizationId, normalizedTitle, normalizedDate,
                 normalizedTime, normalizedNotes, userId
             )
         )
-
-        // The current client API inserts without decoding a returned row.
-        // Reload only this organization's plans and resolve the row just
-        // created so the Setlist action can open its editor immediately.
-        val createdPlan = loadPlans(organizationId)
-            .filter { plan ->
-                plan.createdBy == userId &&
-                    plan.title == normalizedTitle &&
-                    plan.serviceDate == normalizedDate &&
-                    plan.startTime == normalizedTime &&
-                    plan.notes == normalizedNotes
-            }
-            .maxByOrNull { it.createdAt }
-            ?: throw IllegalStateException("The new service was saved but could not be opened. Refresh the service list.")
-        invalidateServiceSnapshots(organizationId)
-        return createdPlan
     }
 
     suspend fun updatePlan(
         planId: String, organizationId: String, title: String,
         serviceDate: String, startTime: String, notes: String
     ) {
-        val normalizedTitle = ServicePlanRules.normalizeTitle(title)
-        client.from("service_plans").update({
-            set("title", normalizedTitle)
-            set("service_date", ServicePlanRules.normalizeDate(serviceDate))
-            set("start_time", ServicePlanRules.normalizeTime(startTime))
-            set("notes", notes.trim())
-        }) {
-            filter {
-                eq("id", planId)
-                eq("organization_id", organizationId)
-            }
-        }
-        invalidateServiceSnapshots(organizationId)
+        mutationCoordinator.updatePlan(
+            ServicePlanUpdateMutation(
+                planId = planId,
+                organizationId = organizationId,
+                title = ServicePlanRules.normalizeTitle(title),
+                serviceDate = ServicePlanRules.normalizeDate(serviceDate),
+                startTime = ServicePlanRules.normalizeTime(startTime),
+                notes = notes.trim()
+            )
+        )
     }
 
     suspend fun updateStatus(planId: String, organizationId: String, status: String) {
-        require(status in setOf("draft", "published", "completed", "cancelled"))
-        client.from("service_plans").update({ set("status", status) }) {
-            filter {
-                eq("id", planId)
-                eq("organization_id", organizationId)
-            }
-        }
-        invalidateServiceSnapshots(organizationId)
+        mutationCoordinator.updateStatus(planId, organizationId, status)
     }
 
     suspend fun addSongToPlan(
@@ -147,13 +212,16 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         require(song.organizationId == organizationId) {
             "This song does not belong to the current worship team."
         }
-        client.from("service_plan_items").insert(
-            NewServicePlanItem(
-                organizationId, planId, song.id, song.title, "song",
-                song.chordpro, itemOrder, null, ""
+        mutationCoordinator.insertItems(
+            organizationId,
+            planId,
+            listOf(
+                NewServicePlanItem(
+                    organizationId, planId, song.id, song.title, "song",
+                    song.chordpro, itemOrder, null, ""
+                )
             )
         )
-        invalidateServiceSnapshots(organizationId)
     }
 
     suspend fun addSongSetlistToPlan(
@@ -182,7 +250,9 @@ class ServicePlanRepository(private val client: SupabaseClient) {
             targetPlanId = planId
         )
 
-        client.from("service_plan_items").insert(
+        mutationCoordinator.insertItems(
+            organizationId,
+            planId,
             preparedItems.map { item ->
                 NewServicePlanItem(
                     organizationId = item.organizationId,
@@ -197,7 +267,6 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 )
             }
         )
-        invalidateServiceSnapshots(organizationId)
         return preparedItems.size
     }
 
@@ -229,7 +298,9 @@ class ServicePlanRepository(private val client: SupabaseClient) {
             targetPlanId = targetPlan.id
         )
 
-        client.from("service_plan_items").insert(
+        mutationCoordinator.insertItems(
+            organizationId,
+            targetPlanId,
             preparedItems.map { item ->
                 NewServicePlanItem(
                     organizationId = item.organizationId,
@@ -244,7 +315,6 @@ class ServicePlanRepository(private val client: SupabaseClient) {
                 )
             }
         )
-        invalidateServiceSnapshots(organizationId)
         return preparedItems.size
     }
 
@@ -260,13 +330,16 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         require(durationMinutes == null || durationMinutes in 0..600) {
             "Duration must be between 0 and 600 minutes."
         }
-        client.from("service_plan_items").insert(
-            NewServicePlanItem(
-                organizationId, planId, null, normalizedTitle, itemType,
-                "", itemOrder, durationMinutes, ""
+        mutationCoordinator.insertItems(
+            organizationId,
+            planId,
+            listOf(
+                NewServicePlanItem(
+                    organizationId, planId, null, normalizedTitle, itemType,
+                    "", itemOrder, durationMinutes, ""
+                )
             )
         )
-        invalidateServiceSnapshots(organizationId)
     }
 
     suspend fun updateItemNotes(
@@ -275,18 +348,11 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         organizationId: String,
         notes: String
     ) {
-        require(itemId.isNotBlank() && planId.isNotBlank() && organizationId.isNotBlank())
         val normalizedNotes = ServicePlanRules.normalizeItemNotes(notes)
-        client.from("service_plan_items").update({
-            set("notes", normalizedNotes)
-        }) {
-            filter {
-                eq("id", itemId)
-                eq("service_plan_id", planId)
-                eq("organization_id", organizationId)
-            }
-        }
-        invalidateServiceSnapshots(organizationId)
+        mutationCoordinator.updateItemNotes(
+            ServicePlanItemMutationIdentity(itemId, planId, organizationId),
+            normalizedNotes
+        )
     }
 
     suspend fun updateItemDuration(
@@ -295,29 +361,17 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         organizationId: String,
         durationMinutes: Int?
     ) {
-        require(itemId.isNotBlank() && planId.isNotBlank() && organizationId.isNotBlank())
         val normalizedDuration = ServicePlanRules.normalizeDuration(durationMinutes)
-        client.from("service_plan_items").update({
-            set("duration_minutes", normalizedDuration)
-        }) {
-            filter {
-                eq("id", itemId)
-                eq("service_plan_id", planId)
-                eq("organization_id", organizationId)
-            }
-        }
-        invalidateServiceSnapshots(organizationId)
+        mutationCoordinator.updateItemDuration(
+            ServicePlanItemMutationIdentity(itemId, planId, organizationId),
+            normalizedDuration
+        )
     }
 
     suspend fun removeItem(itemId: String, planId: String, organizationId: String) {
-        client.from("service_plan_items").delete {
-            filter {
-                eq("id", itemId)
-                eq("service_plan_id", planId)
-                eq("organization_id", organizationId)
-            }
-        }
-        invalidateServiceSnapshots(organizationId)
+        mutationCoordinator.removeItem(
+            ServicePlanItemMutationIdentity(itemId, planId, organizationId)
+        )
     }
 
     suspend fun moveItem(
@@ -326,29 +380,18 @@ class ServicePlanRepository(private val client: SupabaseClient) {
     ) {
         val targetIndex = index + direction
         if (index !in items.indices || targetIndex !in items.indices) return
-        val current = items[index]
-        val target = items[targetIndex]
-        updateItemOrder(current.id, planId, organizationId, target.itemOrder)
-        updateItemOrder(target.id, planId, organizationId, current.itemOrder)
-        invalidateServiceSnapshots(organizationId)
+        mutationCoordinator.moveItems(
+            current = items[index],
+            target = items[targetIndex],
+            planId = planId,
+            organizationId = organizationId
+        )
     }
 
     private fun invalidateServiceSnapshots(organizationId: String) {
         WorkspacePageMemoryCache.invalidateOrganizationPages(
             organizationId, "home-services", "service-planning", "community-overview"
         )
-    }
-
-    private suspend fun updateItemOrder(
-        itemId: String, planId: String, organizationId: String, newOrder: Int
-    ) {
-        client.from("service_plan_items").update({ set("item_order", newOrder) }) {
-            filter {
-                eq("id", itemId)
-                eq("service_plan_id", planId)
-                eq("organization_id", organizationId)
-            }
-        }
     }
 
 }
