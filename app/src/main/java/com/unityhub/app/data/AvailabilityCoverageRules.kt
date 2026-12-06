@@ -46,7 +46,7 @@ internal object AvailabilityCoverageRules {
     ): AvailabilityCoverageRange {
         val members = memberUserIds.filter(String::isNotBlank).toSet()
         val spanDays = java.time.temporal.ChronoUnit.DAYS.between(startDate, endDateExclusive)
-        require(spanDays in 0..62) { "Availability coverage windows must be between 0 and 62 days." }
+        require(spanDays in 0L..62L) { "Availability coverage windows must be between 0 and 62 days." }
 
         val days = buildList {
             var date = startDate
