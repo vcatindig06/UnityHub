@@ -42,7 +42,7 @@ data class RehearsalAttendanceSnapshot(
 )
 
 @Serializable
-private data class NewRehearsal(
+internal data class NewRehearsal(
     @SerialName("organization_id") val organizationId: String,
     val title: String,
     @SerialName("rehearsal_date") val rehearsalDate: String,
@@ -55,7 +55,7 @@ private data class NewRehearsal(
 )
 
 @Serializable
-private data class NewRehearsalAssignment(
+internal data class NewRehearsalAssignment(
     @SerialName("organization_id") val organizationId: String,
     @SerialName("rehearsal_id") val rehearsalId: String,
     @SerialName("member_id") val memberId: String,
@@ -65,6 +65,104 @@ private data class NewRehearsalAssignment(
 class RehearsalRepository(private val client: SupabaseClient) {
 
     private val teamRepository = ServiceAssignmentRepository(client)
+
+    private val mutationCoordinator = RehearsalMutationCoordinator(
+        gateway = object : RehearsalMutationGateway {
+            override suspend fun createRehearsal(mutation: NewRehearsal): RehearsalDto? =
+                client.from("rehearsals").insert(mutation) { select() }
+                    .decodeList<RehearsalDto>().singleOrNull()
+
+            override suspend fun updateRehearsal(mutation: RehearsalUpdateMutation): Int =
+                client.from("rehearsals").update({
+                    set("title", mutation.title)
+                    set("rehearsal_date", mutation.rehearsalDate)
+                    set("start_time", mutation.startTime)
+                    set("end_time", mutation.endTime)
+                    set("location", mutation.location)
+                    set("notes", mutation.notes)
+                    set("service_plan_id", mutation.servicePlanId)
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.rehearsalId)
+                        eq("organization_id", mutation.organizationId)
+                    }
+                }.decodeList<RehearsalDto>().size
+
+            override suspend fun updateStatus(
+                rehearsalId: String,
+                organizationId: String,
+                status: String
+            ): Int =
+                client.from("rehearsals").update({
+                    set("status", status)
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", rehearsalId)
+                        eq("organization_id", organizationId)
+                    }
+                }.decodeList<RehearsalDto>().size
+
+            override suspend fun deleteRehearsal(rehearsalId: String, organizationId: String): Int =
+                client.from("rehearsals").delete {
+                    select()
+                    filter {
+                        eq("id", rehearsalId)
+                        eq("organization_id", organizationId)
+                    }
+                }.decodeList<RehearsalDto>().size
+
+            override suspend fun insertAssignments(assignments: List<NewRehearsalAssignment>): Int =
+                client.from("rehearsal_assignments").insert(assignments) { select() }
+                    .decodeList<RehearsalAssignmentDto>().size
+
+            override suspend fun deleteAssignment(assignmentId: String, organizationId: String): Int =
+                client.from("rehearsal_assignments").delete {
+                    select()
+                    filter {
+                        eq("id", assignmentId)
+                        eq("organization_id", organizationId)
+                    }
+                }.decodeList<RehearsalAssignmentDto>().size
+
+            override suspend fun updateAvailabilityResponse(
+                mutation: RehearsalAvailabilityResponseMutation
+            ): RehearsalAssignmentDto? =
+                client.from("rehearsal_assignments").update({
+                    set("response_status", mutation.response)
+                    set("response_note", "")
+                    set("responded_at", mutation.respondedAt)
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.assignmentId)
+                        eq("rehearsal_id", mutation.rehearsalId)
+                        eq("organization_id", mutation.organizationId)
+                        eq("member_id", mutation.memberId)
+                    }
+                }.decodeList<RehearsalAssignmentDto>().singleOrNull()
+
+            override suspend fun markAttendance(
+                mutation: RehearsalAttendanceMutation
+            ): RehearsalAssignmentDto? =
+                client.from("rehearsal_assignments").update({
+                    set("response_status", mutation.status)
+                    set("response_note", mutation.note)
+                    set("responded_at", mutation.respondedAt)
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.assignmentId)
+                        eq("organization_id", mutation.organizationId)
+                    }
+                }.decodeList<RehearsalAssignmentDto>().singleOrNull()
+        },
+        invalidateSnapshots = ::invalidateRehearsalSnapshots
+    )
+
 
     suspend fun loadRehearsals(organizationId: String): List<RehearsalDto> {
         require(organizationId.isNotBlank())
@@ -154,51 +252,19 @@ class RehearsalRepository(private val client: SupabaseClient) {
         servicePlanId: String?,
         memberIds: Set<String>
     ): RehearsalDto {
-        require(organizationId.isNotBlank() && userId.isNotBlank())
         val normalizedStart = RehearsalRules.normalizeTime(startTime)
-        val normalizedTitle = RehearsalRules.normalizeTitle(title)
-        val normalizedDate = RehearsalRules.normalizeDate(date)
-        val normalizedEnd = RehearsalRules.normalizeEndTime(normalizedStart, endTime)
-        val normalizedLocation = RehearsalRules.normalizeLocation(location)
-        val normalizedNotes = RehearsalRules.normalizeNotes(notes)
-
-        // Supabase/Postgrest can return an empty response body for INSERT.
-        // Do not decode that EOF body as a JSON array; insert first, then load
-        // the new row from the organization-scoped list.
-        client.from("rehearsals").insert(
-            NewRehearsal(
-                organizationId = organizationId,
-                title = normalizedTitle,
-                rehearsalDate = normalizedDate,
-                startTime = normalizedStart,
-                endTime = normalizedEnd,
-                location = normalizedLocation,
-                notes = normalizedNotes,
-                servicePlanId = servicePlanId?.takeIf(String::isNotBlank),
-                createdBy = userId
-            )
+        val mutation = NewRehearsal(
+            organizationId = organizationId,
+            title = RehearsalRules.normalizeTitle(title),
+            rehearsalDate = RehearsalRules.normalizeDate(date),
+            startTime = normalizedStart,
+            endTime = RehearsalRules.normalizeEndTime(normalizedStart, endTime),
+            location = RehearsalRules.normalizeLocation(location),
+            notes = RehearsalRules.normalizeNotes(notes),
+            servicePlanId = servicePlanId?.takeIf(String::isNotBlank),
+            createdBy = userId
         )
-        val created = loadRehearsals(organizationId)
-            .filter { rehearsal ->
-                rehearsal.createdBy == userId &&
-                    rehearsal.title == normalizedTitle &&
-                    rehearsal.rehearsalDate == normalizedDate &&
-                    rehearsal.startTime.take(5) == normalizedStart &&
-                    rehearsal.location == normalizedLocation &&
-                    rehearsal.notes == normalizedNotes
-            }
-            .maxByOrNull { it.createdAt }
-            ?: throw IllegalStateException(
-                "The rehearsal was saved but could not be opened. Refresh the rehearsal list."
-            )
-
-        try {
-            insertAssignments(created.id, organizationId, userId, memberIds)
-        } catch (exception: Exception) {
-            runCatching { deleteRehearsal(created.id, organizationId) }
-            throw exception
-        }
-        return created
+        return mutationCoordinator.createRehearsal(mutation, memberIds)
     }
 
     suspend fun updateRehearsal(
@@ -214,45 +280,33 @@ class RehearsalRepository(private val client: SupabaseClient) {
         servicePlanId: String?,
         memberIds: Set<String>
     ) {
-        require(rehearsalId.isNotBlank() && organizationId.isNotBlank() && userId.isNotBlank())
         val normalizedStart = RehearsalRules.normalizeTime(startTime)
-        client.from("rehearsals").update({
-            set("title", RehearsalRules.normalizeTitle(title))
-            set("rehearsal_date", RehearsalRules.normalizeDate(date))
-            set("start_time", normalizedStart)
-            set("end_time", RehearsalRules.normalizeEndTime(normalizedStart, endTime))
-            set("location", RehearsalRules.normalizeLocation(location))
-            set("notes", RehearsalRules.normalizeNotes(notes))
-            set("service_plan_id", servicePlanId?.takeIf(String::isNotBlank))
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter {
-                eq("id", rehearsalId)
-                eq("organization_id", organizationId)
-            }
-        }
-        syncAssignments(rehearsalId, organizationId, userId, memberIds)
+        val mutation = RehearsalUpdateMutation(
+            rehearsalId = rehearsalId,
+            organizationId = organizationId,
+            title = RehearsalRules.normalizeTitle(title),
+            rehearsalDate = RehearsalRules.normalizeDate(date),
+            startTime = normalizedStart,
+            endTime = RehearsalRules.normalizeEndTime(normalizedStart, endTime),
+            location = RehearsalRules.normalizeLocation(location),
+            notes = RehearsalRules.normalizeNotes(notes),
+            servicePlanId = servicePlanId?.takeIf(String::isNotBlank)
+        )
+        val currentAssignments = loadAssignments(rehearsalId, organizationId)
+        mutationCoordinator.updateRehearsal(
+            mutation = mutation,
+            currentAssignments = currentAssignments,
+            selectedMemberIds = memberIds,
+            assignedBy = userId
+        )
     }
 
     suspend fun updateStatus(rehearsalId: String, organizationId: String, status: String) {
-        client.from("rehearsals").update({
-            set("status", RehearsalRules.normalizeStatus(status))
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter {
-                eq("id", rehearsalId)
-                eq("organization_id", organizationId)
-            }
-        }
+        mutationCoordinator.updateStatus(rehearsalId, organizationId, status)
     }
 
     suspend fun deleteRehearsal(rehearsalId: String, organizationId: String) {
-        client.from("rehearsals").delete {
-            filter {
-                eq("id", rehearsalId)
-                eq("organization_id", organizationId)
-            }
-        }
+        mutationCoordinator.deleteRehearsal(rehearsalId, organizationId)
     }
 
     suspend fun respond(
@@ -261,29 +315,16 @@ class RehearsalRepository(private val client: SupabaseClient) {
         organizationId: String,
         memberId: String,
         response: String
-    ): Boolean {
-        require(
-            assignmentId.isNotBlank() && rehearsalId.isNotBlank() &&
-                organizationId.isNotBlank() && memberId.isNotBlank()
+    ): Boolean = mutationCoordinator.respond(
+        RehearsalAvailabilityResponseMutation(
+            assignmentId = assignmentId,
+            rehearsalId = rehearsalId,
+            organizationId = organizationId,
+            memberId = memberId,
+            response = response,
+            respondedAt = Instant.now().toString()
         )
-        require(RehearsalRules.isAvailabilityResponse(response)) {
-            "Choose whether you are available or unable to attend."
-        }
-        val updated = client.from("rehearsal_assignments").update({
-            set("response_status", response)
-            set("response_note", "")
-            set("responded_at", Instant.now().toString())
-        }) {
-            select()
-            filter {
-                eq("id", assignmentId)
-                eq("rehearsal_id", rehearsalId)
-                eq("organization_id", organizationId)
-                eq("member_id", memberId)
-            }
-        }.decodeList<RehearsalAssignmentDto>()
-        return updated.any { it.responseStatus == response }
-    }
+    )
 
     suspend fun markAttendance(
         assignmentId: String,
@@ -291,58 +332,25 @@ class RehearsalRepository(private val client: SupabaseClient) {
         status: String,
         note: String = ""
     ) {
-        require(RehearsalRules.isAttendanceResult(status))
-        require(note.trim().length <= 500)
-        client.from("rehearsal_assignments").update({
-            set("response_status", status)
-            set("response_note", note.trim())
-            set("responded_at", Instant.now().toString())
-        }) {
-            filter {
-                eq("id", assignmentId)
-                eq("organization_id", organizationId)
-            }
-        }
-    }
-
-    private suspend fun insertAssignments(
-        rehearsalId: String,
-        organizationId: String,
-        userId: String,
-        memberIds: Set<String>
-    ) {
-        val newAssignments = memberIds.filter(String::isNotBlank).distinct().map { memberId ->
-            NewRehearsalAssignment(organizationId, rehearsalId, memberId, userId)
-        }
-        if (newAssignments.isNotEmpty()) {
-            client.from("rehearsal_assignments").insert(newAssignments)
-        }
-    }
-
-    private suspend fun syncAssignments(
-        rehearsalId: String,
-        organizationId: String,
-        userId: String,
-        selectedMemberIds: Set<String>
-    ) {
-        val current = loadAssignments(rehearsalId, organizationId)
-        val currentByMember = current.associateBy { it.memberId }
-        val selected = selectedMemberIds.filter(String::isNotBlank).toSet()
-
-        current.filter { it.memberId !in selected }.forEach { assignment ->
-            client.from("rehearsal_assignments").delete {
-                filter {
-                    eq("id", assignment.id)
-                    eq("organization_id", organizationId)
-                }
-            }
-        }
-
-        insertAssignments(
-            rehearsalId = rehearsalId,
-            organizationId = organizationId,
-            userId = userId,
-            memberIds = selected - currentByMember.keys
+        mutationCoordinator.markAttendance(
+            RehearsalAttendanceMutation(
+                assignmentId = assignmentId,
+                organizationId = organizationId,
+                status = status,
+                note = note,
+                respondedAt = Instant.now().toString()
+            )
         )
     }
+
+}
+
+
+private fun invalidateRehearsalSnapshots(organizationId: String) {
+    WorkspacePageMemoryCache.invalidateOrganizationPages(
+        organizationId,
+        "home-services",
+        "service-planning",
+        "community-overview"
+    )
 }
