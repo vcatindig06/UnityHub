@@ -88,6 +88,7 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubMonthCalendarGrid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -888,57 +889,38 @@ fun MyAvailabilityScreen(
                         FilterChip(selected = calendarView == "agenda", onClick = { calendarView = "agenda" }, label = { Text("Agenda") })
                     }
                     if (calendarView == "month") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        UnityHubMonthCalendarGrid(
+                            displayedMonth = displayedMonth,
+                            selectedDate = selectedDate,
+                            onDateSelected = { selectedDate = it },
+                            dayDescription = { calendarDay ->
+                                val dayBlocks = blocksByDate[calendarDay.date].orEmpty()
+                                if (dayBlocks.isEmpty()) {
+                                    "No availability blocks"
+                                } else {
+                                    dayBlocks.map { it.status.replaceFirstChar(Char::uppercase) }
+                                        .distinct()
+                                        .joinToString(", ")
                                 }
-                            }
-                        }
-                        val first = displayedMonth.atDay(1)
-                        val offset = first.dayOfWeek.value - 1
-                        val dates = (0 until 42).map { first.minusDays(offset.toLong()).plusDays(it.toLong()) }
-                        dates.chunked(7).forEach { week ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                week.forEach { date ->
-                                    val dateBlocks = blocksByDate[date].orEmpty()
-                                    val inMonth = date.month == displayedMonth.month
-                                    val selected = date == selectedDate
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .background(
-                                                if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                                RoundedCornerShape(10.dp)
+                            },
+                            dayContent = { calendarDay ->
+                                val dayBlocks = blocksByDate[calendarDay.date].orEmpty()
+                                if (dayBlocks.isNotEmpty()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        dayBlocks.take(3).forEach { block ->
+                                            Box(
+                                                Modifier.size(5.dp).background(
+                                                    availabilityColor(block.status),
+                                                    CircleShape
+                                                )
                                             )
-                                            .clickable { selectedDate = date }
-                                            .semantics {
-                                                contentDescription = date.toString() + if (dateBlocks.isEmpty()) "" else
-                                                    ", " + dateBlocks.joinToString { it.status }
-                                            }
-                                            .padding(vertical = 4.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            date.dayOfMonth.toString(),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (!inMonth) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                            else if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                            else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        if (dateBlocks.isNotEmpty()) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                dateBlocks.take(3).forEach { block ->
-                                                    Box(Modifier.size(5.dp).background(availabilityColor(block.status), CircleShape))
-                                                }
-                                            }
                                         }
                                     }
+                                } else {
+                                    Box(Modifier.size(12.dp))
                                 }
                             }
-                        }
+                        )
                     } else {
                         val weekStart = selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
                         val dates = if (calendarView == "week") {
@@ -970,6 +952,7 @@ fun MyAvailabilityScreen(
                                 Text(dateBlocks.size.toString(), style = MaterialTheme.typography.labelMedium)
                             }
                         }
+                    
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
