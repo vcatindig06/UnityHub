@@ -408,10 +408,23 @@ class ServicePlanningMutationCoordinatorTest {
 
     private class FakeAssignmentGateway : ServiceAssignmentMutationGateway {
         val calls = mutableListOf<String>()
-        var assignmentResult: ServiceAssignmentDto? = assignment()
-        var responseResult: ServiceAssignmentDto? = assignment()
+        var assignmentResult: ServiceAssignmentDto? = assignmentDto()
+        var responseResult: ServiceAssignmentDto? = assignmentDto()
         var responseMutation: ServiceAssignmentResponseMutation? = null
         var removeRows = 1
+
+        private fun assignmentDto() = ServiceAssignmentDto(
+            id = "assignment-1",
+            organizationId = "org-1",
+            servicePlanId = "service-1",
+            memberId = "member-1",
+            roleLabel = "Electric Guitar",
+            responseStatus = "declined",
+            responseNote = "I have a schedule conflict.",
+            assignedBy = "user-1",
+            respondedAt = "2026-12-06T00:00:00Z",
+            createdAt = "2026-12-01T00:00:00Z"
+        )
 
         override suspend fun assignMember(mutation: NewServiceAssignment): ServiceAssignmentDto? {
             calls += "assign"
