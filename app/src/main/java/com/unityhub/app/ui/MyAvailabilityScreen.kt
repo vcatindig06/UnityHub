@@ -1596,6 +1596,14 @@ private fun AvailabilityLegend(label: String, status: String) {
     }
 }
 
+private fun formatLeaveRequestTimestamp(value: String?, zone: ZoneId): String =
+    value?.let { raw ->
+        runCatching {
+            Instant.parse(raw).atZone(zone)
+                .format(DateTimeFormatter.ofPattern("MM-dd-yyyy hh-mm a", Locale.US))
+        }.getOrNull()
+    } ?: "Date unavailable"
+
 private fun availabilityColor(status: String) = when (status) {
     "available" -> androidx.compose.ui.graphics.Color(0xFF315C46)
     "busy" -> androidx.compose.ui.graphics.Color(0xFFB59A5A)
