@@ -757,3 +757,17 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify rehearsal reference setlists, rehearsal-only Live Stage, chat long-press/copy/reaction behavior, What's New unread dot, and notification auto-read on a physical Android device.
 
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release. Preserve current organization-scoped data, existing song/service/rehearsal schemas, notification recipient RLS, and offline response queues.
+
+
+### M48 — Event mutation acknowledgement and cache consistency (2026-12-06)
+
+**Implemented on `feat/unityhub-m48-event-mutation-acknowledgement`; Android CI validation pending.**
+
+- [x] Route event creation, editing, publish/cancel/archive status changes, and RSVP creation/update through one injectable mutation boundary.
+- [x] Require PostgREST-returned rows for event inserts and filtered updates; zero-row/RLS-filtered writes now fail visibly instead of being treated as success.
+- [x] Keep organization, event, and member filters on RSVP updates; validate event identity, audience, status, capacity, timezone, and event time range before the backend write.
+- [x] Invalidate organization event snapshots only after an acknowledged event create/update/status write. RSVP writes do not clear the event-list snapshot because RSVP rows are not part of that cached projection.
+- [x] Add fake-gateway regression coverage for create/update/status/RSVP acknowledgements, zero-row responses, invalid inputs, normalized RSVP notes, and cache invalidation ordering.
+- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch.
+
+**Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Existing RLS remains the authorization boundary.
