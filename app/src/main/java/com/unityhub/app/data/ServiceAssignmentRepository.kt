@@ -48,7 +48,7 @@ private data class ProfileNameDto(
 )
 
 @Serializable
-private data class NewServiceAssignment(
+internal data class NewServiceAssignment(
     @SerialName("organization_id") val organizationId: String,
     @SerialName("service_plan_id") val servicePlanId: String,
     @SerialName("member_id") val memberId: String,
@@ -93,6 +93,48 @@ internal object ServiceAssignmentRules {
 }
 
 class ServiceAssignmentRepository(private val client: SupabaseClient) {
+
+    private val mutationCoordinator = ServiceAssignmentMutationCoordinator(
+        gateway = object : ServiceAssignmentMutationGateway {
+            override suspend fun assignMember(mutation: NewServiceAssignment): ServiceAssignmentDto? =
+                client.from("service_plan_assignments").insert(mutation) { select() }
+                    .decodeList<ServiceAssignmentDto>().singleOrNull()
+
+            override suspend fun respond(
+                mutation: ServiceAssignmentResponseMutation
+            ): ServiceAssignmentDto? =
+                client.from("service_plan_assignments").update({
+                    set("response_status", mutation.response)
+                    set("response_note", mutation.responseNote)
+                    set("responded_at", mutation.respondedAt)
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.assignmentId)
+                        eq("organization_id", mutation.organizationId)
+                        eq("member_id", mutation.memberId)
+                    }
+                }.decodeList<ServiceAssignmentDto>().singleOrNull()
+
+            override suspend fun removeAssignment(
+                assignmentId: String,
+                organizationId: String
+            ): Int =
+                client.from("service_plan_assignments").delete {
+                    select()
+                    filter {
+                        eq("id", assignmentId)
+                        eq("organization_id", organizationId)
+                    }
+                }.decodeList<ServiceAssignmentDto>().size
+        },
+        invalidateSnapshots = { organizationId ->
+            WorkspacePageMemoryCache.invalidateOrganizationPages(
+                organizationId, "home-services", "service-planning", "community-overview"
+            )
+        }
+    )
+
 
     suspend fun loadAssignments(
         servicePlanId: String,
@@ -227,19 +269,14 @@ class ServiceAssignmentRepository(private val client: SupabaseClient) {
         roleLabel: String,
         assignedBy: String
     ) {
-        val normalizedRole = ServiceAssignmentRules.normalizeRoleLabel(roleLabel)
-        require(memberId.isNotBlank() && assignedBy.isNotBlank())
-        client.from("service_plan_assignments").insert(
+        mutationCoordinator.assignMember(
             NewServiceAssignment(
                 organizationId = organizationId,
                 servicePlanId = servicePlanId,
                 memberId = memberId,
-                roleLabel = normalizedRole,
+                roleLabel = roleLabel,
                 assignedBy = assignedBy
             )
-        )
-        WorkspacePageMemoryCache.invalidateOrganizationPages(
-            organizationId, "home-services", "community-overview"
         )
     }
 
@@ -249,43 +286,21 @@ class ServiceAssignmentRepository(private val client: SupabaseClient) {
         memberId: String,
         response: String,
         responseNote: String = ""
-    ): Boolean {
-        require(assignmentId.isNotBlank() && organizationId.isNotBlank() && memberId.isNotBlank())
-        require(ServiceAssignmentRules.isValidResponse(response))
-        val normalizedNote = if (response == "declined") {
-            ServiceAssignmentRules.normalizeResponseNote(responseNote)
-        } else {
-            ""
-        }
-        val updated = client.from("service_plan_assignments").update({
-            set("response_status", response)
-            set("response_note", normalizedNote)
-            set("responded_at", Instant.now().toString())
-        }) {
-            select()
-            filter {
-                eq("id", assignmentId)
-                eq("organization_id", organizationId)
-                eq("member_id", memberId)
-            }
-        }.decodeList<ServiceAssignmentDto>()
-        val saved = updated.any {
-            it.responseStatus == response && it.responseNote == normalizedNote
-        }
-        if (saved) {
-            WorkspacePageMemoryCache.invalidateOrganizationPages(
-                organizationId, "home-services", "community-overview"
-            )
-        }
-        return saved
-    }
+    ): Boolean = mutationCoordinator.respond(
+        ServiceAssignmentResponseMutation(
+            assignmentId = assignmentId,
+            organizationId = organizationId,
+            memberId = memberId,
+            response = response,
+            responseNote = responseNote,
+            respondedAt = Instant.now().toString()
+        )
+    )
 
     suspend fun removeAssignment(assignmentId: String, organizationId: String) {
-        client.from("service_plan_assignments").delete {
-            filter {
-                eq("id", assignmentId)
-                eq("organization_id", organizationId)
-            }
+        mutationCoordinator.removeAssignment(assignmentId, organizationId)
+    }
+}
         }
         WorkspacePageMemoryCache.invalidateOrganizationPages(
             organizationId, "home-services", "community-overview"
