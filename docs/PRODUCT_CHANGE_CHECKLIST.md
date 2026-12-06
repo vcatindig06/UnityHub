@@ -787,3 +787,18 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch (PR #116 workflow #1020 / run 47631099720 passed; debug APK upload and isolated test-channel publication passed; stable publisher was skipped).
 
 **Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Coverage is derived only from availability rows already visible through the signed-in leader's existing RLS access.
+
+
+### M50 — Service planning write acknowledgement and cache consistency (2026-12-06)
+
+**Implemented on `feat/unityhub-m50-service-write-integrity`; automated validation pending.**
+
+- [x] Centralize service-plan create/update/status writes behind an injectable mutation coordinator and require returned PostgREST rows.
+- [x] Require acknowledged rows for run-sheet song/custom-item inserts, setlist imports/copies, item edits, item deletes, and both halves of item reordering.
+- [x] Invalidate organization service snapshots only after acknowledged writes; if a reorder's first update succeeds but its second fails, invalidate the potentially partially changed snapshot before propagating the failure.
+- [x] Require returned rows for assignment creation, response updates, and assignment removal; preserve organization, service, and member filters.
+- [x] Invalidate Home, service-planning, and Community snapshots after acknowledged assignment changes; keep zero-row responses from being reported as success.
+- [x] Add fake-gateway regression tests for create/update/status, batch item inserts, item edits/deletes, partial reorder failure, assignment creation/responses/removal, and invalidation ordering.
+- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch.
+
+**Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Existing service-plan, run-sheet, assignment, organization-scoping, and RLS contracts remain unchanged.
