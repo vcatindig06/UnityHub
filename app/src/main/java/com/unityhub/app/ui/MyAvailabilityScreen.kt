@@ -360,18 +360,22 @@ fun MyAvailabilityScreen(
                 .forEach { assignment ->
                     val date = runCatching { LocalDate.parse(assignment.servicePlan.serviceDate) }.getOrNull()
                         ?: return@forEach
+                    val responseStatusLabel = when (assignment.assignment.responseStatus) {
+                        "accepted" -> "Accepted"
+                        "pending" -> "Awaiting response"
+                        else -> assignment.assignment.responseStatus
+                            .replace("_", " ").replaceFirstChar(Char::uppercase)
+                    }
+                    val roleLabel = assignment.assignment.roleLabel.trim()
                     add(
                         LeaveRequestImpactCandidate(
                             id = assignment.servicePlan.id,
                             type = "Service",
                             title = assignment.servicePlan.title,
                             startsOn = date,
-                            responseLabel = when (assignment.assignment.responseStatus) {
-                                "accepted" -> "Accepted"
-                                "pending" -> "Awaiting response"
-                                else -> assignment.assignment.responseStatus
-                                    .replace("_", " ").replaceFirstChar(Char::uppercase)
-                            }
+                            responseLabel = listOf(responseStatusLabel, roleLabel)
+                                .filter(String::isNotBlank)
+                                .joinToString(" · ")
                         )
                     )
                 }
