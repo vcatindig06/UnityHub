@@ -336,9 +336,11 @@ class CommunityEventMutationCoordinatorTest {
             return affectedRows
         }
 
+        var removedAttendance: ChurchEventAttendanceMutation? = null
+
         override suspend fun removeAttendance(mutation: ChurchEventAttendanceMutation): Int {
             calls += "attendance:remove"
-            attendance = mutation
+            removedAttendance = mutation
             return affectedRows
         }
 
