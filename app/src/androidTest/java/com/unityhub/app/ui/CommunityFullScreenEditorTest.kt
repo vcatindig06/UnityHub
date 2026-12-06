@@ -22,8 +22,6 @@ class CommunityFullScreenEditorTest {
     @Test
     fun editorKeepsActionsAvailableWhileFormScrolls() {
         var confirmed = 0
-        var dismissed = 0
-
         composeRule.setContent {
             MaterialTheme {
                 CommunityFullScreenEditor(
