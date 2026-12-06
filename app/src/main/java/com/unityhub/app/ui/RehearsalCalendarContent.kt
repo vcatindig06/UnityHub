@@ -1,6 +1,8 @@
 package com.unityhub.app.ui
 
 import com.unityhub.app.ui.components.UnityHubEmptyState
+import com.unityhub.app.ui.components.UnityHubMonthCalendarGrid
+import com.unityhub.app.ui.components.unityHubMonthGridDates
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
@@ -32,6 +34,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.RehearsalMonthCalendarRules
+import com.unityhub.app.data.RehearsalMonthCalendarDay
 import com.unityhub.app.data.RehearsalDto
 import com.unityhub.app.data.RehearsalTimeFilter
 import com.unityhub.app.data.ServicePlanDto
@@ -55,7 +58,13 @@ fun RehearsalCalendarContent(
     val displayedMonth = runCatching { YearMonth.parse(displayedMonthText) }
         .getOrElse { YearMonth.from(selectedDate) }
     val days = remember(displayedMonth, rehearsals) {
-        RehearsalMonthCalendarRules.monthGrid(displayedMonth, rehearsals)
+        unityHubMonthGridDates(displayedMonth).map { date ->
+            RehearsalMonthCalendarDay(
+                date = date,
+                isInDisplayedMonth = YearMonth.from(date) == displayedMonth,
+                rehearsals = RehearsalMonthCalendarRules.rehearsalsOn(date, rehearsals)
+            )
+        }
     }
     val selectedRehearsals = remember(selectedDate, rehearsals) {
         RehearsalMonthCalendarRules.rehearsalsOn(selectedDate, rehearsals)
@@ -105,40 +114,59 @@ fun RehearsalCalendarContent(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { weekday ->
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(
-                        weekday,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
 
-        days.chunked(7).forEach { week ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                week.forEach { day ->
-                    RehearsalMonthCalendarDayCell(
-                        day = day,
-                        selected = day.date == selectedDate,
-                        today = day.date == LocalDate.now(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 2.dp, vertical = 2.dp)
-                            .heightIn(min = 58.dp),
-                        onClick = {
-                            onSelectedDateChange(day.date.toString())
-                            onDisplayedMonthChange(YearMonth.from(day.date).toString())
+        UnityHubMonthCalendarGrid(
+            displayedMonth = displayedMonth,
+            selectedDate = selectedDate,
+            onDateSelected = { date ->
+                onSelectedDateChange(date.toString())
+                onDisplayedMonthChange(YearMonth.from(date).toString())
+            },
+            dayDescription = { calendarDay ->
+                val selectedDay = days.firstOrNull { it.date == calendarDay.date }
+                val rehearsalsForDay = selectedDay?.rehearsals.orEmpty()
+                val countDescription = when (rehearsalsForDay.size) {
+                    0 -> "No rehearsals"
+                    1 -> "1 rehearsal"
+                    else -> "${rehearsalsForDay.size} rehearsals"
+                }
+                val statuses = rehearsalsForDay
+                    .map { rehearsalStatusLabel(it.status) }
+                    .distinct()
+                    .joinToString(", ")
+                listOf(
+                    countDescription,
+                    statuses.takeIf(String::isNotBlank)?.let { "Statuses: $it" }
+                ).filterNotNull().joinToString(", ")
+            },
+            dayContent = { calendarDay ->
+                val rehearsalsForDay = days.firstOrNull { it.date == calendarDay.date }
+                    ?.rehearsals.orEmpty()
+                if (rehearsalsForDay.isNotEmpty()) {
+                    val statuses = rehearsalsForDay.map { it.status }.distinct()
+                    Text(
+                        if (rehearsalsForDay.size > 9) "9+" else rehearsalsForDay.size.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (calendarDay.isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primary
                         }
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        statuses.take(3).forEach { status ->
+                            Surface(
+                                modifier = Modifier.size(5.dp),
+                                shape = CircleShape,
+                                color = rehearsalStatusColor(status)
+                            ) {}
+                        }
+                    }
+                } else {
+                    Box(Modifier.size(12.dp))
                 }
             }
-        }
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(selectedDateLabel, style = MaterialTheme.typography.titleMedium)

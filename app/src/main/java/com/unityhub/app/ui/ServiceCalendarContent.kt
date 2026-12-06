@@ -19,6 +19,8 @@ import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubCalendarStatusMarker
 import com.unityhub.app.ui.components.UnityHubCalendarStatusMarkers
 import com.unityhub.app.ui.components.UnityHubCalendarStatusLegend
+import com.unityhub.app.ui.components.UnityHubMonthCalendarGrid
+import com.unityhub.app.ui.components.unityHubMonthGridDates
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +65,13 @@ fun ServiceCalendarContent(
             )
         }
     } else {
-        ServiceCalendarRules.monthGrid(displayedMonth, plans)
+        unityHubMonthGridDates(displayedMonth).map { date ->
+            ServiceCalendarDay(
+                date = date,
+                isInDisplayedMonth = YearMonth.from(date) == displayedMonth,
+                services = ServiceCalendarRules.servicesOn(date, plans)
+            )
+        }
     }
     val selectedServices = ServiceCalendarRules.servicesOn(selectedDate, plans)
     val selectedDateLabel = selectedDate.format(
@@ -120,20 +128,23 @@ fun ServiceCalendarContent(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { weekday ->
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(
-                        weekday,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        if (mode == "week") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { weekday ->
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Text(
+                            weekday,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
+
 
         UnityHubCalendarStatusLegend(
             items = listOf(
@@ -144,22 +155,70 @@ fun ServiceCalendarContent(
             )
         )
 
-        visibleDays.chunked(7).forEach { week ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                week.forEach { day ->
-                    CalendarDayCell(
-                        day = day,
-                        selected = day.date == selectedDate,
-                        today = day.date == LocalDate.now(),
-                        modifier = Modifier.weight(1f).padding(2.dp).heightIn(min = 58.dp),
-                        onClick = {
-                            onSelectedDateChange(day.date.toString())
-                            onDisplayedMonthChange(YearMonth.from(day.date).toString())
-                        }
-                    )
+        if (mode == "week") {
+            visibleDays.chunked(7).forEach { week ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    week.forEach { day ->
+                        CalendarDayCell(
+                            day = day,
+                            selected = day.date == selectedDate,
+                            today = day.date == LocalDate.now(),
+                            modifier = Modifier.weight(1f).padding(2.dp).heightIn(min = 58.dp),
+                            onClick = {
+                                onSelectedDateChange(day.date.toString())
+                                onDisplayedMonthChange(YearMonth.from(day.date).toString())
+                            }
+                        )
+                    }
                 }
             }
-        }
+        } else {
+            val daysByDate = visibleDays.associateBy { it.date }
+            UnityHubMonthCalendarGrid(
+                displayedMonth = displayedMonth,
+                selectedDate = selectedDate,
+                onDateSelected = { date ->
+                    onSelectedDateChange(date.toString())
+                    onDisplayedMonthChange(YearMonth.from(date).toString())
+                },
+                dayDescription = { calendarDay ->
+                    val services = daysByDate[calendarDay.date]?.services.orEmpty()
+                    val serviceCount = when (services.size) {
+                        0 -> "No planned services"
+                        1 -> "1 planned service"
+                        else -> "${services.size} planned services"
+                    }
+                    val statuses = services
+                        .map { serviceCalendarStatusMarker(it.status) }
+                        .distinctBy { it.label }
+                        .joinToString(", ") { it.label }
+                    listOf(
+                        serviceCount,
+                        statuses.takeIf(String::isNotBlank)?.let { "Statuses: $it" }
+                    ).filterNotNull().joinToString(", ")
+                },
+                dayContent = { calendarDay ->
+                    val services = daysByDate[calendarDay.date]?.services.orEmpty()
+                    if (services.isNotEmpty()) {
+                        val statusMarkers = services
+                            .map { serviceCalendarStatusMarker(it.status) }
+                            .distinctBy { it.label }
+                        Text(
+                            if (services.size > 9) "9+" else services.size.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (calendarDay.isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                        UnityHubCalendarStatusMarkers(statusMarkers)
+                    } else {
+                        Box(Modifier.size(12.dp))
+                    }
+                }
+            )
+        } 
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(selectedDateLabel, style = MaterialTheme.typography.titleMedium)

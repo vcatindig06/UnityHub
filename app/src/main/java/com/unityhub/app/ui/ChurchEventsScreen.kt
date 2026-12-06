@@ -84,6 +84,8 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubMonthCalendarGrid
+import com.unityhub.app.ui.components.unityHubMonthGridDates
 import com.unityhub.app.ui.components.CommunityFullScreenEditor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -620,17 +622,18 @@ fun ChurchEventsScreen(
                 .any { it.contains(search.trim(), ignoreCase = true) }) &&
             (categoryFilter == "all" || event.category == categoryFilter)
     }
-    val firstCalendarDate = displayedMonth.atDay(1)
-    val calendarOffset = firstCalendarDate.dayOfWeek.value - 1
-    val calendarDates = (0 until 42).map { index ->
-        firstCalendarDate.minusDays(calendarOffset.toLong()).plusDays(index.toLong())
-    }
+    val calendarDates = remember(displayedMonth) { unityHubMonthGridDates(displayedMonth) }
     val monthEvents = expandChurchEventOccurrences(
         filtered,
         calendarDates.first(),
         calendarDates.last(),
         zone
     )
+    val monthEventCounts = remember(monthEvents, calendarDates, zone) {
+        calendarDates.associateWith { date ->
+            monthEvents.count { event -> churchEventOverlapsLocalDate(event, date, zone) }
+        }
+    }
     val agendaEvents = expandChurchEventOccurrences(filtered, selectedDate, selectedDate.plusDays(13), zone)
     val displayEvents = when (viewMode) {
         "month" -> monthEvents
@@ -686,42 +689,56 @@ fun ChurchEventsScreen(
                                 Icon(Icons.Default.Event, contentDescription = "Previous month")
                             }
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                Text(displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())),
-                                    style = MaterialTheme.typography.titleSmall)
-                                TextButton(onClick = { displayedMonth = YearMonth.now(); selectedDate = LocalDate.now(zone) }) { Text("Today") }
+                                Text(
+                                    displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                TextButton(onClick = {
+                                    displayedMonth = YearMonth.now()
+                                    selectedDate = LocalDate.now(zone)
+                                }) { Text("Today") }
                             }
                             TextButton(onClick = { displayedMonth = displayedMonth.plusMonths(1) }) {
                                 Icon(Icons.Default.Event, contentDescription = "Next month")
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-                        }
-                        calendarDates.chunked(7).forEach { week ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                week.forEach { day ->
-                                    val count = monthEvents.count { event ->
-                                        churchEventOverlapsLocalDate(event, day, zone)
-                                    }
-                                    Column(
-                                        modifier = Modifier.weight(1f).padding(vertical = 2.dp)
-                                            .background(
-                                                if (day == selectedDate) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                                androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
-                                            )
-                                            .clickable { selectedDate = day }
-                                            .padding(vertical = 5.dp),
-                                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
-                                    ) {
-                                        Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.bodySmall,
-                                            color = if (day.month == displayedMonth.month) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
-                                        if (count > 0) Text(count.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                    }
+                        UnityHubMonthCalendarGrid(
+                            displayedMonth = displayedMonth,
+                            selectedDate = selectedDate,
+                            onDateSelected = { date ->
+                                selectedDate = date
+                                displayedMonth = YearMonth.from(date)
+                            },
+                            dayDescription = { calendarDay ->
+                                val count = monthEventCounts[calendarDay.date] ?: 0
+                                when (count) {
+                                    0 -> "No events"
+                                    1 -> "1 event"
+                                    else -> "$count events"
+                                }
+                            },
+                            dayContent = { calendarDay ->
+                                val count = monthEventCounts[calendarDay.date] ?: 0
+                                if (count > 0) {
+                                    Text(
+                                        if (count > 9) "9+" else count.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (calendarDay.isSelected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        }
+                                    )
+                                } else {
+                                    androidx.compose.foundation.layout.Box(Modifier.size(12.dp))
                                 }
                             }
-                        }
-                        Text("Selected · ${selectedDate.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))}",
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                        )
+                        Text(
+                            "Selected · ${selectedDate.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                     }
                 }
             }
