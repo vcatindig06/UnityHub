@@ -68,6 +68,8 @@ import com.unityhub.app.data.MyServiceAssignment
 import com.unityhub.app.data.CommunityAvailabilityInsights
 import com.unityhub.app.data.AvailabilityCoverageRules
 import com.unityhub.app.data.AvailabilityCommitmentWindow
+import com.unityhub.app.data.LeaveRequestImpactCandidate
+import com.unityhub.app.data.LeaveRequestImpactRules
 import com.unityhub.app.data.RehearsalDto
 import com.unityhub.app.data.RehearsalRepository
 import com.unityhub.app.data.ServiceAssignmentRepository
@@ -168,8 +170,8 @@ fun MyAvailabilityScreen(
     var editingBlock by remember { mutableStateOf<MemberAvailabilityBlockDto?>(null) }
     var blockRepeatWeekly by rememberSaveable { mutableStateOf(false) }
     var blockRepeatUntil by rememberSaveable { mutableStateOf(LocalDate.now().plusMonths(3)) }
-    var leaveDialogOpen by rememberSaveable { mutableStateOf(false) }
-    var editingLeaveDraft by remember { mutableStateOf<MemberLeaveRequestDto?>(null) }
+    var leaveDialogOpen by rememberSaveable(organizationId, userId) { mutableStateOf(false) }
+    var editingLeaveDraft by remember(organizationId, userId) { mutableStateOf<MemberLeaveRequestDto?>(null) }
 
     var blockTitle by rememberSaveable { mutableStateOf("") }
     var blockStatus by rememberSaveable { mutableStateOf("busy") }
@@ -178,18 +180,19 @@ fun MyAvailabilityScreen(
     var blockAllDay by rememberSaveable { mutableStateOf(false) }
     var blockVisibility by rememberSaveable { mutableStateOf("leaders") }
 
-    var leaveAllDay by rememberSaveable { mutableStateOf(true) }
-    var leaveStartTime by rememberSaveable { mutableStateOf("09:00") }
-    var leaveEndTime by rememberSaveable { mutableStateOf("17:00") }
-    var affectedCommitmentIds by rememberSaveable { mutableStateOf<Set<String>>(emptySet()) }
-    var reviewNote by rememberSaveable { mutableStateOf("") }
-    var leaveType by rememberSaveable { mutableStateOf("personal") }
-    var leaveStart by rememberSaveable { mutableStateOf(LocalDate.now()) }
-    var leaveEnd by rememberSaveable { mutableStateOf(LocalDate.now()) }
-    var leaveReason by rememberSaveable { mutableStateOf("") }
-    var leaveNotes by rememberSaveable { mutableStateOf("") }
-    var leaveHandoff by rememberSaveable { mutableStateOf("") }
-    var leaveError by rememberSaveable { mutableStateOf("") }
+    var leaveAllDay by rememberSaveable(organizationId, userId) { mutableStateOf(true) }
+    var leaveStartTime by rememberSaveable(organizationId, userId) { mutableStateOf("09:00") }
+    var leaveEndTime by rememberSaveable(organizationId, userId) { mutableStateOf("17:00") }
+    var affectedCommitmentIds by rememberSaveable(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
+    var leaveHistoryFilter by rememberSaveable(organizationId, userId) { mutableStateOf("all") }
+    var reviewNote by rememberSaveable(organizationId, userId) { mutableStateOf("") }
+    var leaveType by rememberSaveable(organizationId, userId) { mutableStateOf("personal") }
+    var leaveStart by rememberSaveable(organizationId, userId) { mutableStateOf(LocalDate.now()) }
+    var leaveEnd by rememberSaveable(organizationId, userId) { mutableStateOf(LocalDate.now()) }
+    var leaveReason by rememberSaveable(organizationId, userId) { mutableStateOf("") }
+    var leaveNotes by rememberSaveable(organizationId, userId) { mutableStateOf("") }
+    var leaveHandoff by rememberSaveable(organizationId, userId) { mutableStateOf("") }
+    var leaveError by rememberSaveable(organizationId, userId) { mutableStateOf("") }
 
     fun pickDate(initial: LocalDate, onChosen: (LocalDate) -> Unit) {
         DatePickerDialog(
@@ -331,14 +334,101 @@ fun MyAvailabilityScreen(
         memberMatches && ministryMatches && statusMatches && nameMatches
     }
 
-    val myEventOccurrences = remember(selectedDate, events, myEventRsvps, userId, zone) {
+    val eligibleMyEvents = remember(events, myEventRsvps, userId) {
         val rsvpByEventId = myEventRsvps.associateBy { it.eventId }
-        val eligibleEvents = events.filter { event ->
+        events.filter { event ->
             val response = rsvpByEventId[event.id]?.response
             event.status == "published" &&
                 (event.organizerId == userId || response in setOf("going", "maybe"))
         }
-        expandChurchEventOccurrences(eligibleEvents, selectedDate, selectedDate, zone)
+    }
+    val myEventOccurrences = remember(selectedDate, eligibleMyEvents, zone) {
+        expandChurchEventOccurrences(eligibleMyEvents, selectedDate, selectedDate, zone)
+    }
+    val leaveEventOccurrences = remember(leaveStart, leaveEnd, eligibleMyEvents, zone) {
+        if (leaveEnd.isBefore(leaveStart)) emptyList()
+        else expandChurchEventOccurrences(eligibleMyEvents, leaveStart, leaveEnd, zone)
+    }
+    val leaveImpactCandidates = remember(
+        leaveStart, leaveEnd, myServiceAssignments, myRehearsalIds,
+        rehearsals, leaveEventOccurrences, myEventRsvps, userId, zone
+    ) {
+        buildList {
+            myServiceAssignments
+                .filter { it.assignment.responseStatus != "declined" }
+                .filter { it.servicePlan.status !in setOf("completed", "cancelled") }
+                .forEach { assignment ->
+                    val date = runCatching { LocalDate.parse(assignment.servicePlan.serviceDate) }.getOrNull()
+                        ?: return@forEach
+                    val responseStatusLabel = when (assignment.assignment.responseStatus) {
+                        "accepted" -> "Accepted"
+                        "pending" -> "Awaiting response"
+                        else -> assignment.assignment.responseStatus
+                            .replace("_", " ").replaceFirstChar(Char::uppercase)
+                    }
+                    val roleLabel = assignment.assignment.roleLabel.trim()
+                    add(
+                        LeaveRequestImpactCandidate(
+                            id = assignment.servicePlan.id,
+                            type = "Service",
+                            title = assignment.servicePlan.title,
+                            startsOn = date,
+                            responseLabel = listOf(responseStatusLabel, roleLabel)
+                                .filter(String::isNotBlank)
+                                .joinToString(" · ")
+                        )
+                    )
+                }
+
+            rehearsals
+                .filter { it.id in myRehearsalIds }
+                .filter { it.status !in setOf("completed", "cancelled") }
+                .forEach { rehearsal ->
+                    val date = runCatching { LocalDate.parse(rehearsal.rehearsalDate) }.getOrNull()
+                        ?: return@forEach
+                    add(
+                        LeaveRequestImpactCandidate(
+                            id = rehearsal.id,
+                            type = "Rehearsal",
+                            title = rehearsal.title,
+                            startsOn = date,
+                            responseLabel = "Invited"
+                        )
+                    )
+                }
+
+            leaveEventOccurrences.forEach { event ->
+                val startsOn = runCatching {
+                    Instant.parse(event.startsAt).atZone(zone).toLocalDate()
+                }.getOrNull() ?: return@forEach
+                val endsOn = runCatching {
+                    Instant.parse(event.endsAt).minusNanos(1).atZone(zone).toLocalDate()
+                }.getOrNull() ?: startsOn
+                val response = myEventRsvps.firstOrNull { it.eventId == event.id }?.response
+                add(
+                    LeaveRequestImpactCandidate(
+                        id = event.id,
+                        type = "Event",
+                        title = event.title,
+                        startsOn = startsOn,
+                        endsOnInclusive = maxOf(startsOn, endsOn),
+                        responseLabel = if (event.organizerId == userId) "Organizer"
+                            else response?.replace("_", " ")?.replaceFirstChar(Char::uppercase).orEmpty()
+                    )
+                )
+            }
+        }
+    }
+    val commitmentsForLeaveRange = remember(leaveStart, leaveEnd, leaveImpactCandidates) {
+        LeaveRequestImpactRules.forRange(leaveStart, leaveEnd, leaveImpactCandidates)
+    }
+    val leaveRangeCommitmentIds = remember(commitmentsForLeaveRange) {
+        commitmentsForLeaveRange.map { it.id }.toSet()
+    }
+    val selectedVisibleLeaveCommitmentCount = remember(
+        affectedCommitmentIds, leaveRangeCommitmentIds
+    ) {
+        affectedCommitmentIds.intersect(leaveRangeCommitmentIds).size
     }
 
     val commitmentsForSelectedDate = remember(
@@ -447,6 +537,13 @@ fun MyAvailabilityScreen(
             leaveRequests = leaveRequests,
             userId = userId
         )
+    }
+    val visibleLeaveRequests = leaveRequests.filter { request ->
+        when (leaveHistoryFilter) {
+            "open" -> request.status in setOf("draft", "pending")
+            "history" -> request.status in setOf("approved", "declined", "withdrawn", "cancelled")
+            else -> true
+        }
     }
     val matchingLeaveRequests = leaveRequests.filter { request ->
         val requestZone = runCatching { ZoneId.of(request.timeZone) }.getOrDefault(zone)
@@ -663,7 +760,7 @@ fun MyAvailabilityScreen(
         leaveReason = request.reason
         leaveNotes = request.notes
         leaveHandoff = request.handoffNotes
-        affectedCommitmentIds = emptySet()
+        affectedCommitmentIds = LeaveRequestImpactRules.savedIdsForEditing(request.affectedCommitmentIds)
         leaveError = ""
         leaveDialogOpen = true
     }
@@ -1110,17 +1207,43 @@ fun MyAvailabilityScreen(
             UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     UnityHubSectionHeader(title = if (leaderView) "Leave requests" else "My leave requests")
-                    if (showingCachedAvailability || leaveRequests.isEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("all" to "All", "open" to "Open", "history" to "History").forEach { (key, label) ->
+                            FilterChip(
+                                selected = leaveHistoryFilter == key,
+                                onClick = { leaveHistoryFilter = key },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    if (showingCachedAvailability || visibleLeaveRequests.isEmpty()) {
                         UnityHubEmptyState(
-                            title = if (showingCachedAvailability) "Leave requests unavailable offline" else "No leave requests",
-                            description = if (showingCachedAvailability) "Leave requests are not stored in the offline availability copy. Connect to load them." else "Submitted leave requests and their review status will appear here.",
+                            title = when {
+                                showingCachedAvailability -> "Leave requests unavailable offline"
+                                leaveRequests.isEmpty() -> "No leave requests"
+                                else -> "No requests in this view"
+                            },
+                            description = when {
+                                showingCachedAvailability -> "Leave requests are not stored in the offline availability copy. Connect to load them."
+                                leaveRequests.isEmpty() -> "Submitted leave requests and their review status will appear here."
+                                else -> "Choose another view to see the rest of your request history."
+                            },
                             centered = false
                         )
                     } else {
-                        leaveRequests.forEach { request ->
+                        visibleLeaveRequests.forEach { request ->
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(request.leaveType.replaceFirstChar(Char::uppercase), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(request.leaveType.replaceFirstChar(Char::uppercase), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                        if (leaderView) {
+                                            Text(
+                                                memberNames[request.userId] ?: "Team member",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                     UnityHubStatusChip(
                                         label = request.status.replaceFirstChar(Char::uppercase),
                                         tone = when (request.status) {
@@ -1143,6 +1266,11 @@ fun MyAvailabilityScreen(
                                     if (firstDay == lastDay) firstLabel else "$firstLabel – $lastLabel"
                                 } ?: "Dates unavailable"
                                 Text(requestDateLabel, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "Submitted · " + formatLeaveRequestTimestamp(request.createdAt, requestZone),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 if (request.userId == userId || leaderView) {
                                     Text(request.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (request.handoffNotes.isNotBlank()) {
@@ -1158,8 +1286,11 @@ fun MyAvailabilityScreen(
                                             color = MaterialTheme.colorScheme.secondary)
                                     }
                                     if (request.reviewedAt != null) {
-                                        Text("Reviewed " + request.reviewedAt, style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            "Reviewed · " + formatLeaveRequestTimestamp(request.reviewedAt, requestZone),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
                                 if (request.userId == userId && request.status == "draft") {
@@ -1354,6 +1485,7 @@ fun MyAvailabilityScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("Your reason is visible only to you and authorized church leaders.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Time zone · ${zone.id}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = leaveAllDay, onCheckedChange = { leaveAllDay = it })
                         Text("All day")
@@ -1382,30 +1514,68 @@ fun MyAvailabilityScreen(
                     OutlinedTextField(value = leaveReason, onValueChange = { leaveReason = it.take(1_000) }, label = { Text("Reason / excuse *") }, minLines = 2, maxLines = 4)
                     OutlinedTextField(value = leaveNotes, onValueChange = { leaveNotes = it.take(2_000) }, label = { Text("Additional notes (optional)") }, minLines = 2, maxLines = 4)
                     OutlinedTextField(value = leaveHandoff, onValueChange = { leaveHandoff = it.take(1_000) }, label = { Text("Handoff / coverage suggestion") }, minLines = 2, maxLines = 4)
-                    Text("Commitments affected", style = MaterialTheme.typography.labelMedium)
-                    if (commitmentsForSelectedDate.isEmpty()) {
-                        Text("No scheduled commitments were found for the selected day.",
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Impact on your commitments", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "Showing services, rehearsals, and events across the full leave date range · ${zone.id}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (commitmentsForLeaveRange.isEmpty()) {
+                        Text(
+                            if (leaveEnd.isBefore(leaveStart)) {
+                                "Choose an end date on or after the start date to calculate the impact."
+                            } else {
+                                "No scheduled commitments were found during these dates."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     } else {
-                        commitmentsForSelectedDate.forEach { (id, type, title) ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                        commitmentsForLeaveRange.forEach { item ->
+                            val dateLabel = if (item.startsOn == item.endsOnInclusive) {
+                                item.startsOn.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))
+                            } else {
+                                item.startsOn.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US)) +
+                                    " – " + item.endsOnInclusive.format(DateTimeFormatter.ofPattern("MM-dd-yyyy", Locale.US))
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Checkbox(
-                                    checked = id in affectedCommitmentIds,
+                                    checked = item.id in affectedCommitmentIds,
                                     onCheckedChange = { checked ->
-                                        affectedCommitmentIds = if (checked) affectedCommitmentIds + id else affectedCommitmentIds - id
+                                        affectedCommitmentIds = if (checked) {
+                                            affectedCommitmentIds + item.id
+                                        } else {
+                                            affectedCommitmentIds - item.id
+                                        }
                                     }
                                 )
-                                Column {
-                                    Text(title, style = MaterialTheme.typography.bodySmall)
-                                    Text(type, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(item.title, style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        "${item.type} · $dateLabel · ${item.responseLabel}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
                     }
                     Text(
-                        "${affectedCommitmentIds.size} of ${commitmentsForSelectedDate.size} commitments marked for handoff.",
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary
+                        "$selectedVisibleLeaveCommitmentCount of ${leaveRangeCommitmentIds.size} commitments selected for handoff.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
                     )
+                    val previouslyLinkedCount = affectedCommitmentIds - leaveRangeCommitmentIds
+                    if (previouslyLinkedCount.isNotEmpty()) {
+                        Text(
+                            "${previouslyLinkedCount.size} previously selected commitment(s) are no longer in the current schedule.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     if (leaveError.isNotBlank()) UnityHubInlineFeedback(message = leaveError, tone = UnityHubFeedbackTone.Error)
                 }
             },
@@ -1429,6 +1599,14 @@ private fun AvailabilityLegend(label: String, status: String) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+private fun formatLeaveRequestTimestamp(value: String?, zone: ZoneId): String =
+    value?.let { raw ->
+        runCatching {
+            Instant.parse(raw).atZone(zone)
+                .format(DateTimeFormatter.ofPattern("MM-dd-yyyy hh-mm a", Locale.US))
+        }.getOrNull()
+    } ?: "Date unavailable"
 
 private fun availabilityColor(status: String) = when (status) {
     "available" -> androidx.compose.ui.graphics.Color(0xFF315C46)

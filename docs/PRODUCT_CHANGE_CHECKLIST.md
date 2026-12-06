@@ -48,7 +48,7 @@
 - [x] Show an organization-scoped My Church member directory with search across names, app roles, and ministry assignments; combine leadership/member grouping with a ministry-position filter and display assigned positions in member previews. M44 passed Android, Compose emulator, and Community SQL/RLS validation in PR #111.
 - [x] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules; M52 passed Android, Compose emulator, and Community SQL/RLS validation in PR #119 (workflow #47635699800).
 - [x] Link directory rows to existing member profiles; do not duplicate profile data (preserved and verified as part of M44/M52).
-- [~] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment (M53 expiry controls implemented; validation pending).
+- [x] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment; M53 expiry controls passed Android, Compose emulator, updater, and Community SQL/RLS validation in PR #120 (workflow #47637459727).
 - [ ] Provide draft/published/archived states and read/unread state where useful.
 - [x] Notify only the intended organization/audience through the existing in-app/push notification pipeline; announcement alerts are audience-scoped and deduplicated.
 - [ ] Keep announcement authoring and moderation behind server-enforced roles.
@@ -74,16 +74,16 @@
 - [x] Validate Community date ranges as actual instants rather than lexicographically comparing timestamp strings with different offsets.
 
 ### Leave / absence request form
-- [ ] Build a comprehensive leave request form with leave type, start date, end date, full-day/partial-day, start/end time when partial, and timezone.
-- [ ] Require a concise reason/excuse; support optional notes, emergency contact, and attachment when genuinely needed.
-- [ ] Allow the member to identify affected services, rehearsals, or assigned ministry roles.
-- [ ] Include handoff/coverage suggestion and optional replacement recommendation.
-- [ ] Show an impact summary before submission: affected commitments, dates, and response/coverage status.
-- [ ] Provide Submit, Save draft, Edit, Withdraw/Cancel, and View history actions according to request state.
-- [ ] Support Pending, Approved, Declined, Withdrawn, and Cancelled states with reviewer, decision time, and optional reviewer note.
+- [x] Provide leave type, inclusive start/end dates, full-day/partial-day selection, partial start/end times, and explicit device timezone in the leave request form.
+- [~] Require a concise reason and support optional notes; emergency contact and attachments remain intentionally out of scope until a concrete workflow need and secure storage policy justify additional data fields.
+- [x] Let members identify affected services (including their assigned role), accepted/invited rehearsals, and relevant Going/Maybe or organizer events across the full leave date range (M55).
+- [~] Collect handoff/coverage suggestions; do not recommend or assign replacements until a role-aware replacement workflow is defined.
+- [x] Show a pre-submit impact summary across the entire inclusive leave range, with each service/rehearsal/event date and its response/role state (M55).
+- [~] Provide Submit, Save draft, Edit, Withdraw, and filtered All/Open/History views. Approved-request cancellation is intentionally unavailable: the existing owner RLS policy only permits withdrawal of pending requests; a separate cancellation rule and RLS change are required before enabling Cancel.
+- [x] Display Pending, Approved, Declined, Withdrawn, and Cancelled states with submitted/reviewed timestamps, permitted reviewer notes, and role-scoped visibility.
 - [x] Notify the member and permitted leaders when the request is submitted, withdrawn, or decided; private reasons and reviewer notes are excluded.
-- [ ] Prevent conflicting/duplicate leave requests and preserve the form after validation or network errors.
-- [ ] Define approval roles, cancellation rules, edit-after-submit rules, and offline behavior before enabling writes.
+- [~] Preserve entered form data after validation/network errors; server-enforced duplicate/overlap prevention still needs a separately designed database rule.
+- [x] Keep decisions admin/worship-leader only; allow owners to edit/delete drafts and withdraw pending requests, make reviewed decisions terminal, and keep leave writes online-only. Approved-request cancellation remains unavailable under the current owner RLS policy.
 - [ ] Never automatically decline service assignments or remove a member from a rehearsal without an explicit, authorized workflow.
 
 ### Availability insights
@@ -845,7 +845,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M54 — Event interaction write integrity (2026-12-06)
 
-**Implemented on `feat/unityhub-m54-event-ancillary-write-integrity`; validation pending.**
+**Merged to `main` in PR #121; Android, Compose emulator, updater, and Community SQL/RLS validation passed in workflow #47640193026.**
 
 - [x] Route event waitlist join/accept/leave, attendee check-in/undo, and personal event reminder create/remove through the existing injectable event mutation boundary.
 - [x] Require returned PostgREST rows for inserts, filtered updates, and deletes; zero-row/RLS-filtered operations fail visibly rather than reporting success.
@@ -854,8 +854,24 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Keep waitlist, attendance, and reminder details out of the event-list snapshot; these records remain fetched when event details open, so ancillary writes do not invalidate unrelated list data.
 - [x] Add fake-gateway tests for all seven write paths, successful acknowledgement, zero-row failures, invalid inputs, note normalization, and no unnecessary event-cache invalidation.
 - [x] Extend Community RLS behavior tests proving regular members can manage only their own reminders, cannot self-authorize attendance, and church administrators can check in and undo attendee records.
-- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, isolated update-publisher tests, pull-request test-channel publication, and Community SQL/RLS validation on this milestone branch.
+- [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, isolated update-publisher tests, pull-request test-channel publication, and Community SQL/RLS validation on PR #121 (workflow #47640193026 passed all required jobs; stable publishing was skipped).
 
 **Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Reuse the existing event waitlist, attendance, reminder tables, organization scoping, and policies.
+
+### M55 — Leave-request impact and history (2026-12-06)
+
+**Implemented on `feat/unityhub-m55-leave-impact-history`; validation pending.**
+
+- [x] Project the signed-in member's eligible service assignments, service role labels, accepted/invited rehearsals, and published Going/Maybe or organizer events into the full inclusive leave date range.
+- [x] Include multi-day event overlaps and separate weekly recurring-event occurrences; clamp displayed occurrence dates to the requested leave window.
+- [x] Show each impact row's local date/date span and commitment response or role state, and summarize the unique commitments selected for handoff.
+- [x] Restore saved `affected_commitment_ids` when reopening a draft; report previously selected IDs that are no longer present in the current schedule rather than silently discarding them.
+- [x] Scope the private leave editor, reason, notes, handoff text, affected IDs, and reviewer note to the active user and organization so saveable state is not reused after an identity/workspace switch.
+- [x] Add All / Open / History filters to owner and permitted leader views; show submitted and reviewed timestamps in the request's timezone while preserving existing RLS privacy for draft, reason, and reviewer-note visibility.
+- [x] Add pure projection tests for inclusive boundaries, multi-day overlaps, recurring occurrences, duplicate rows, deterministic ordering, reversed ranges, and saved-ID restoration.
+- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, isolated update-publisher tests, pull-request test-channel publication, and Community SQL/RLS validation on this milestone branch.
+
+**Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Reuse existing leave-request fields and policies. Do not auto-decline service assignments or remove rehearsal members; approved-request cancellation remains unavailable until its RLS/business rule is designed and validated.
+
 
 
