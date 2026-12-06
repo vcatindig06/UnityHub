@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +31,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
@@ -47,6 +51,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -231,6 +237,34 @@ fun CommunityHubScreen(
                 }
             }
             item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    UnityHubSectionHeader(title = "Quick access")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CommunityQuickAccessCard(
+                            title = "My Church",
+                            icon = Icons.Default.Home,
+                            modifier = Modifier.weight(1f),
+                            onClick = onOpenMyChurch
+                        )
+                        CommunityQuickAccessCard(
+                            title = "My Availability",
+                            icon = Icons.Default.CalendarMonth,
+                            modifier = Modifier.weight(1f),
+                            onClick = onOpenAvailability
+                        )
+                        CommunityQuickAccessCard(
+                            title = "Events",
+                            icon = Icons.Default.Event,
+                            modifier = Modifier.weight(1f),
+                            onClick = onOpenEvents
+                        )
+                    }
+                }
+            }
+            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     UnityHubMetricCard("Members", if (!hasLoadedSnapshot) "—" else teamSize.toString(), Modifier.weight(1f))
                     UnityHubMetricCard("Ministries", if (!hasLoadedSnapshot) "—" else positions.size.toString(), Modifier.weight(1f))
@@ -381,15 +415,20 @@ fun CommunityHubScreen(
                 }
             }
             item {
-                Spacer(Modifier.height(2.dp))
+                UnityHubSectionHeader(title = "People and resources")
+            }
+            item {
                 CommunityDestinationCard("Team", "Members, ministry roles, requests and team access", Icons.Default.Groups, onOpenTeam)
             }
-            item { CommunityDestinationCard("Team Chat", "Conversations, updates and team coordination", Icons.Default.ChatBubbleOutline, onOpenChat) }
-            item { CommunityDestinationCard("Shared files", "Documents, photos and team reference materials", Icons.Default.FolderOpen, onOpenFiles) }
-            item { CommunityDestinationCard("My Church", "Church profile, members, contacts, service schedule and announcements", Icons.Default.Groups, onOpenMyChurch) }
-            item { CommunityDestinationCard("My Availability", "Set your availability, manage leave and review team coverage", Icons.Default.CalendarMonth, onOpenAvailability) }
-            item { CommunityDestinationCard("Events", "Browse church events, RSVP, check in and manage event reminders", Icons.Default.CalendarMonth, onOpenEvents) }
-            item { CommunityDestinationCard("My Profile", "Your personal information, contributions and links", Icons.Default.Person, onOpenProfile) }
+            item {
+                CommunityDestinationCard("Team Chat", "Conversations, updates and team coordination", Icons.Default.ChatBubbleOutline, onOpenChat)
+            }
+            item {
+                CommunityDestinationCard("Shared files", "Documents, photos and team reference materials", Icons.Default.FolderOpen, onOpenFiles)
+            }
+            item {
+                CommunityDestinationCard("My Profile", "Your personal information, contributions and links", Icons.Default.Person, onOpenProfile)
+            }
         }
     }
 }
@@ -498,6 +537,39 @@ private fun ParticipationSummaryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun CommunityQuickAccessCard(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    UnityHubSurfaceCard(
+        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
