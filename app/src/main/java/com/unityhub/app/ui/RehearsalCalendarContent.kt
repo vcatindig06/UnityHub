@@ -2,6 +2,7 @@ package com.unityhub.app.ui
 
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubMonthCalendarGrid
+import com.unityhub.app.ui.components.unityHubMonthGridDates
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.RehearsalMonthCalendarRules
+import com.unityhub.app.data.RehearsalMonthCalendarDay
 import com.unityhub.app.data.RehearsalDto
 import com.unityhub.app.data.RehearsalTimeFilter
 import com.unityhub.app.data.ServicePlanDto
@@ -56,7 +58,13 @@ fun RehearsalCalendarContent(
     val displayedMonth = runCatching { YearMonth.parse(displayedMonthText) }
         .getOrElse { YearMonth.from(selectedDate) }
     val days = remember(displayedMonth, rehearsals) {
-        RehearsalMonthCalendarRules.monthGrid(displayedMonth, rehearsals)
+        unityHubMonthGridDates(displayedMonth).map { date ->
+            RehearsalMonthCalendarDay(
+                date = date,
+                isInDisplayedMonth = YearMonth.from(date) == displayedMonth,
+                rehearsals = RehearsalMonthCalendarRules.rehearsalsOn(date, rehearsals)
+            )
+        }
     }
     val selectedRehearsals = remember(selectedDate, rehearsals) {
         RehearsalMonthCalendarRules.rehearsalsOn(selectedDate, rehearsals)
