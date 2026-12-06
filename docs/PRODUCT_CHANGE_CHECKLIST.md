@@ -866,6 +866,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Include multi-day event overlaps and separate weekly recurring-event occurrences; clamp displayed occurrence dates to the requested leave window.
 - [x] Show each impact row's local date/date span and commitment response or role state, and summarize the unique commitments selected for handoff.
 - [x] Restore saved `affected_commitment_ids` when reopening a draft; report previously selected IDs that are no longer present in the current schedule rather than silently discarding them.
+- [x] Scope the private leave editor, reason, notes, handoff text, affected IDs, and reviewer note to the active user and organization so saveable state is not reused after an identity/workspace switch.
 - [x] Add All / Open / History filters to owner and permitted leader views; show submitted and reviewed timestamps in the request's timezone while preserving existing RLS privacy for draft, reason, and reviewer-note visibility.
 - [x] Add pure projection tests for inclusive boundaries, multi-day overlaps, recurring occurrences, duplicate rows, deterministic ordering, reversed ranges, and saved-ID restoration.
 - [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, isolated update-publisher tests, pull-request test-channel publication, and Community SQL/RLS validation on this milestone branch.
