@@ -2,100 +2,218 @@ package com.unityhub.app.data
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CommunityEventMutationCoordinatorTest {
     @Test
-    fun successfulStatusWriteInvalidatesOnlyTheTargetOrganizationAfterCommit() = runBlocking {
-        val trace = mutableListOf<String>()
-        val invalidatedOrganizations = mutableListOf<String>()
-        val gateway = FakeEventStatusGateway(trace, shouldFail = false)
-        val coordinator = CommunityEventMutationCoordinator(
-            gateway = gateway,
-            cacheInvalidator = CommunityMutationCacheInvalidator(
-                invalidateEventSnapshots = invalidatedOrganizations::add
-            )
-        )
+    fun acknowledgedCreateInvalidatesOnlyTheTargetOrganization() = runBlocking {
+        val gateway = FakeEventGateway()
+        val invalidations = mutableListOf<String>()
+        coordinator(gateway, invalidations).createEvent(eventMutation())
 
-        coordinator.updateStatus("org-1", "event-7", "published")
-
-        assertEquals(listOf(Triple("org-1", "event-7", "published")), gateway.calls)
-        assertEquals(listOf("write-started", "write-committed"), trace)
-        assertEquals(listOf("org-1"), invalidatedOrganizations)
+        assertEquals(listOf("create"), gateway.calls)
+        assertEquals(listOf("org-1"), invalidations)
+        assertEquals("Community concert", gateway.created?.title)
     }
 
     @Test
-    fun failedStatusWritePropagatesAndDoesNotInvalidateSnapshots() = runBlocking {
-        val trace = mutableListOf<String>()
-        val invalidatedOrganizations = mutableListOf<String>()
-        val gateway = FakeEventStatusGateway(trace, shouldFail = true)
-        val coordinator = CommunityEventMutationCoordinator(
-            gateway = gateway,
-            cacheInvalidator = CommunityMutationCacheInvalidator(
-                invalidateEventSnapshots = invalidatedOrganizations::add
-            )
-        )
-
+    fun zeroRowCreateFailsWithoutInvalidatingEventSnapshots() = runBlocking {
+        val gateway = FakeEventGateway(affectedRows = 0)
+        val invalidations = mutableListOf<String>()
         val failure = runCatching {
-            coordinator.updateStatus("org-1", "event-7", "cancelled")
+            coordinator(gateway, invalidations).createEvent(eventMutation())
         }.exceptionOrNull()
 
         assertTrue(failure is IllegalStateException)
-        assertEquals("write rejected", failure?.message)
-        assertEquals(listOf("write-started"), trace)
-        assertTrue(invalidatedOrganizations.isEmpty())
+        assertEquals("The event was not created.", failure?.message)
+        assertEquals(listOf("create"), gateway.calls)
+        assertTrue(invalidations.isEmpty())
     }
 
     @Test
-    fun invalidStatusIsRejectedBeforeCallingGatewayOrInvalidating() = runBlocking {
-        val trace = mutableListOf<String>()
-        val invalidatedOrganizations = mutableListOf<String>()
-        val coordinator = CommunityEventMutationCoordinator(
-            gateway = FakeEventStatusGateway(trace, shouldFail = false),
-            cacheInvalidator = CommunityMutationCacheInvalidator(
-                invalidateEventSnapshots = invalidatedOrganizations::add
-            )
-        )
+    fun updateAndStatusWritesRequireAcknowledgedRowsBeforeInvalidation() = runBlocking {
+        val gateway = FakeEventGateway()
+        val invalidations = mutableListOf<String>()
+        val subject = coordinator(gateway, invalidations)
 
-        val failure = runCatching {
-            coordinator.updateStatus("org-1", "event-7", "pending")
+        subject.updateEvent(eventMutation(eventId = "event-1"))
+        subject.updateStatus("org-1", "event-1", "published")
+
+        assertEquals(listOf("update", "status:published"), gateway.calls)
+        assertEquals(listOf("org-1", "org-1"), invalidations)
+    }
+
+    @Test
+    fun zeroRowUpdateAndStatusWritesDoNotInvalidate() = runBlocking {
+        val gateway = FakeEventGateway(affectedRows = 0)
+        val invalidations = mutableListOf<String>()
+        val subject = coordinator(gateway, invalidations)
+
+        val updateFailure = runCatching {
+            subject.updateEvent(eventMutation(eventId = "event-stale"))
+        }.exceptionOrNull()
+        val statusFailure = runCatching {
+            subject.updateStatus("org-1", "event-stale", "cancelled")
         }.exceptionOrNull()
 
-        assertTrue(failure is IllegalArgumentException)
-        assertTrue(trace.isEmpty())
-        assertTrue(invalidatedOrganizations.isEmpty())
+        assertTrue(updateFailure is IllegalStateException)
+        assertTrue(statusFailure is IllegalStateException)
+        assertEquals(listOf("update", "status:cancelled"), gateway.calls)
+        assertTrue(invalidations.isEmpty())
     }
 
     @Test
-    fun blankOrganizationDoesNotClearAnotherOrganizationSnapshot() = runBlocking {
-        val trace = mutableListOf<String>()
-        val invalidatedOrganizations = mutableListOf<String>()
-        val coordinator = CommunityEventMutationCoordinator(
-            gateway = FakeEventStatusGateway(trace, shouldFail = false),
-            cacheInvalidator = CommunityMutationCacheInvalidator(
-                invalidateEventSnapshots = invalidatedOrganizations::add
+    fun invalidIdentityStatusAudienceAndTimeRangeAreRejectedBeforeWrites() = runBlocking {
+        val gateway = FakeEventGateway()
+        val invalidations = mutableListOf<String>()
+        val subject = coordinator(gateway, invalidations)
+
+        val blankOrg = runCatching {
+            subject.createEvent(eventMutation(organizationId = ""))
+        }.exceptionOrNull()
+        val invalidStatus = runCatching {
+            subject.updateStatus("org-1", "event-1", "pending")
+        }.exceptionOrNull()
+        val invalidAudience = runCatching {
+            subject.createEvent(eventMutation(audience = "public"))
+        }.exceptionOrNull()
+        val reversedTime = runCatching {
+            subject.createEvent(eventMutation(endsAt = "2026-12-06T01:00:00Z"))
+        }.exceptionOrNull()
+
+        assertTrue(blankOrg is IllegalArgumentException)
+        assertTrue(invalidStatus is IllegalArgumentException)
+        assertTrue(invalidAudience is IllegalArgumentException)
+        assertTrue(reversedTime is IllegalArgumentException)
+        assertTrue(gateway.calls.isEmpty())
+        assertTrue(invalidations.isEmpty())
+    }
+
+    @Test
+    fun acknowledgedRsvpIsSavedWithTrimmedNoteAndDoesNotClearEventSnapshot() = runBlocking {
+        val gateway = FakeEventGateway()
+        val invalidations = mutableListOf<String>()
+        coordinator(gateway, invalidations).saveRsvp(
+            ChurchEventRsvpMutation(
+                organizationId = "org-1",
+                eventId = "event-1",
+                userId = "member-1",
+                response = "going",
+                note = "  Bringing a guest  "
             )
         )
 
-        coordinator.updateStatus("", "event-7", "completed")
-
-        assertEquals(listOf("write-started", "write-committed"), trace)
-        assertFalse(invalidatedOrganizations.contains(""))
+        assertEquals(listOf("rsvp:going"), gateway.calls)
+        assertEquals("Bringing a guest", gateway.rsvp?.note)
+        assertTrue(invalidations.isEmpty())
     }
 
-    private class FakeEventStatusGateway(
-        private val trace: MutableList<String>,
-        private val shouldFail: Boolean
-    ) : CommunityEventStatusGateway {
-        val calls = mutableListOf<Triple<String, String, String>>()
+    @Test
+    fun zeroRowRsvpAndInvalidResponsesAreNotReportedAsSaved() = runBlocking {
+        val gateway = FakeEventGateway(affectedRows = 0)
+        val invalidations = mutableListOf<String>()
+        val subject = coordinator(gateway, invalidations)
 
-        override suspend fun updateStatus(organizationId: String, eventId: String, status: String) {
-            calls += Triple(organizationId, eventId, status)
-            trace += "write-started"
-            if (shouldFail) throw IllegalStateException("write rejected")
-            trace += "write-committed"
+        val zeroRow = runCatching {
+            subject.saveRsvp(rsvpMutation())
+        }.exceptionOrNull()
+        val invalidResponse = runCatching {
+            subject.saveRsvp(rsvpMutation(response = "pending"))
+        }.exceptionOrNull()
+        val blankMember = runCatching {
+            subject.saveRsvp(rsvpMutation(userId = ""))
+        }.exceptionOrNull()
+
+        assertTrue(zeroRow is IllegalStateException)
+        assertTrue(invalidResponse is IllegalArgumentException)
+        assertTrue(blankMember is IllegalArgumentException)
+        assertEquals(listOf("rsvp:going"), gateway.calls)
+        assertTrue(invalidations.isEmpty())
+    }
+
+    private fun coordinator(
+        gateway: FakeEventGateway,
+        invalidations: MutableList<String>
+    ) = CommunityEventMutationCoordinator(
+        gateway = gateway,
+        cacheInvalidator = CommunityMutationCacheInvalidator(
+            invalidateEventSnapshots = invalidations::add
+        )
+    )
+
+    private fun eventMutation(
+        organizationId: String = "org-1",
+        eventId: String? = null,
+        audience: String = "organization",
+        endsAt: String = "2026-12-06T03:00:00Z"
+    ) = ChurchEventMutation(
+        organizationId = organizationId,
+        eventId = eventId,
+        organizerId = if (eventId == null) "member-1" else null,
+        title = "  Community concert  ",
+        summary = "  An evening together  ",
+        description = "  Music and fellowship  ",
+        category = "  Church  ",
+        startsAt = "2026-12-06T01:00:00Z",
+        endsAt = endsAt,
+        timeZone = "Asia/Manila",
+        venue = "  Main hall  ",
+        address = "",
+        meetingUrl = "",
+        audience = audience,
+        capacity = 200,
+        waitlistEnabled = true,
+        recurrenceRule = null,
+        bannerPath = null,
+        linkedServicePlanId = null,
+        linkedRehearsalId = null,
+        ministryPositionId = null,
+        linkedSharedFileId = null
+    )
+
+    private fun rsvpMutation(
+        response: String = "going",
+        userId: String = "member-1"
+    ) = ChurchEventRsvpMutation(
+        organizationId = "org-1",
+        eventId = "event-1",
+        userId = userId,
+        response = response,
+        note = ""
+    )
+
+    private class FakeEventGateway(
+        private val affectedRows: Int = 1
+    ) : CommunityEventMutationGateway {
+        val calls = mutableListOf<String>()
+        var created: ChurchEventMutation? = null
+        var rsvp: ChurchEventRsvpMutation? = null
+
+        override suspend fun createEvent(mutation: ChurchEventMutation): Int {
+            calls += "create"
+            created = mutation
+            return affectedRows
+        }
+
+        override suspend fun updateEvent(mutation: ChurchEventMutation): Int {
+            calls += "update"
+            return affectedRows
+        }
+
+        override suspend fun updateStatus(
+            organizationId: String,
+            eventId: String,
+            status: String
+        ): Int {
+            calls += "status:" + status
+            return affectedRows
+        }
+
+        override suspend fun saveRsvp(mutation: ChurchEventRsvpMutation): Int {
+            calls += "rsvp:" + mutation.response
+            rsvp = mutation
+            return affectedRows
         }
     }
 }
