@@ -20,6 +20,7 @@ import com.unityhub.app.ui.components.UnityHubCalendarStatusMarker
 import com.unityhub.app.ui.components.UnityHubCalendarStatusMarkers
 import com.unityhub.app.ui.components.UnityHubCalendarStatusLegend
 import com.unityhub.app.ui.components.UnityHubMonthCalendarGrid
+import com.unityhub.app.ui.components.unityHubMonthGridDates
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +65,13 @@ fun ServiceCalendarContent(
             )
         }
     } else {
-        ServiceCalendarRules.monthGrid(displayedMonth, plans)
+        unityHubMonthGridDates(displayedMonth).map { date ->
+            ServiceCalendarDay(
+                date = date,
+                isInDisplayedMonth = YearMonth.from(date) == displayedMonth,
+                services = ServiceCalendarRules.servicesOn(date, plans)
+            )
+        }
     }
     val selectedServices = ServiceCalendarRules.servicesOn(selectedDate, plans)
     val selectedDateLabel = selectedDate.format(
