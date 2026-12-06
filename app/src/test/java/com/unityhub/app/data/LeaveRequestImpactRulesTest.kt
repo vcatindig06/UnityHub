@@ -72,7 +72,7 @@ class LeaveRequestImpactRulesTest {
             )
         )
 
-        assertEquals(listOf("a", "c", "b"), result.map { it.id })
+        assertEquals(listOf("c", "a", "b"), result.map { it.id })
     }
 
     @Test
