@@ -30,7 +30,7 @@ class CommunityFullScreenEditorTest {
                     confirmLabel = "Save draft",
                     confirmEnabled = true,
                     dismissEnabled = true,
-                    onDismiss = { dismissed += 1 },
+                    onDismiss = {},
                     onConfirm = { confirmed += 1 }
                 ) {
                     repeat(24) { index ->
