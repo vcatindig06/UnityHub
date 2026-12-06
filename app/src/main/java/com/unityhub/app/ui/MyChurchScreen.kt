@@ -2,6 +2,7 @@ package com.unityhub.app.ui
 
 import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
 
+import android.app.DatePickerDialog
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.data.AccountRepository
 import com.unityhub.app.data.ChurchAnnouncementDto
+import com.unityhub.app.data.ChurchAnnouncementExpiryRules
 import com.unityhub.app.data.ChurchContactDto
 import com.unityhub.app.data.ServiceAssignmentRepository
 import com.unityhub.app.data.TeamManagementRepository
@@ -88,6 +90,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -180,6 +183,7 @@ fun MyChurchScreen(
     var announcementAudience by rememberSaveable { mutableStateOf("organization") }
     var announcementStatus by rememberSaveable { mutableStateOf("published") }
     var announcementPinned by rememberSaveable { mutableStateOf(false) }
+    var announcementExpiryDate by rememberSaveable(organizationId) { mutableStateOf<String?>(null) }
     var announcementAttachmentPath by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingImageTarget by remember { mutableStateOf("") }
     var uploadingMedia by remember { mutableStateOf(false) }
@@ -393,8 +397,29 @@ fun MyChurchScreen(
         announcementAudience = announcement?.audience ?: "organization"
         announcementStatus = announcement?.status ?: "published"
         announcementPinned = announcement?.isPinned ?: false
+        announcementExpiryDate = ChurchAnnouncementExpiryRules.dateForExpiry(
+            announcement?.expiresAt, ZoneId.systemDefault()
+        )?.toString()
         announcementAttachmentPath = announcement?.attachmentPath
         announcementDialogOpen = true
+    }
+
+    fun pickAnnouncementExpiryDate() {
+        val zone = ZoneId.systemDefault()
+        val initialDate = announcementExpiryDate?.let {
+            runCatching { LocalDate.parse(it) }.getOrNull()
+        } ?: LocalDate.now(zone).plusDays(7)
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                announcementExpiryDate = LocalDate.of(year, month + 1, day).toString()
+            },
+            initialDate.year,
+            initialDate.monthValue - 1,
+            initialDate.dayOfMonth
+        ).apply {
+            datePicker.minDate = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        }.show()
     }
 
     fun saveContact() {
@@ -445,6 +470,18 @@ fun MyChurchScreen(
             saving = true
             error = ""
             try {
+                val now = java.time.Instant.now()
+                val publishAt = when {
+                    announcementStatus != "published" -> null
+                    editingAnnouncement?.status == "published" ->
+                        editingAnnouncement?.publishAt ?: now.toString()
+                    else -> now.toString()
+                }
+                val expiresAt = announcementExpiryDate?.let { date ->
+                    ChurchAnnouncementExpiryRules.expiresAtForDate(
+                        LocalDate.parse(date), ZoneId.systemDefault()
+                    ).toString()
+                }
                 repository.saveAnnouncement(
                     organizationId = organizationId,
                     userId = userId,
@@ -454,8 +491,8 @@ fun MyChurchScreen(
                     audience = announcementAudience,
                     status = announcementStatus,
                     pinned = announcementPinned,
-                    publishAt = if (announcementStatus == "published") java.time.Instant.now().toString() else null,
-                    expiresAt = null,
+                    publishAt = publishAt,
+                    expiresAt = expiresAt,
                     attachmentPath = announcementAttachmentPath
                 )
                 announcementDialogOpen = false
@@ -489,7 +526,12 @@ fun MyChurchScreen(
         }
         if (!openAnnouncementId.isNullOrBlank()) {
             item {
-                val focusedAnnouncement = announcements.firstOrNull { it.id == openAnnouncementId }
+                val focusedAnnouncement = announcements.firstOrNull { announcement ->
+                    announcement.id == openAnnouncementId &&
+                        (canManage || !ChurchAnnouncementExpiryRules.isExpired(
+                            announcement.expiresAt, java.time.Instant.now()
+                        ))
+                }
                 when {
                     focusedAnnouncement != null -> UnityHubSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -905,14 +947,19 @@ fun MyChurchScreen(
                                 Icon(Icons.Default.Add, contentDescription = "Create announcement")
                             }
                         }
-                        if (announcements.isEmpty()) {
+                        val visibleAnnouncements = announcements.filter { announcement ->
+                            canManage || !ChurchAnnouncementExpiryRules.isExpired(
+                                announcement.expiresAt, java.time.Instant.now()
+                            )
+                        }
+                        if (visibleAnnouncements.isEmpty()) {
                             UnityHubEmptyState(
                                 title = "No current announcements",
                                 description = if (canManage) "Publish an update for church members or leaders." else "Published church announcements will appear here.",
                                 centered = false
                             )
                         } else {
-                            announcements.forEach { announcement ->
+                            visibleAnnouncements.forEach { announcement ->
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Text(announcement.title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
@@ -926,6 +973,23 @@ fun MyChurchScreen(
                                     if (!announcement.attachmentPath.isNullOrBlank()) {
                                         Text("Attachment included", style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.secondary)
+                                    }
+                                    val expiryDate = ChurchAnnouncementExpiryRules.dateForExpiry(
+                                        announcement.expiresAt, ZoneId.systemDefault()
+                                    )
+                                    if (canManage && ChurchAnnouncementExpiryRules.isExpired(
+                                            announcement.expiresAt, java.time.Instant.now()
+                                        )
+                                    ) {
+                                        UnityHubStatusChip(label = "Expired", tone = UnityHubFeedbackTone.Warning)
+                                    } else if (expiryDate != null) {
+                                        Text(
+                                            "Expires " + expiryDate.format(
+                                                DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                     Text(
                                         announcement.publishAt ?: announcement.createdAt,
@@ -1107,6 +1171,33 @@ fun MyChurchScreen(
                         androidx.compose.material3.Checkbox(checked = announcementPinned, onCheckedChange = { announcementPinned = it })
                         Text("Pin announcement")
                     }
+                    Text("Expiry", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = ::pickAnnouncementExpiryDate,
+                            enabled = !uploadingMedia,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                announcementExpiryDate?.let { "Through $it" } ?: "No expiry date"
+                            )
+                        }
+                        if (announcementExpiryDate != null) {
+                            TextButton(
+                                onClick = { announcementExpiryDate = null },
+                                enabled = !uploadingMedia
+                            ) { Text("Clear") }
+                        }
+                    }
+                    Text(
+                        "The selected date is inclusive. Members stop seeing the announcement after midnight in this device's time zone.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     OutlinedButton(
                         onClick = { announcementAttachmentPicker.launch(arrayOf("image/jpeg","image/png","image/webp","application/pdf")) },
                         enabled = !uploadingMedia
