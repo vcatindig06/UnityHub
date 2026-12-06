@@ -155,8 +155,8 @@ fun ServiceCalendarContent(
             )
         )
 
-                if (mode == "week") {
-    visibleDays.chunked(7).forEach { week ->
+        if (mode == "week") {
+            visibleDays.chunked(7).forEach { week ->
                 Row(modifier = Modifier.fillMaxWidth()) {
                     week.forEach { day ->
                         CalendarDayCell(
@@ -172,6 +172,52 @@ fun ServiceCalendarContent(
                     }
                 }
             }
+        } else {
+            val daysByDate = visibleDays.associateBy { it.date }
+            UnityHubMonthCalendarGrid(
+                displayedMonth = displayedMonth,
+                selectedDate = selectedDate,
+                onDateSelected = { date ->
+                    onSelectedDateChange(date.toString())
+                    onDisplayedMonthChange(YearMonth.from(date).toString())
+                },
+                dayDescription = { calendarDay ->
+                    val services = daysByDate[calendarDay.date]?.services.orEmpty()
+                    val serviceCount = when (services.size) {
+                        0 -> "No planned services"
+                        1 -> "1 planned service"
+                        else -> "${services.size} planned services"
+                    }
+                    val statuses = services
+                        .map { serviceCalendarStatusMarker(it.status) }
+                        .distinctBy { it.label }
+                        .joinToString(", ") { it.label }
+                    listOf(
+                        serviceCount,
+                        statuses.takeIf(String::isNotBlank)?.let { "Statuses: $it" }
+                    ).filterNotNull().joinToString(", ")
+                },
+                dayContent = { calendarDay ->
+                    val services = daysByDate[calendarDay.date]?.services.orEmpty()
+                    if (services.isNotEmpty()) {
+                        val statusMarkers = services
+                            .map { serviceCalendarStatusMarker(it.status) }
+                            .distinctBy { it.label }
+                        Text(
+                            if (services.size > 9) "9+" else services.size.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (calendarDay.isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                        UnityHubCalendarStatusMarkers(statusMarkers)
+                    } else {
+                        Box(Modifier.size(12.dp))
+                    }
+                }
+            )
         } else {
             val daysByDate = visibleDays.associateBy { it.date }
             UnityHubMonthCalendarGrid(
