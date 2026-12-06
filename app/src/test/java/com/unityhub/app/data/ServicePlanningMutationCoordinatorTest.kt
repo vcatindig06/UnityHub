@@ -195,7 +195,7 @@ class ServicePlanningMutationCoordinatorTest {
         assignmentCoordinator(gateway, invalidations).assignMember(newAssignment())
 
         assertEquals(listOf("assign"), gateway.calls)
-        assertEquals("Electric Guitar", gateway.assigned?.roleLabel)
+        assertEquals("Electric Guitar", gateway.assignmentResult?.roleLabel)
         assertEquals(listOf("org-1"), invalidations)
     }
 
