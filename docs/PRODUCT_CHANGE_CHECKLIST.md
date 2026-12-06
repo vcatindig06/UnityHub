@@ -775,7 +775,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M49 — Privacy-aware availability response coverage across the visible calendar window (2026-12-06)
 
-**Implemented on `feat/unityhub-m49-availability-coverage`; Android CI validation pending.**
+**Implemented on `feat/unityhub-m49-availability-coverage`; PR #116 workflow #1020 passed all automated gates.**
 
 - [x] Add a pure coverage projection for each date in the active Month (42-day grid), Week, or Agenda window.
 - [x] Count each organization member at most once per date for response coverage, regardless of how many availability blocks they created.
@@ -784,6 +784,6 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Label the remainder as **No visible response**, not as unavailable; private blocks and their reasons remain undisclosed and are never inferred.
 - [x] Make each date in the horizontal coverage strip select that date in the existing calendar.
 - [x] Add regression tests for duplicate blocks, mixed statuses, private/unshared data, scoped member denominators, empty dates, and invalid ranges.
-- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch.
+- [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch (PR #116 workflow #1020 / run 47631099720 passed; debug APK upload and isolated test-channel publication passed; stable publisher was skipped).
 
 **Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Coverage is derived only from availability rows already visible through the signed-in leader's existing RLS access.
