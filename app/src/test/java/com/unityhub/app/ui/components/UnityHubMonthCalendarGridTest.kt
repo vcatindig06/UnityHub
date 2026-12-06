@@ -15,8 +15,12 @@ class UnityHubMonthCalendarGridTest {
         assertEquals(42, dates.size)
         assertEquals(LocalDate.of(2025, 12, 29), dates.first())
         assertEquals(LocalDate.of(2026, 2, 8), dates.last())
-        assertTrue(dates.all { it.dayOfWeek == DayOfWeek.MONDAY ||
-            dates.indexOf(it) % 7 != 0 })
+        assertTrue(
+            dates.chunked(7).all { week ->
+                week.first().dayOfWeek == DayOfWeek.MONDAY &&
+                    week.last().dayOfWeek == DayOfWeek.SUNDAY
+            }
+        )
         assertEquals(6, dates.chunked(7).size)
     }
 
