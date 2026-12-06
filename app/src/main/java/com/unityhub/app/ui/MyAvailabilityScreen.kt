@@ -66,6 +66,7 @@ import com.unityhub.app.data.ChurchEventDto
 import com.unityhub.app.data.ChurchEventRsvpDto
 import com.unityhub.app.data.MyServiceAssignment
 import com.unityhub.app.data.CommunityAvailabilityInsights
+import com.unityhub.app.data.AvailabilityCoverageRules
 import com.unityhub.app.data.AvailabilityCommitmentWindow
 import com.unityhub.app.data.RehearsalDto
 import com.unityhub.app.data.RehearsalRepository
@@ -457,6 +458,36 @@ fun MyAvailabilityScreen(
     val coverageUnavailable = allSelectedBlocks.filter { it.status == "unavailable" }.map { it.userId }.distinct().size
     val coverageTentative = allSelectedBlocks.filter { it.status == "tentative" }.map { it.userId }.distinct().size
     val coverageRecordedMembers = allSelectedBlocks.map { it.userId }.distinct().size
+
+    // Coverage uses the same member, ministry, and search scope as the directory,
+    // but deliberately ignores the availability-state filter so all states remain comparable.
+    val coverageMemberUserIds = remember(
+        members, memberFilter, ministryFilterId, ministryMemberUserIds, memberSearch, memberNames, userId
+    ) {
+        members.asSequence()
+            .filter { member ->
+                val matchesMember = memberFilter == "all" ||
+                    (memberFilter == "me" && member.userId == userId) ||
+                    (memberFilter !in setOf("all", "me") && member.userId == memberFilter)
+                val matchesMinistry = ministryFilterId == "all" ||
+                    member.userId in ministryMemberUserIds
+                val matchesSearch = memberSearch.isBlank() ||
+                    member.displayName.contains(memberSearch.trim(), ignoreCase = true)
+                matchesMember && matchesMinistry && matchesSearch
+            }
+            .map { it.userId }
+            .toSet()
+    }
+    val coverageRange = remember(
+        blocksByDate, coverageMemberUserIds, visibleWindowStart, visibleWindowEndExclusive
+    ) {
+        AvailabilityCoverageRules.summarize(
+            blocksByDate = blocksByDate,
+            memberUserIds = coverageMemberUserIds,
+            startDate = visibleWindowStart,
+            endDateExclusive = visibleWindowEndExclusive
+        )
+    }
 
     fun saveBlock() {
         val startTime = if (blockAllDay) LocalTime.MIDNIGHT else runCatching { LocalTime.parse(blockStart) }.getOrNull()
@@ -873,6 +904,85 @@ fun MyAvailabilityScreen(
                     }
                     Text("$coverageRecordedMembers of ${members.size} members have availability recorded on $selectedDate",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (leaderView) {
+            item {
+                UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text(
+                            "Team response coverage · visible period",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "${coverageRange.responsePercent}% visible response coverage",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    "${coverageRange.visibleResponseMemberDays} of ${coverageRange.totalMemberDays} member-days have availability shared with leaders",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                "${coverageRange.noVisibleResponseMemberDays} no-visible-response",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            coverageRange.days.forEach { day ->
+                                Column(
+                                    modifier = Modifier
+                                        .background(
+                                            if (day.date == selectedDate) MaterialTheme.colorScheme.primaryContainer
+                                            else MaterialTheme.colorScheme.surfaceVariant,
+                                            RoundedCornerShape(10.dp)
+                                        )
+                                        .clickable { selectedDate = day.date }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        day.date.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                    Text(
+                                        day.date.dayOfMonth.toString(),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        "${day.respondedMembers}/${day.totalMembers}",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                    Text(
+                                        "${day.responsePercent}%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            "Only availability visible to your role is included. No visible response may include members who keep their blocks private; their private details are never shown.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
