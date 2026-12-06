@@ -115,8 +115,7 @@ fun RehearsalCalendarContent(
         }
 
 
-
-                UnityHubMonthCalendarGrid(
+        UnityHubMonthCalendarGrid(
             displayedMonth = displayedMonth,
             selectedDate = selectedDate,
             onDateSelected = { date ->
