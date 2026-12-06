@@ -170,8 +170,8 @@ fun MyAvailabilityScreen(
     var editingBlock by remember { mutableStateOf<MemberAvailabilityBlockDto?>(null) }
     var blockRepeatWeekly by rememberSaveable { mutableStateOf(false) }
     var blockRepeatUntil by rememberSaveable { mutableStateOf(LocalDate.now().plusMonths(3)) }
-    var leaveDialogOpen by rememberSaveable { mutableStateOf(false) }
-    var editingLeaveDraft by remember { mutableStateOf<MemberLeaveRequestDto?>(null) }
+    var leaveDialogOpen by rememberSaveable(organizationId, userId) { mutableStateOf(false) }
+    var editingLeaveDraft by remember(organizationId, userId) { mutableStateOf<MemberLeaveRequestDto?>(null) }
 
     var blockTitle by rememberSaveable { mutableStateOf("") }
     var blockStatus by rememberSaveable { mutableStateOf("busy") }
@@ -180,19 +180,19 @@ fun MyAvailabilityScreen(
     var blockAllDay by rememberSaveable { mutableStateOf(false) }
     var blockVisibility by rememberSaveable { mutableStateOf("leaders") }
 
-    var leaveAllDay by rememberSaveable { mutableStateOf(true) }
-    var leaveStartTime by rememberSaveable { mutableStateOf("09:00") }
-    var leaveEndTime by rememberSaveable { mutableStateOf("17:00") }
-    var affectedCommitmentIds by rememberSaveable { mutableStateOf<Set<String>>(emptySet()) }
-    var leaveHistoryFilter by rememberSaveable { mutableStateOf("all") }
-    var reviewNote by rememberSaveable { mutableStateOf("") }
-    var leaveType by rememberSaveable { mutableStateOf("personal") }
-    var leaveStart by rememberSaveable { mutableStateOf(LocalDate.now()) }
-    var leaveEnd by rememberSaveable { mutableStateOf(LocalDate.now()) }
-    var leaveReason by rememberSaveable { mutableStateOf("") }
-    var leaveNotes by rememberSaveable { mutableStateOf("") }
-    var leaveHandoff by rememberSaveable { mutableStateOf("") }
-    var leaveError by rememberSaveable { mutableStateOf("") }
+    var leaveAllDay by rememberSaveable(organizationId, userId) { mutableStateOf(true) }
+    var leaveStartTime by rememberSaveable(organizationId, userId) { mutableStateOf("09:00") }
+    var leaveEndTime by rememberSaveable(organizationId, userId) { mutableStateOf("17:00") }
+    var affectedCommitmentIds by rememberSaveable(organizationId, userId) { mutableStateOf<Set<String>>(emptySet()) }
+    var leaveHistoryFilter by rememberSaveable(organizationId, userId) { mutableStateOf("all") }
+    var reviewNote by rememberSaveable(organizationId, userId) { mutableStateOf("") }
+    var leaveType by rememberSaveable(organizationId, userId) { mutableStateOf("personal") }
+    var leaveStart by rememberSaveable(organizationId, userId) { mutableStateOf(LocalDate.now()) }
+    var leaveEnd by rememberSaveable(organizationId, userId) { mutableStateOf(LocalDate.now()) }
+    var leaveReason by rememberSaveable(organizationId, userId) { mutableStateOf("") }
+    var leaveNotes by rememberSaveable(organizationId, userId) { mutableStateOf("") }
+    var leaveHandoff by rememberSaveable(organizationId, userId) { mutableStateOf("") }
+    var leaveError by rememberSaveable(organizationId, userId) { mutableStateOf("") }
 
     fun pickDate(initial: LocalDate, onChosen: (LocalDate) -> Unit) {
         DatePickerDialog(
