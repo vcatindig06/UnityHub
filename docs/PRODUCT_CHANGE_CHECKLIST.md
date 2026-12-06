@@ -802,3 +802,18 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch (PR #117 workflow #47632589018 passed; debug APK upload and isolated pull-request test-update publication passed; stable publisher was skipped).
 
 **Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Existing service-plan, run-sheet, assignment, organization-scoping, and RLS contracts remain unchanged.
+
+
+### M51 — Rehearsal and roster write acknowledgement (2026-12-06)
+
+**Implemented on `feat/unityhub-m51-rehearsal-write-integrity`; automated validation pending.**
+
+- [x] Centralize rehearsal create/update/status/delete, team roster synchronization, availability responses, and attendance marking behind an injectable mutation coordinator.
+- [x] Require returned rehearsal and assignment rows for inserts and filtered updates/deletes; zero-row/RLS-filtered mutations fail instead of appearing successful.
+- [x] Keep organization, rehearsal, member, and assignment filters on all writes; do not alter existing RLS policies or offline response queues.
+- [x] Handle the two-request rehearsal-create/roster flow with a best-effort parent rollback; invalidate snapshots if rollback cannot be confirmed.
+- [x] Invalidate Home, service-planning, and Community snapshots after acknowledged rehearsal changes, including when roster synchronization partially fails after the rehearsal row has committed.
+- [x] Add fake-gateway regression tests for create/roster acknowledgement and rollback, update and partial roster failure, status/delete zero-row outcomes, member response matching, attendance acknowledgement, and cache invalidation.
+- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch.
+
+**Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Preserve rehearsal and assignment table shapes, organization scoping, and the existing offline availability-response queue.
