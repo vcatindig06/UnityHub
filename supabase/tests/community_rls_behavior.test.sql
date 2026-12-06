@@ -56,7 +56,7 @@ values
  ('10000000-0000-0000-0000-000000000001','Public','Published','organization','published','00000000-0000-0000-0000-000000000001',null),
  ('10000000-0000-0000-0000-000000000001','Draft','Not yet visible','organization','draft','00000000-0000-0000-0000-000000000001',null),
  ('10000000-0000-0000-0000-000000000001','Leaders','Leaders only','leaders','published','00000000-0000-0000-0000-000000000001',null),
- ('10000000-0000-0000-0000-000000000001','Expired','Past announcement','organization','published','00000000-0000-0000-0000-000000000001',now()-interval '1 second')
+ ('10000000-0000-0000-0000-000000000001','Expired','Past announcement','organization','published','00000000-0000-0000-0000-000000000001',now()-interval '1 second');
 
 insert into public.church_contacts
  (organization_id,full_name,role_label,contact_type,contact_value,visibility,created_by,is_active)
