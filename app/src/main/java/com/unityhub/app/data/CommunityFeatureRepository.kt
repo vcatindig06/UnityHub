@@ -326,14 +326,113 @@ class CommunityFeatureRepository(
     private val mutationCacheInvalidator: CommunityMutationCacheInvalidator = CommunityMutationCacheInvalidator()
 ) {
     private val eventMutationCoordinator = CommunityEventMutationCoordinator(
-        gateway = CommunityEventStatusGateway { organizationId, eventId, status ->
-            client.from("church_events").update({
-                set("status", status)
-                set("updated_at", Instant.now().toString())
-            }) {
-                filter {
-                    eq("id", eventId)
-                    eq("organization_id", organizationId)
+        gateway = object : CommunityEventMutationGateway {
+            override suspend fun createEvent(mutation: ChurchEventMutation): Int =
+                client.from("church_events").insert(
+                    NewChurchEvent(
+                        organizationId = mutation.organizationId,
+                        title = mutation.title,
+                        summary = mutation.summary,
+                        description = mutation.description,
+                        category = mutation.category,
+                        startsAt = mutation.startsAt,
+                        endsAt = mutation.endsAt,
+                        timeZone = mutation.timeZone,
+                        venue = mutation.venue,
+                        address = mutation.address,
+                        meetingUrl = mutation.meetingUrl,
+                        audience = mutation.audience,
+                        organizerId = mutation.organizerId!!,
+                        capacity = mutation.capacity,
+                        waitlistEnabled = mutation.waitlistEnabled,
+                        recurrenceRule = mutation.recurrenceRule,
+                        bannerPath = mutation.bannerPath,
+                        linkedServicePlanId = mutation.linkedServicePlanId,
+                        linkedRehearsalId = mutation.linkedRehearsalId,
+                        ministryPositionId = mutation.ministryPositionId,
+                        linkedSharedFileId = mutation.linkedSharedFileId
+                    )
+                ) { select() }.decodeList<ChurchEventDto>().size
+
+            override suspend fun updateEvent(mutation: ChurchEventMutation): Int =
+                client.from("church_events").update({
+                    set("title", mutation.title)
+                    set("summary", mutation.summary)
+                    set("description", mutation.description)
+                    set("category", mutation.category)
+                    set("starts_at", mutation.startsAt)
+                    set("ends_at", mutation.endsAt)
+                    set("time_zone", mutation.timeZone)
+                    set("venue", mutation.venue)
+                    set("address", mutation.address)
+                    set("meeting_url", mutation.meetingUrl)
+                    set("audience", mutation.audience)
+                    set("capacity", mutation.capacity)
+                    set("waitlist_enabled", mutation.waitlistEnabled)
+                    set("recurrence_rule", mutation.recurrenceRule)
+                    set("banner_path", mutation.bannerPath)
+                    set("linked_service_plan_id", mutation.linkedServicePlanId)
+                    set("linked_rehearsal_id", mutation.linkedRehearsalId)
+                    set("ministry_position_id", mutation.ministryPositionId)
+                    set("linked_shared_file_id", mutation.linkedSharedFileId)
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", mutation.eventId!!)
+                        eq("organization_id", mutation.organizationId)
+                    }
+                }.decodeList<ChurchEventDto>().size
+
+            override suspend fun updateStatus(
+                organizationId: String,
+                eventId: String,
+                status: String
+            ): Int =
+                client.from("church_events").update({
+                    set("status", status)
+                    set("updated_at", Instant.now().toString())
+                }) {
+                    select()
+                    filter {
+                        eq("id", eventId)
+                        eq("organization_id", organizationId)
+                    }
+                }.decodeList<ChurchEventDto>().size
+
+            override suspend fun saveRsvp(mutation: ChurchEventRsvpMutation): Int {
+                val existing = client.from("church_event_rsvps").select {
+                    filter {
+                        eq("event_id", mutation.eventId)
+                        eq("organization_id", mutation.organizationId)
+                        eq("user_id", mutation.userId)
+                    }
+                }.decodeList<ChurchEventRsvpDto>().firstOrNull()
+
+                return if (existing == null) {
+                    client.from("church_event_rsvps").insert(
+                        NewChurchEventRsvp(
+                            mutation.eventId,
+                            mutation.organizationId,
+                            mutation.userId,
+                            mutation.response,
+                            mutation.note
+                        )
+                    ) { select() }.decodeList<ChurchEventRsvpDto>().size
+                } else {
+                    client.from("church_event_rsvps").update({
+                        set("response", mutation.response)
+                        set("note", mutation.note)
+                        set("updated_at", Instant.now().toString())
+                    }) {
+                        select()
+                        filter {
+                            eq("id", existing.id)
+                            eq("event_id", mutation.eventId)
+                            eq("organization_id", mutation.organizationId)
+                            eq("user_id", mutation.userId)
+                        }
+                    }.decodeList<ChurchEventRsvpDto>().size
                 }
             }
         },
@@ -1061,32 +1160,24 @@ class CommunityFeatureRepository(
         ministryPositionId: String? = null,
         linkedSharedFileId: String? = null
     ) {
-        require(title.trim().isNotEmpty() && title.length <= 180)
-        require(capacity == null || capacity in 1..100_000)
-        require(summary.length <= 280 && description.length <= 8_000)
-        require(category.length <= 80)
-        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt)) {
-            "Enter valid event times. The end must be after the start."
-        }
-        require(audience in setOf("organization", "leaders"))
-        client.from("church_events").insert(
-            NewChurchEvent(
+        eventMutationCoordinator.createEvent(
+            ChurchEventMutation(
                 organizationId = organizationId,
-                title = title.trim(),
-                summary = summary.trim(),
-                description = description.trim(),
-                category = category.trim(),
+                organizerId = userId,
+                title = title,
+                summary = summary,
+                description = description,
+                category = category,
                 startsAt = startsAt,
                 endsAt = endsAt,
                 timeZone = timeZone,
-                venue = venue.trim(),
-                address = address.trim(),
-                meetingUrl = meetingUrl.trim(),
+                venue = venue,
+                address = address,
+                meetingUrl = meetingUrl,
                 audience = audience,
-                organizerId = userId,
                 capacity = capacity,
                 waitlistEnabled = waitlistEnabled,
-                recurrenceRule = recurrenceRule?.takeIf(String::isNotBlank),
+                recurrenceRule = recurrenceRule,
                 bannerPath = bannerPath,
                 linkedServicePlanId = linkedServicePlanId,
                 linkedRehearsalId = linkedRehearsalId,
@@ -1094,7 +1185,6 @@ class CommunityFeatureRepository(
                 linkedSharedFileId = linkedSharedFileId
             )
         )
-        mutationCacheInvalidator.eventsChanged(organizationId)
     }
 
     suspend fun updateEvent(
@@ -1120,35 +1210,31 @@ class CommunityFeatureRepository(
         ministryPositionId: String?,
         linkedSharedFileId: String?
     ) {
-        require(title.trim().length in 2..180 && summary.length <= 280 && description.length <= 8_000)
-        require(CommunityCalendarRules.isValidInstantRange(startsAt, endsAt))
-        require(audience in setOf("organization", "leaders"))
-        require(capacity == null || capacity in 1..100_000)
-        client.from("church_events").update({
-            set("title", title.trim())
-            set("summary", summary.trim())
-            set("description", description.trim())
-            set("category", category.trim().take(80))
-            set("starts_at", startsAt)
-            set("ends_at", endsAt)
-            set("time_zone", timeZone)
-            set("venue", venue.trim())
-            set("address", address.trim())
-            set("meeting_url", meetingUrl.trim())
-            set("audience", audience)
-            set("capacity", capacity)
-            set("waitlist_enabled", waitlistEnabled)
-            set("recurrence_rule", recurrenceRule?.takeIf(String::isNotBlank))
-            set("banner_path", bannerPath)
-            set("linked_service_plan_id", linkedServicePlanId)
-            set("linked_rehearsal_id", linkedRehearsalId)
-            set("ministry_position_id", ministryPositionId)
-            set("linked_shared_file_id", linkedSharedFileId)
-            set("updated_at", Instant.now().toString())
-        }) {
-            filter { eq("id", eventId); eq("organization_id", organizationId) }
-        }
-        mutationCacheInvalidator.eventsChanged(organizationId)
+        eventMutationCoordinator.updateEvent(
+            ChurchEventMutation(
+                organizationId = organizationId,
+                eventId = eventId,
+                title = title,
+                summary = summary,
+                description = description,
+                category = category,
+                startsAt = startsAt,
+                endsAt = endsAt,
+                timeZone = timeZone,
+                venue = venue,
+                address = address,
+                meetingUrl = meetingUrl,
+                audience = audience,
+                capacity = capacity,
+                waitlistEnabled = waitlistEnabled,
+                recurrenceRule = recurrenceRule,
+                bannerPath = bannerPath,
+                linkedServicePlanId = linkedServicePlanId,
+                linkedRehearsalId = linkedRehearsalId,
+                ministryPositionId = ministryPositionId,
+                linkedSharedFileId = linkedSharedFileId
+            )
+        )
     }
 
     suspend fun updateEventStatus(organizationId: String, eventId: String, status: String) {
@@ -1304,32 +1390,14 @@ class CommunityFeatureRepository(
         response: String,
         note: String = ""
     ) {
-        require(response in setOf("going", "maybe", "not_going"))
-        require(note.length <= 300)
-        val existing = client.from("church_event_rsvps").select {
-            filter {
-                eq("event_id", eventId)
-                eq("organization_id", organizationId)
-                eq("user_id", userId)
-            }
-        }.decodeList<ChurchEventRsvpDto>().firstOrNull()
-
-        if (existing == null) {
-            client.from("church_event_rsvps").insert(
-                NewChurchEventRsvp(eventId, organizationId, userId, response, note.trim())
+        eventMutationCoordinator.saveRsvp(
+            ChurchEventRsvpMutation(
+                organizationId = organizationId,
+                eventId = eventId,
+                userId = userId,
+                response = response,
+                note = note
             )
-        } else {
-            client.from("church_event_rsvps").update({
-                set("response", response)
-                set("note", note.trim())
-                set("updated_at", Instant.now().toString())
-            }) {
-                filter {
-                    eq("id", existing.id)
-                    eq("organization_id", organizationId)
-                    eq("user_id", userId)
-                }
-            }
-        }
+        )
     }
 }
