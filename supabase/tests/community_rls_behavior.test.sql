@@ -243,26 +243,26 @@ select lives_ok(
  'administrator can create a church service schedule'
 );
 select lives_ok(
- $update public.member_leave_requests
+ $m54$update public.member_leave_requests
    set status='approved',reviewer_id='00000000-0000-0000-0000-000000000001',reviewed_at=now(),reviewer_note='Approved'
-   where user_id='00000000-0000-0000-0000-000000000002' and status='pending'$,
+   where user_id='00000000-0000-0000-0000-000000000002' and status='pending'$m54$,
  'administrator can review a member leave request'
 );
 
 select lives_ok(
- $insert into public.church_event_attendance
+ $m54$insert into public.church_event_attendance
    (event_id,organization_id,user_id,checked_in_by,note)
    values('20000000-0000-0000-0000-000000000001',
           '10000000-0000-0000-0000-000000000001',
           '00000000-0000-0000-0000-000000000002',
-          '00000000-0000-0000-0000-000000000001','Verified at entrance')$,
+          '00000000-0000-0000-0000-000000000001','Verified at entrance')$m54$,
  'church administrator can check in an event attendee'
 );
 select lives_ok(
- $delete from public.church_event_attendance
+ $m54$delete from public.church_event_attendance
    where event_id='20000000-0000-0000-0000-000000000001'
      and organization_id='10000000-0000-0000-0000-000000000001'
-     and user_id='00000000-0000-0000-0000-000000000002'$,
+     and user_id='00000000-0000-0000-0000-000000000002'$m54$,
  'church administrator can undo an attendee check-in'
 );
 select is((select count(*) from public.member_leave_requests where status='draft'),0::bigint,
@@ -299,44 +299,44 @@ select lives_ok(
  'the member can accept the reserved waitlist place'
 );
 select lives_ok(
- $update public.church_event_waitlist set status='accepted'
+ $m54$update public.church_event_waitlist set status='accepted'
    where event_id='20000000-0000-0000-0000-000000000001'
      and user_id='00000000-0000-0000-0000-000000000002'
-     and status='offered'$,
+     and status='offered'$m54$,
  'the member can mark their waitlist offer accepted'
 );
 
 select lives_ok(
- $insert into public.church_event_reminders
+ $m54$insert into public.church_event_reminders
    (event_id,organization_id,user_id,minutes_before)
    values('20000000-0000-0000-0000-000000000001',
           '10000000-0000-0000-0000-000000000001',
-          '00000000-0000-0000-0000-000000000002',15)$,
+          '00000000-0000-0000-0000-000000000002',15)$m54$,
  'member can create a reminder for their own published organization event'
 );
 select throws_ok(
- $insert into public.church_event_reminders
+ $m54$insert into public.church_event_reminders
    (event_id,organization_id,user_id,minutes_before)
    values('20000000-0000-0000-0000-000000000001',
           '10000000-0000-0000-0000-000000000001',
-          '00000000-0000-0000-0000-000000000001',15)$,
+          '00000000-0000-0000-0000-000000000001',15)$m54$,
  '42501', null, 'member cannot create an event reminder for another account'
 );
 select throws_ok(
- $insert into public.church_event_attendance
+ $m54$insert into public.church_event_attendance
    (event_id,organization_id,user_id,checked_in_by,note)
    values('20000000-0000-0000-0000-000000000001',
           '10000000-0000-0000-0000-000000000001',
           '00000000-0000-0000-0000-000000000002',
-          '00000000-0000-0000-0000-000000000002','')$,
+          '00000000-0000-0000-0000-000000000002','')$m54$,
  '42501', null, 'regular members cannot check themselves in to an event'
 );
 select lives_ok(
- $delete from public.church_event_reminders
+ $m54$delete from public.church_event_reminders
    where event_id='20000000-0000-0000-0000-000000000001'
      and organization_id='10000000-0000-0000-0000-000000000001'
      and user_id='00000000-0000-0000-0000-000000000002'
-     and minutes_before=15$,
+     and minutes_before=15$m54$,
  'member can remove their own event reminder'
 );
 
