@@ -629,6 +629,11 @@ fun ChurchEventsScreen(
         calendarDates.last(),
         zone
     )
+    val monthEventCounts = remember(monthEvents, calendarDates, zone) {
+        calendarDates.associateWith { date ->
+            monthEvents.count { event -> churchEventOverlapsLocalDate(event, date, zone) }
+        }
+    }
     val agendaEvents = expandChurchEventOccurrences(filtered, selectedDate, selectedDate.plusDays(13), zone)
     val displayEvents = when (viewMode) {
         "month" -> monthEvents
@@ -705,9 +710,7 @@ fun ChurchEventsScreen(
                                 displayedMonth = YearMonth.from(date)
                             },
                             dayDescription = { calendarDay ->
-                                val count = monthEvents.count { event ->
-                                    churchEventOverlapsLocalDate(event, calendarDay.date, zone)
-                                }
+                                val count = monthEventCounts[calendarDay.date] ?: 0
                                 when (count) {
                                     0 -> "No events"
                                     1 -> "1 event"
@@ -715,9 +718,7 @@ fun ChurchEventsScreen(
                                 }
                             },
                             dayContent = { calendarDay ->
-                                val count = monthEvents.count { event ->
-                                    churchEventOverlapsLocalDate(event, calendarDay.date, zone)
-                                }
+                                val count = monthEventCounts[calendarDay.date] ?: 0
                                 if (count > 0) {
                                     Text(
                                         if (count > 9) "9+" else count.toString(),
