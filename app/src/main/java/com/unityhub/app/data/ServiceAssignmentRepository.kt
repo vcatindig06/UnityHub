@@ -301,9 +301,3 @@ class ServiceAssignmentRepository(private val client: SupabaseClient) {
         mutationCoordinator.removeAssignment(assignmentId, organizationId)
     }
 }
-        }
-        WorkspacePageMemoryCache.invalidateOrganizationPages(
-            organizationId, "home-services", "community-overview"
-        )
-    }
-}
