@@ -83,6 +83,7 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.CommunityFullScreenEditor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -1046,106 +1047,245 @@ fun ChurchEventsScreen(
     }
 
     if (createDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { if (!saving && !uploadingBanner) { createDialogOpen = false; resetEventEditor() } },
-            title = { Text(if (editingEventId == null) "Create event draft" else "Edit event") },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        if (editingEventId == null) "New events are saved as drafts. Publish when the details are ready."
-                        else "Update the event details. Its current publication state is preserved.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(title, { title = it.take(180) }, label = { Text("Event title *") }, singleLine = true)
-                    OutlinedTextField(category, { category = it.take(80) }, label = { Text("Category") }, singleLine = true)
-                    OutlinedTextField(summary, { summary = it.take(280) }, label = { Text("Short summary") }, minLines = 2, maxLines = 3)
-                    OutlinedTextField(description, { description = it.take(8_000) }, label = { Text("Description") }, minLines = 3, maxLines = 6)
-                    OutlinedButton(onClick = { pickDate(startDate) { startDate = it; if (endDate.isBefore(it)) endDate = it } }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Start date · " + startDate)
-                    }
-                    OutlinedTextField(startTime, { startTime = it }, label = { Text("Start time (HH:mm)") }, singleLine = true)
-                    OutlinedButton(onClick = { pickDate(endDate) { endDate = it } }, modifier = Modifier.fillMaxWidth()) {
-                        Text("End date · " + endDate)
-                    }
-                    OutlinedTextField(endTime, { endTime = it }, label = { Text("End time (HH:mm)") }, singleLine = true)
-                    OutlinedTextField(venue, { venue = it.take(250) }, label = { Text("Venue") }, singleLine = true)
-                    OutlinedTextField(address, { address = it.take(400) }, label = { Text("Address") }, singleLine = true)
-                    OutlinedTextField(meetingUrl, { meetingUrl = it.take(500) }, label = { Text("Online meeting URL") }, singleLine = true)
-                    OutlinedTextField(capacityText, { capacityText = it.filter(Char::isDigit).take(6) },
-                        label = { Text("Capacity (optional)") }, singleLine = true)
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Checkbox(checked = waitlistEnabled, onCheckedChange = { waitlistEnabled = it })
-                        Text("Enable waitlist when capacity is reached")
-                    }
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Checkbox(checked = recurrenceWeekly, onCheckedChange = { recurrenceWeekly = it })
-                        Text("Repeat weekly")
-                    }
-                    if (recurrenceWeekly) {
-                        OutlinedButton(onClick = { pickDate(recurrenceUntil) { recurrenceUntil = it } },
-                            modifier = Modifier.fillMaxWidth()) {
-                            Text("Repeat until · $recurrenceUntil")
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { eventBannerPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
-                        enabled = !uploadingBanner,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Image, contentDescription = null)
-                        Text(if (bannerPath == null) "Add event banner" else "Replace event banner")
-                    }
-                    if (uploadingBanner) CircularProgressIndicator(Modifier.size(18.dp))
-                    if (bannerPath != null) Text("Event banner stored privately for church members.",
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                    Text("Link a service", style = MaterialTheme.typography.labelMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = linkedServicePlanId.isBlank(), onClick = { linkedServicePlanId = "" }, label = { Text("None") })
-                        servicePlans.take(4).forEach { plan ->
-                            FilterChip(
-                                selected = linkedServicePlanId == plan.id,
-                                onClick = { linkedServicePlanId = if (linkedServicePlanId == plan.id) "" else plan.id },
-                                label = { Text(plan.title.take(16)) }
-                            )
-                        }
-                    }
-                    Text("Link a rehearsal", style = MaterialTheme.typography.labelMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = linkedRehearsalId.isBlank(), onClick = { linkedRehearsalId = "" }, label = { Text("None") })
-                        rehearsals.take(4).forEach { rehearsal ->
-                            FilterChip(
-                                selected = linkedRehearsalId == rehearsal.id,
-                                onClick = { linkedRehearsalId = if (linkedRehearsalId == rehearsal.id) "" else rehearsal.id },
-                                label = { Text(rehearsal.title.take(16)) }
-                            )
-                        }
-                    }
-                    OutlinedTextField(linkedMinistryPositionId, { linkedMinistryPositionId = it.take(64) },
-                        label = { Text("Ministry position ID (optional)") }, singleLine = true)
-                    OutlinedTextField(linkedSharedFileId, { linkedSharedFileId = it.take(64) },
-                        label = { Text("Shared file ID (optional)") }, singleLine = true)
-                    Text("Audience", style = MaterialTheme.typography.labelMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = audience == "organization", onClick = { audience = "organization" }, label = { Text("Everyone") })
-                        FilterChip(selected = audience == "leaders", onClick = { audience = "leaders" }, label = { Text("Leaders") })
-                    }
-                }
+        CommunityFullScreenEditor(
+            title = if (editingEventId == null) "Create event" else "Edit event",
+            subtitle = if (editingEventId == null) {
+                "New events are saved as drafts until you publish them."
+            } else {
+                "Changes keep the event's current publication state."
             },
-            confirmButton = {
-                Button(onClick = ::saveEvent, enabled = !saving && !uploadingBanner && title.isNotBlank()) {
-                    Text(if (saving) "Saving…" else if (editingEventId == null) "Save draft" else "Save changes")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { createDialogOpen = false; resetEventEditor() }, enabled = !saving && !uploadingBanner) { Text("Close") }
+            confirmLabel = if (saving) "Saving…" else if (editingEventId == null) "Save draft" else "Save changes",
+            confirmEnabled = !saving && !uploadingBanner && title.isNotBlank(),
+            dismissEnabled = !saving && !uploadingBanner,
+            onDismiss = { createDialogOpen = false; resetEventEditor() },
+            onConfirm = ::saveEvent
+        ) {
+            if (error.isNotBlank()) {
+                UnityHubInlineFeedback(
+                    message = error,
+                    tone = UnityHubFeedbackTone.Error
+                )
             }
-        )
+
+            EventEditorSection(title = "Event details")
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it.take(180) },
+                label = { Text("Event title *") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = category,
+                onValueChange = { category = it.take(80) },
+                label = { Text("Category") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = summary,
+                onValueChange = { summary = it.take(280) },
+                label = { Text("Short summary") },
+                minLines = 2,
+                maxLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it.take(8_000) },
+                label = { Text("Description") },
+                minLines = 3,
+                maxLines = 6,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            EventEditorSection(title = "Date and location")
+            OutlinedButton(
+                onClick = { pickDate(startDate) { startDate = it; if (endDate.isBefore(it)) endDate = it } },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Start date · " + startDate)
+            }
+            OutlinedTextField(
+                value = startTime,
+                onValueChange = { startTime = it },
+                label = { Text("Start time (HH:mm)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedButton(
+                onClick = { pickDate(endDate) { endDate = it } },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("End date · " + endDate)
+            }
+            OutlinedTextField(
+                value = endTime,
+                onValueChange = { endTime = it },
+                label = { Text("End time (HH:mm)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = venue,
+                onValueChange = { venue = it.take(250) },
+                label = { Text("Venue") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it.take(400) },
+                label = { Text("Address") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = meetingUrl,
+                onValueChange = { meetingUrl = it.take(500) },
+                label = { Text("Online meeting URL") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                "Time zone · " + zone.id,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            EventEditorSection(title = "Capacity and recurrence")
+            OutlinedTextField(
+                value = capacityText,
+                onValueChange = { capacityText = it.filter(Char::isDigit).take(6) },
+                label = { Text("Capacity (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = waitlistEnabled, onCheckedChange = { waitlistEnabled = it })
+                Text("Enable waitlist when capacity is reached")
+            }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = recurrenceWeekly, onCheckedChange = { recurrenceWeekly = it })
+                Text("Repeat weekly")
+            }
+            if (recurrenceWeekly) {
+                OutlinedButton(
+                    onClick = { pickDate(recurrenceUntil) { recurrenceUntil = it } },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Repeat until · $recurrenceUntil")
+                }
+            }
+
+            EventEditorSection(title = "Event banner")
+            OutlinedButton(
+                onClick = { eventBannerPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                enabled = !uploadingBanner,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Image, contentDescription = null)
+                Text(if (bannerPath == null) "Add event banner" else "Replace event banner")
+            }
+            if (uploadingBanner) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(Modifier.size(18.dp))
+                    Text("Uploading banner…", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (bannerPath != null) {
+                Text(
+                    "Event banner is stored privately for church members.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+
+            EventEditorSection(title = "Related services and rehearsals")
+            Text("Link a service", style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(
+                    selected = linkedServicePlanId.isBlank(),
+                    onClick = { linkedServicePlanId = "" },
+                    label = { Text("None") }
+                )
+                servicePlans.take(4).forEach { plan ->
+                    FilterChip(
+                        selected = linkedServicePlanId == plan.id,
+                        onClick = { linkedServicePlanId = if (linkedServicePlanId == plan.id) "" else plan.id },
+                        label = { Text(plan.title.take(16)) }
+                    )
+                }
+            }
+            Text("Link a rehearsal", style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(
+                    selected = linkedRehearsalId.isBlank(),
+                    onClick = { linkedRehearsalId = "" },
+                    label = { Text("None") }
+                )
+                rehearsals.take(4).forEach { rehearsal ->
+                    FilterChip(
+                        selected = linkedRehearsalId == rehearsal.id,
+                        onClick = { linkedRehearsalId = if (linkedRehearsalId == rehearsal.id) "" else rehearsal.id },
+                        label = { Text(rehearsal.title.take(16)) }
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = linkedMinistryPositionId,
+                onValueChange = { linkedMinistryPositionId = it.take(64) },
+                label = { Text("Ministry position ID (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = linkedSharedFileId,
+                onValueChange = { linkedSharedFileId = it.take(64) },
+                label = { Text("Shared file ID (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            EventEditorSection(title = "Audience")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = audience == "organization",
+                    onClick = { audience = "organization" },
+                    label = { Text("Everyone") }
+                )
+                FilterChip(
+                    selected = audience == "leaders",
+                    onClick = { audience = "leaders" },
+                    label = { Text("Leaders") }
+                )
+            }
+        }
     }
 }
 
+}
+
+@Composable
+private fun EventEditorSection(title: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Divider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
 }
 
 private fun formatEventDate(value: String, zone: ZoneId, displayTimeZone: String): String =
