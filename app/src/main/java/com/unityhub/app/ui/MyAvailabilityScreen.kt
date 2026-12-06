@@ -957,7 +957,6 @@ fun MyAvailabilityScreen(
                                 Text(dateBlocks.size.toString(), style = MaterialTheme.typography.labelMedium)
                             }
                         }
-                    
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
