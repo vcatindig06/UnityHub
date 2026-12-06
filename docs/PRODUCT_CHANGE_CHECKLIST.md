@@ -227,7 +227,6 @@
 ---
 
 ## 10. Delivery milestones and evidence
-
 | Milestone | Scope | Status | PR / evidence |
 |---|---|---|---|
 | M0 — Request baseline | Canonical product checklist and UI/UX library mapping | Complete in PR #74 | [PR #74](https://github.com/vcatindig06/UnityHub/pull/74) |
@@ -457,8 +456,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Invalidate Home, Services, and Community overview snapshots after service plan and setlist-item mutations.
 - [x] Invalidate Home and Community overview snapshots after service assignment creation, response, and removal.
 - [x] Invalidate Community overview after ministry position create/update/delete and member-position assignment/removal.
-- [x] Invalidate Home church and Community summary snapshots after church profile, service schedule, and announcement mutations.
-- [x] Add a regression test proving organization-wide invalidation removes only the selected page keys and preserves other organizations and unrelated snapshots.
+- [x] Invalidate Home church and Community summary snapshots after church profile, service schedule, and announcement mutations.- [x] Add a regression test proving organization-wide invalidation removes only the selected page keys and preserves other organizations and unrelated snapshots.
 - [x] Add scoped invalidation for persisted church, event, and personal-availability snapshots, plus in-memory Community member/profile snapshots after successful relevant writes.
 - [x] Keep RSVP, waitlist, reminder, attendance, and leave-request records out of these persisted snapshots; they remain server-loaded, so their mutations do not purge unrelated calendar data.
 - [x] Test that snapshot invalidation runs after a successful fake backend mutation and does not run when the fake write fails; verify organization and user scoping.
@@ -687,8 +685,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Expand weekly recurring occurrences from the prior event-local dates needed to include multi-day overlap.
 - [x] Preserve recurring event wall-clock start/end times in the event timezone across daylight-saving transitions.
 - [x] Expand month-view occurrences across the entire 42-cell calendar grid and count an event on every local date it overlaps.
-- [x] Keep active multi-day events in Upcoming until their interval ends; use the next weekly occurrence rather than the original series start for recurring-event date filters.
-- [x] Keep exclusive end timestamps from creating an extra event day at midnight; ignore invalid intervals and reversed windows.
+- [x] Keep active multi-day events in Upcoming until their interval ends; use the next weekly occurrence rather than the original series start for recurring-event date filters.- [x] Keep exclusive end timestamps from creating an extra event day at midnight; ignore invalid intervals and reversed windows.
 - [x] Add regression tests for one-off/weekly multi-day overlap, active/upcoming and past filters, DST, midnight boundaries, invalid intervals, and reversed windows.
 - [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation (workflow run 47265497254 passed; test-channel update verification passed and stable publishing was skipped).
 
@@ -821,7 +818,6 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Display a compact `UnityHubAvatar` beside each member in the My Church preview list; use the member's initials when no avatar is saved.
 - [x] Preserve the existing member-row profile navigation, app-role label, ministry-position labels, directory filters, and organization scope.
 - [x] Add unit tests for two-name initials, extra whitespace, single-name fallback, and blank names.
-- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch.
+- [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS validation on PR #119 (workflow run 47635699800 passed all jobs; debug APK and Compose emulator tests passed; stable update publication was skipped).
 
 **Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Continue to use the existing profile-media bucket and organization-scoped member directory data.
-
