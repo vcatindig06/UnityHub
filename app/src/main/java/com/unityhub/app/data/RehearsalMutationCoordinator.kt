@@ -168,7 +168,8 @@ internal class RehearsalMutationCoordinator(
         val normalized = mutation.copy(note = mutation.note.trim())
         val updated = gateway.markAttendance(normalized)
         check(
-            updated?.id == normalized.assignmentId &&
+            updated != null &&
+                updated.id == normalized.assignmentId &&
                 updated.organizationId == normalized.organizationId &&
                 updated.responseStatus == normalized.status &&
                 updated.responseNote == normalized.note
@@ -191,12 +192,10 @@ internal class RehearsalMutationCoordinator(
 
         val selected = selectedMemberIds.filter(String::isNotBlank).toSet()
         val currentByMember = currentAssignments.associateBy { it.memberId }
-        var changedRows = 0
         try {
             currentAssignments.filter { it.memberId !in selected }.forEach { assignment ->
                 val deleted = gateway.deleteAssignment(assignment.id, organizationId)
                 requireAcknowledged(deleted, "A removed rehearsal member could not be unassigned.")
-                changedRows += deleted
             }
 
             val additions = (selected - currentByMember.keys).map { memberId ->
@@ -209,17 +208,15 @@ internal class RehearsalMutationCoordinator(
             }
             if (additions.isNotEmpty()) {
                 val inserted = gateway.insertAssignments(additions)
-                changedRows += inserted
                 check(inserted == additions.size) {
                     "Only $inserted of ${additions.size} new rehearsal team members were assigned."
                 }
             }
         } catch (failure: Throwable) {
-            if (changedRows > 0) invalidateSnapshots(organizationId)
+            // The rehearsal row was already acknowledged and its snapshots were
+            // invalidated before roster synchronization began.
             throw failure
         }
-
-        if (changedRows > 0) invalidateSnapshots(organizationId)
     }
 
     private fun validateNewRehearsal(mutation: NewRehearsal) {
