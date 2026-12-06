@@ -217,8 +217,7 @@
 - [ ] Event card, event date/time block, RSVP state selector, attendee summary, and event status chip.
 - [ ] Shared month/week/agenda calendar primitives with date selection, status marks, day overflow, legend, timezone, and accessible descriptions.
 - [ ] Availability-state chip, availability block editor, recurring schedule selector, and conflict indicator.
-- [ ] Leave request form sections, date-range/time-range inputs, reason field, attachment picker, impact summary, and approval timeline.
-- [ ] Shared warning/amber semantic token for Awaiting/Pending state, applied consistently in both themes.
+- [ ] Leave request form sections, date-range/time-range inputs, reason field, attachment picker, impact summary, and approval timeline.- [ ] Shared warning/amber semantic token for Awaiting/Pending state, applied consistently in both themes.
 - [ ] Practice transport controls, metronome beat/pulse indicator, tap-tempo control, reference-media player, and loop range selector.
 - [ ] Print preview action state and document-generation progress/error feedback.
 - [ ] Bookmark icon button with selected/unselected semantics.
@@ -437,8 +436,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Add a bounded, process-local page snapshot cache with a two-minute freshness window and LRU eviction at 24 entries.
 - [x] Scope every entry by authenticated user ID, organization ID, and stable page key.
 - [x] Clear cache entries outside the active account/workspace scope when the root workspace identity changes.
-- [x] Hydrate Home dashboard data, Getting Started song/setlist counts, and church summary before issuing duplicate requests when a fresh cache exists.
-- [x] Hydrate Community overview members, ministry positions, upcoming services, assignments, and attendance from the matching fresh snapshot.
+- [x] Hydrate Home dashboard data, Getting Started song/setlist counts, and church summary before issuing duplicate requests when a fresh cache exists.- [x] Hydrate Community overview members, ministry positions, upcoming services, assignments, and attendance from the matching fresh snapshot.
 - [x] Hydrate Songs and Services library lists from fresh memory snapshots when screens are recreated.
 - [x] Bypass warm snapshots on explicit pull-to-refresh and normal mutation reload paths; successful refreshes write the new data back to cache.
 - [~] Add cache invalidation for every cross-screen mutation (church schedules/announcements, events/RSVPs, services/assignments, and songs) so affected summaries update immediately instead of waiting for the TTL or a manual refresh.
@@ -657,7 +655,6 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 **Delivery gate:** no schema migration, production data change, app version bump, stable update publication, or release.
 
 
-
 ### M41 — Personal availability mutation integration and acknowledgement (2026-12-04)
 
 **Integrated on top of M40; validation is required before merge.**
@@ -806,7 +803,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M51 — Rehearsal and roster write acknowledgement (2026-12-06)
 
-**Implemented on `feat/unityhub-m51-rehearsal-write-integrity`; automated validation pending.**
+**Merged to `main` in PR #118; Android CI and Community SQL/RLS validation passed.**
 
 - [x] Centralize rehearsal create/update/status/delete, team roster synchronization, availability responses, and attendance marking behind an injectable mutation coordinator.
 - [x] Require returned rehearsal and assignment rows for inserts and filtered updates/deletes; zero-row/RLS-filtered mutations fail instead of appearing successful.
@@ -814,6 +811,6 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Handle the two-request rehearsal-create/roster flow with a best-effort parent rollback; invalidate snapshots if rollback cannot be confirmed.
 - [x] Invalidate Home, service-planning, and Community snapshots after acknowledged rehearsal changes, including when roster synchronization partially fails after the rehearsal row has committed.
 - [x] Add fake-gateway regression tests for create/roster acknowledgement and rollback, update and partial roster failure, status/delete zero-row outcomes, member response matching, attendance acknowledgement, and cache invalidation.
-- [ ] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, and Community SQL/RLS workflow on this milestone branch.
+- [x] Run Android unit tests, debug APK assembly, workspace navigation Compose emulator tests, Community SQL/RLS, isolated update-publisher tests, and pull-request test-channel publication on PR #118 (workflow run 47633928298 passed all jobs; stable publishing was skipped).
 
 **Delivery gate:** no schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Preserve rehearsal and assignment table shapes, organization scoping, and the existing offline availability-response queue.
