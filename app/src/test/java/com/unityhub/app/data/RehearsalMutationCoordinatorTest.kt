@@ -300,7 +300,7 @@ class RehearsalMutationCoordinatorTest {
         respondedAt = "2026-12-06T00:00:00Z"
     )
 
-    private class FakeRehearsalGateway : RehearsalMutationGateway {
+    private inner class FakeRehearsalGateway : RehearsalMutationGateway {
         val calls = mutableListOf<String>()
         val insertedAssignments = mutableListOf<NewRehearsalAssignment>()
         var createResult: RehearsalDto? = rehearsal()
