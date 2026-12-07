@@ -21,6 +21,13 @@ Use this checklist on a physical Android device before release. Automated compil
 15. In Song Chart, confirm the song title and Performance settings are headings; confirm A− and A+ announce decrease/increase chart text size.
 16. In Live Stage, confirm LIVE STAGE is announced as a heading and all text-size, chord-visibility, auto-scroll, transpose, and navigation controls have understandable labels.
 
+## Motion preferences
+
+1. In Android Developer options, set Animator duration scale to **Animation off** (or disable system animations using the device's accessibility setting where available).
+2. Open Songs, Setlists, Service Planning, and Community while each destination is loading.
+3. Confirm skeleton placeholders remain visible and stable without shimmer; confirm loading is still announced once by TalkBack.
+4. Restore the normal animator setting and confirm shimmer returns without changing the placeholder layout or causing a flash.
+
 ## Font scaling and narrow layouts
 
 1. Test the smallest supported phone width.

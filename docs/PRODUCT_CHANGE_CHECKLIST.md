@@ -973,3 +973,16 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify undo/redo feedback, screen-reader labels, rapid repeated actions, offline behavior and large font scales on a physical Android device.
 
 **Delivery gate:** UI/editor behavior only. No schema migration, RLS policy change, production data change, role-permission change, app version bump, stable update publication, or release. Inverse mutations continue through the existing repository authorization/RLS boundary; history is in-memory and scoped to the currently open editor.
+
+
+### M62 — Respect system reduced-motion settings (2026-12-07)
+
+**Implemented on `feat/reduced-motion-skeleton-accessibility-m62`; CI validation pending.**
+
+- [x] Read Android's system animator-enabled state before animating shared loading skeletons.
+- [x] Render a stable, non-shimmering placeholder when system animations are disabled; retain the existing theme-aware shimmer when enabled.
+- [x] Preserve the single TalkBack loading announcement and keep decorative skeleton blocks excluded from accessibility traversal.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [ ] Verify both system animation states, TalkBack, compact widths, and 1.3x–2.0x font scales on a physical Android device.
+
+**Delivery gate:** Presentation-only accessibility improvement. No schema migration, RLS change, production data change, permission change, app version bump, stable update publication, or release.

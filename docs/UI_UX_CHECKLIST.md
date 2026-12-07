@@ -19,6 +19,7 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Create a documented UI/UX component inventory in `docs/UI_UX_COMPONENT_INVENTORY.md`.
 - [x] Add reusable section headers, surface cards, status chips, inline feedback, empty states, loading states, search fields, primary buttons and accessible icon buttons.
 - [x] Add a shared animated shimmer skeleton system for Songs, Setlists, Service Planning and Community, shaped to the content each destination displays.
+- [x] Respect Android's system animator setting: use shimmer when enabled and a stable placeholder when animations are disabled.
 - [x] Announce skeleton loading once per screen to TalkBack and hide decorative placeholder blocks from accessibility traversal.
 - [x] Preserve available cached rows and snapshots during refreshes; use inline progress only for background filtering and refresh work.
 - [x] Give first-use empty states one permission-aware primary action and give filtered no-result states one clear/reset action; avoid duplicating the same primary action in the section header.
