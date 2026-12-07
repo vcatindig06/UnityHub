@@ -280,13 +280,6 @@ fun CommunityHubScreen(
                     UnityHubMetricCard("Ministries", if (!hasLoadedSnapshot) "—" else positions.size.toString(), Modifier.weight(1f))
                     UnityHubMetricCard("Upcoming", if (!hasLoadedSnapshot) "—" else upcomingServices.size.toString(), Modifier.weight(1f))
                 }
-                if (upcomingServices.size > 2) {
-                    item {
-                        TextButton(onClick = { upcomingServicesExpanded = !upcomingServicesExpanded }) {
-                            Text(if (upcomingServicesExpanded) "Show fewer" else "Show all ${upcomingServices.size} services")
-                        }
-                    }
-                }
             }
             item {
                 UnityHubSurfaceCard(
@@ -374,7 +367,9 @@ fun CommunityHubScreen(
                         upcomingRoleAssignments = upcomingRoleAssignments,
                         selectedPeriod = attendancePeriod,
                         onPeriodChange = { attendancePeriod = it },
-                        today = today
+                        today = today,
+                        expanded = participationExpanded,
+                        onToggleExpanded = { participationExpanded = !participationExpanded }
                     )
                 }
             }
@@ -421,6 +416,13 @@ fun CommunityHubScreen(
                         }
                     }
                 }
+                if (upcomingServices.size > 2) {
+                    item {
+                        TextButton(onClick = { upcomingServicesExpanded = !upcomingServicesExpanded }) {
+                            Text(if (upcomingServicesExpanded) "Show fewer" else "Show all ${upcomingServices.size} services")
+                        }
+                    }
+                }
             }
 
             }
@@ -449,7 +451,9 @@ private fun ParticipationSummaryCard(
     upcomingRoleAssignments: List<ServiceAssignmentOverviewEntry>,
     selectedPeriod: AttendancePeriod,
     onPeriodChange: (AttendancePeriod) -> Unit,
-    today: LocalDate
+    today: LocalDate,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit
 ) {
     val periodRehearsals = remember(completedRehearsals, selectedPeriod, today) {
         RehearsalRosterRules.filterByPeriod(completedRehearsals, selectedPeriod, today)
@@ -477,8 +481,18 @@ private fun ParticipationSummaryCard(
         ) {
             UnityHubSectionHeader(
                 title = "Participation",
-                supportingText = "Rehearsal attendance"
+                supportingText = "Rehearsal attendance",
+                actionLabel = if (expanded) "Hide details" else "Details",
+                onAction = onToggleExpanded
             )
+            Text(
+                attendanceRate?.let { "$it% attendance" }
+                    ?: "${completedRehearsals.size} completed rehearsals",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            AnimatedVisibility(visible = expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -546,6 +560,8 @@ private fun ParticipationSummaryCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+                }
             }
         }
     }
