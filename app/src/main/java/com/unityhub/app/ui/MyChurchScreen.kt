@@ -684,7 +684,7 @@ fun MyChurchScreen(
                                 }
                             }
                         }
-                        if (schedules.isEmpty()) {
+                        if (schedules.isEmpty() && error.isBlank()) {
                             UnityHubEmptyState(
                                 title = "No regular service schedule",
                                 description = if (canManage) {
