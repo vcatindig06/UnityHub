@@ -123,6 +123,14 @@ internal class ServicePlanMutationCoordinator(
         invalidateSnapshots(identity.organizationId)
     }
 
+    suspend fun updateItemOrder(identity: ServicePlanItemMutationIdentity, itemOrder: Int) {
+        validateItemIdentity(identity)
+        require(itemOrder >= 0) { "Choose a valid run-sheet position." }
+        val changed = gateway.updateItemOrder(identity, itemOrder)
+        requireAcknowledged(changed, "This run-sheet item could not be restored to its previous position.")
+        invalidateSnapshots(identity.organizationId)
+    }
+
     suspend fun moveItems(
         current: ServicePlanItemDto,
         target: ServicePlanItemDto,
