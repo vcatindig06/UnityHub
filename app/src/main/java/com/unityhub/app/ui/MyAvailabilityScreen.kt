@@ -1225,7 +1225,7 @@ fun MyAvailabilityScreen(
                             )
                         }
                     }
-                    if (showingCachedAvailability || visibleLeaveRequests.isEmpty()) {
+                    if (showingCachedAvailability || (visibleLeaveRequests.isEmpty() && error.isBlank())) {
                         UnityHubEmptyState(
                             title = when {
                                 showingCachedAvailability -> "Leave requests unavailable offline"
