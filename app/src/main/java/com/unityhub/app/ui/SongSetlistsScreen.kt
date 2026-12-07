@@ -272,7 +272,9 @@ fun SongSetlistsScreen(
         useUpdatedSelection: Boolean = false,
         recentChange: UndoRedoMutation? = null
     ) {
+        if (saving || undoRedo.isBusy) return
         scope.launch {
+            if (saving || undoRedo.isBusy) return@launch
             saving = true
             errorMessage = ""
             try {
@@ -1053,6 +1055,7 @@ fun SongSetlistsScreen(
             onDismiss = { if (!saving) notesEditingItem = null },
             onSave = { updatedNotes ->
                 scope.launch {
+                    if (saving || undoRedo.isBusy) return@launch
                     saving = true
                     errorMessage = ""
                     try {
