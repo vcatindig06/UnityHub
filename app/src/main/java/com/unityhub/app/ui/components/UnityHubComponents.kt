@@ -1,5 +1,7 @@
 package com.unityhub.app.ui.components
 
+import android.animation.ValueAnimator
+
 import coil.compose.AsyncImage
 import com.unityhub.app.ui.UndoRedoController
 import androidx.compose.runtime.rememberCoroutineScope
@@ -307,19 +309,31 @@ private fun UnityHubSkeletonContent(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.(Brush) -> Unit
 ) {
+    // ValueAnimator follows Android's system animator-duration setting. When the
+    // user disables system animations, render a stable placeholder instead of
+    // starting an infinite Compose transition.
+    val animationsEnabled = ValueAnimator.areAnimatorsEnabled()
     val transition = rememberInfiniteTransition(label = "unityhub-skeleton")
     val shimmerProgress by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_250, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
+        targetValue = if (animationsEnabled) 1f else 0f,
+        animationSpec = if (animationsEnabled) {
+            infiniteRepeatable(
+                animation = tween(durationMillis = 1_250, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            )
+        } else {
+            tween(durationMillis = 0)
+        },
         label = "unityhub-skeleton-shimmer"
     )
     val base = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
-    val highlight = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
-    val startX = shimmerProgress * 1_400f - 500f
+    val highlight = if (animationsEnabled) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    } else {
+        base
+    }
+    val startX = if (animationsEnabled) shimmerProgress * 1_400f - 500f else 0f
     val brush = Brush.linearGradient(
         colors = listOf(base, highlight, base),
         start = Offset(startX, 0f),
