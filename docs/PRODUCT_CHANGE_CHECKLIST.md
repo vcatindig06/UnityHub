@@ -954,3 +954,21 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify contextual actions on compact devices, at 1.3x–2.0x font scale, with TalkBack and all four app roles on a physical Android device.
 
 **Delivery gate:** UI-only change. No database schema, RLS policy, production data, role-permission, app-version, stable-update, or release changes. Existing repository actions and destination callbacks remain authoritative; no new permissions are granted by the empty-state UI.
+
+
+### M61 — Undo/redo and recently changed affordances (2026-12-07)
+
+**Implemented on `feat/animated-skeleton-progressive-disclosure-m59`; Android CI validation pending.**
+
+- [x] Add one shared, screen-scoped undo/redo controller with a bounded 20-action history, separate Undo and Redo stacks, and failure-safe recovery.
+- [x] Add the reusable **Recently changed** surface with accessible Undo/Redo actions and inline failure feedback.
+- [x] Record confirmed setlist song reorders, arrangement-note edits, and song removals; restore removed song snapshots with their original row identity and position.
+- [x] Record confirmed service run-sheet reorder, item duration/notes edits, and item removal; restore removed item snapshots with their original identity and position.
+- [x] Record edits to existing church announcements with complete prior/current content, audience, publication status, pin, expiry and attachment snapshots.
+- [x] Keep undo history local to the selected setlist, service plan or church workspace; do not persist history across accounts, workspaces or app sessions.
+- [x] Keep failed writes out of history; retain failed undo/redo entries and show the backend error so the user can retry.
+- [x] Add unit coverage for undo/redo, redo-stack invalidation, bounded history and failed undo; add Compose coverage for the action bar.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and required repository workflow gates on the PR.
+- [ ] Verify undo/redo feedback, screen-reader labels, rapid repeated actions, offline behavior and large font scales on a physical Android device.
+
+**Delivery gate:** UI/editor behavior only. No schema migration, RLS policy change, production data change, role-permission change, app version bump, stable update publication, or release. Inverse mutations continue through the existing repository authorization/RLS boundary; history is in-memory and scoped to the currently open editor.
