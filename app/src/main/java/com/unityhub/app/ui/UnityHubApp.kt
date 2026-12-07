@@ -868,19 +868,19 @@ private fun WorkspaceDashboard(
     var showCommunityHub by rememberSaveable { mutableStateOf(false) }
     var communityFeature by rememberSaveable { mutableStateOf<String?>(null) }
     var communityOverlayReturn by rememberSaveable { mutableStateOf(false) }
-    var requestedChatConversationId by remember { mutableStateOf<String?>(null) }
-    var requestedChatMessageId by remember { mutableStateOf<String?>(null) }
+    var requestedChatConversationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var requestedChatMessageId by rememberSaveable { mutableStateOf<String?>(null) }
     var showMemberProfile by rememberSaveable { mutableStateOf(false) }
     var selectedMemberProfile by remember { mutableStateOf<ServiceMemberOption?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var chatReturnDestination by rememberSaveable { mutableStateOf("home") }
-    var requestedServicePlanId by remember { mutableStateOf<String?>(null) }
-    var serviceNavigationRequestId by remember { mutableStateOf<String?>(null) }
-    var requestedRehearsalId by remember { mutableStateOf<String?>(null) }
-    var rehearsalNavigationRequestId by remember { mutableStateOf<String?>(null) }
-    var requestedChurchEventId by remember { mutableStateOf<String?>(null) }
-    var requestedChurchAnnouncementId by remember { mutableStateOf<String?>(null) }
-    var requestedLeaveRequestId by remember { mutableStateOf<String?>(null) }
+    var requestedServicePlanId by rememberSaveable { mutableStateOf<String?>(null) }
+    var serviceNavigationRequestId by rememberSaveable { mutableStateOf<String?>(null) }
+    var requestedRehearsalId by rememberSaveable { mutableStateOf<String?>(null) }
+    var rehearsalNavigationRequestId by rememberSaveable { mutableStateOf<String?>(null) }
+    var requestedChurchEventId by rememberSaveable { mutableStateOf<String?>(null) }
+    var requestedChurchAnnouncementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var requestedLeaveRequestId by rememberSaveable { mutableStateOf<String?>(null) }
     var songEditorRequestId by rememberSaveable { mutableIntStateOf(0) }
     var createSetlistRequestId by rememberSaveable { mutableIntStateOf(0) }
     var createServiceRequestId by rememberSaveable { mutableIntStateOf(0) }
@@ -974,40 +974,60 @@ private fun WorkspaceDashboard(
         }
     }
 
-    BackHandler(
-        enabled = communityFeature != null || showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showCommunityHub || showPersonalProfile || showSettings ||
-            tabHistory.isNotEmpty() || selectedTab != HOME_TAB_INDEX
-    ) {
-        when {
-            communityFeature != null -> {
+    val backAction = WorkspaceBackNavigationRules.resolve(
+        hasCommunityFeature = communityFeature != null,
+        showMemberProfile = showMemberProfile,
+        showTeamChat = showTeamChat,
+        showSharedFiles = showSharedFiles,
+        showCommunityHub = showCommunityHub,
+        showSettings = showSettings,
+        showPersonalProfile = showPersonalProfile,
+        showTeamManagement = showTeamManagement,
+        showNotifications = showNotifications,
+        hasTabHistory = tabHistory.isNotEmpty(),
+        selectedTab = selectedTab,
+        homeTab = HOME_TAB_INDEX
+    )
+
+    fun performBackNavigation() {
+        when (backAction) {
+            WorkspaceBackAction.COMMUNITY_FEATURE -> {
                 communityFeature = null
                 showCommunityHub = true
             }
-            showMemberProfile -> showMemberProfile = false
-            showTeamChat -> returnFromTeamChat()
-            showSharedFiles -> {
+            WorkspaceBackAction.MEMBER_PROFILE -> showMemberProfile = false
+            WorkspaceBackAction.TEAM_CHAT -> returnFromTeamChat()
+            WorkspaceBackAction.SHARED_FILES -> {
                 showSharedFiles = false
                 restoreCommunityIfNeeded()
             }
-            showCommunityHub -> { showCommunityHub = false; selectedTab = HOME_TAB_INDEX }
-            showSettings -> showSettings = false
-            showPersonalProfile -> {
+            WorkspaceBackAction.COMMUNITY_HUB -> {
+                showCommunityHub = false
+                selectedTab = HOME_TAB_INDEX
+            }
+            WorkspaceBackAction.SETTINGS -> showSettings = false
+            WorkspaceBackAction.PERSONAL_PROFILE -> {
                 showPersonalProfile = false
                 restoreCommunityIfNeeded()
             }
-            showTeamManagement -> {
+            WorkspaceBackAction.TEAM_MANAGEMENT -> {
                 showTeamManagement = false
                 restoreCommunityIfNeeded()
             }
-            showNotifications -> showNotifications = false
-            else -> {
+            WorkspaceBackAction.NOTIFICATIONS -> showNotifications = false
+            WorkspaceBackAction.PREVIOUS_TAB -> {
                 val previousTab = AppBackNavigationRules.previousTab(selectedTab, tabHistory)
                 if (previousTab != null) {
                     selectedTab = previousTab
                     tabHistory = AppBackNavigationRules.popHistory(tabHistory)
                 }
             }
+            WorkspaceBackAction.NONE -> Unit
         }
+    }
+
+    BackHandler(enabled = backAction != WorkspaceBackAction.NONE) {
+        performBackNavigation()
     }
 
     LaunchedEffect(
@@ -1095,30 +1115,9 @@ private fun WorkspaceDashboard(
                     modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (communityFeature != null || showMemberProfile || showNotifications || showTeamManagement || showTeamChat || showSharedFiles || showCommunityHub || showPersonalProfile || showSettings) {
+                    if (backAction != WorkspaceBackAction.NONE) {
                         IconButton(
-                            onClick = {
-                                when {
-                                    communityFeature != null -> { communityFeature = null; showCommunityHub = true }
-                                    showMemberProfile -> showMemberProfile = false
-                                    showTeamChat -> returnFromTeamChat()
-                                    showSharedFiles -> {
-                                        showSharedFiles = false
-                                        restoreCommunityIfNeeded()
-                                    }
-                                    showCommunityHub -> { showCommunityHub = false; selectedTab = HOME_TAB_INDEX }
-                                    showSettings -> showSettings = false
-                                    showPersonalProfile -> {
-                                        showPersonalProfile = false
-                                        restoreCommunityIfNeeded()
-                                    }
-                                    showTeamManagement -> {
-                                        showTeamManagement = false
-                                        restoreCommunityIfNeeded()
-                                    }
-                                    showNotifications -> showNotifications = false
-                                }
-                            },
+                            onClick = ::performBackNavigation,
                             modifier = Modifier.size(40.dp)
                         ) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))

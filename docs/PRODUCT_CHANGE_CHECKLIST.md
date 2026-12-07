@@ -1017,3 +1017,17 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify root/nested navigation, notification deep links, system Back, TalkBack labels, landscape, and large font scales on physical Android devices.
 
 **Delivery gate:** Navigation presentation/state visibility only. No database migration, RLS change, production data change, permission change, app version bump, stable update publication, or release.
+
+
+### M65 — Navigation state restoration and Back consistency (2026-12-07)
+
+**Implemented on `feat/navigation-state-restoration-m65`; Android CI validation pending.**
+
+- [x] Persist pending chat, service, rehearsal, event, announcement, and leave-request target IDs with `rememberSaveable` so an Android activity/process recreation does not discard the target while the corresponding destination remains active.
+- [x] Resolve Back behavior through one pure navigation rule shared by the toolbar Back action and Android system Back handler.
+- [x] Preserve the established nested-destination precedence and Community overlay return behavior.
+- [x] Add unit coverage for nested Back precedence, tab-history fallback, and the root no-op state.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [ ] Verify recreation while opening push-notification targets, Back from nested Community/chat/profile screens, and repeated Back presses on physical Android devices.
+
+**Delivery gate:** Navigation state and UI only. No database migration, RLS change, production data, permission, app version, stable update, or release changes.
