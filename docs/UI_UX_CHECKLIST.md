@@ -153,3 +153,8 @@ The unchecked release checks require physical-device or accessibility-service te
 - [x] Persist pending notification/deep-link target identifiers across Android activity recreation.
 - [x] Use the same destination precedence for toolbar Back and Android system Back to prevent divergent navigation behavior.
 - [ ] Manually verify notification deep-link restoration and nested Back behavior after rotation and process recreation.
+
+
+- [x] Resolve notification deep-link destinations through a pure, unit-tested priority rule.
+- [x] Fall back to Notifications for malformed or cross-organization Community targets.
+- [ ] Verify push routing across organization accounts and mixed-target notification payloads on physical Android devices.
