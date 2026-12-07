@@ -487,7 +487,9 @@ fun MyChurchScreen(
     }
 
     fun saveAnnouncement() {
+        if (saving || undoRedo.isBusy) return
         scope.launch {
+            if (saving || undoRedo.isBusy) return@launch
             saving = true
             error = ""
             try {
@@ -1283,7 +1285,8 @@ fun MyChurchScreen(
             confirmButton = {
                 Button(
                     onClick = ::saveAnnouncement,
-                    enabled = !saving && !uploadingMedia && announcementTitle.trim().length >= 2 && announcementBody.isNotBlank()
+                    enabled = !saving && !uploadingMedia && !undoRedo.isBusy &&
+                        announcementTitle.trim().length >= 2 && announcementBody.isNotBlank()
                 ) {
                     if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save announcement")
                 }
