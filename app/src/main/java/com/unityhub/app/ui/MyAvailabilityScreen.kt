@@ -1126,7 +1126,7 @@ fun MyAvailabilityScreen(
                     )
                     if (loading && !showingCachedAvailability) {
                         UnityHubLoadingState(label = "Loading daily availability")
-                    } else if (selectedBlocks.isEmpty()) {
+                    } else if (selectedBlocks.isEmpty() && error.isBlank()) {
                         UnityHubEmptyState(
                             title = "No availability for this date",
                             description = if (canRespond) {
