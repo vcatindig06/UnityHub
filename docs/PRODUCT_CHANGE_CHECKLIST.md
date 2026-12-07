@@ -1041,7 +1041,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Keep organization-scoped Community targets restricted to the active organization and route invalid or malformed targets to Notifications.
 - [x] Preserve the existing fallback request IDs for rehearsal and service navigation.
 - [x] Add unit coverage for each target, priority collisions, missing/blank IDs, malformed chat payloads, cross-organization targets, and request-ID fallbacks.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
 - [ ] Verify push notification routing with multiple target fields and two organization accounts on physical Android devices.
 
 **Delivery gate:** Navigation resolution and UI only. No database migration, RLS change, production data, permissions, app version, stable update, or release changes.
