@@ -934,3 +934,23 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify shimmer smoothness, TalkBack announcement timing, reduced-motion expectations, 1.3x–2.0x font scale, narrow screens, and refresh-state clarity on a physical Android device.
 
 **Delivery gate:** UI-only change. No schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Existing repository/cache contracts, offline behavior, permissions, and navigation destinations remain unchanged.
+
+### M60 — Contextual empty states and primary next actions (2026-12-07)
+
+**Implemented on `feat/animated-skeleton-progressive-disclosure-m59`; Android workflow validation pending.**
+
+- [x] Make shared empty-state titles accessible headings while retaining one optional, clearly labeled primary action.
+- [x] Add a permission-aware **Create service** action when a workspace has no planned services.
+- [x] Add **Create event** for a genuinely empty church event list and **Clear filters** when the current filters hide existing events.
+- [x] Add **Add availability** and **Request leave** actions for empty personal schedule and leave-request views; keep offline-unavailable leave data non-actionable.
+- [x] Add context-sensitive My Church actions for service schedules, church contacts, and announcements; show **Clear filters** when member filters return no matches.
+- [x] Add **Upload file** to the empty shared-files state and **Clear filters** to no-result file searches; avoid duplicating the top upload action.
+- [x] Add **Add ministry position** when a team has no positions and the current role is permitted to manage them.
+- [x] Add **Add song** / **View all songs** / **Clear filters** in the song library and **Add songs** / **Clear filters** in setlists, respecting existing edit permissions.
+- [x] Keep first-use create actions in the empty state rather than duplicating the same primary action in the section header.
+- [x] Add Compose coverage proving an empty-state primary action is displayed and invokes its callback exactly once.
+- [x] Update the UI/UX checklist with one-action-per-empty-state guidance.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and required workflow gates on the pull request.
+- [ ] Verify contextual actions on compact devices, at 1.3x–2.0x font scale, with TalkBack and all four app roles on a physical Android device.
+
+**Delivery gate:** UI-only change. No database schema, RLS policy, production data, role-permission, app-version, stable-update, or release changes. Existing repository actions and destination callbacks remain authoritative; no new permissions are granted by the empty-state UI.
