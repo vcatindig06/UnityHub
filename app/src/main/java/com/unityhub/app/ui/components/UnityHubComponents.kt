@@ -1246,7 +1246,7 @@ fun UnityHubChecklistItem(
  * history entry available and surface an inline error.
  */
 @Composable
-fun UnityHubUndoRedoBar(
+internal fun UnityHubUndoRedoBar(
     controller: UndoRedoController,
     modifier: Modifier = Modifier
 ) {
