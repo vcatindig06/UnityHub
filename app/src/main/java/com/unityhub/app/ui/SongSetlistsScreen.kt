@@ -1013,7 +1013,7 @@ fun SongSetlistsScreen(
                                                     reloadData(selectedId = setlistId)
                                                 },
                                                 redo = {
-                                                    repository.removeItem(item.id, setlistId, organizationId)
+                                                    repository.removeItemIfUnchanged(item)
                                                     reloadData(selectedId = setlistId)
                                                 }
                                             )
@@ -1068,10 +1068,11 @@ fun SongSetlistsScreen(
                     try {
                         val currentSetlistId = selectedSetlist?.id
                             ?: error("The selected setlist is no longer available.")
-                        repository.updateItemNotes(
+                        repository.updateItemNotesIfUnchanged(
                             itemId = itemToEdit.id,
                             setlistId = currentSetlistId,
                             organizationId = organizationId,
+                            expectedNotes = itemToEdit.notes,
                             notes = updatedNotes
                         )
                         if (itemToEdit.notes != updatedNotes) {
@@ -1080,14 +1081,18 @@ fun SongSetlistsScreen(
                                 UndoRedoMutation(
                                     label = "Arrangement notes for ${itemToEdit.title}",
                                     undo = {
-                                        repository.updateItemNotes(
-                                            itemToEdit.id, currentSetlistId, organizationId, previousNotes
+                                        repository.updateItemNotesIfUnchanged(
+                                            itemToEdit.id, currentSetlistId, organizationId,
+                                            expectedNotes = updatedNotes,
+                                            notes = previousNotes
                                         )
                                         reloadData(selectedId = currentSetlistId)
                                     },
                                     redo = {
-                                        repository.updateItemNotes(
-                                            itemToEdit.id, currentSetlistId, organizationId, updatedNotes
+                                        repository.updateItemNotesIfUnchanged(
+                                            itemToEdit.id, currentSetlistId, organizationId,
+                                            expectedNotes = previousNotes,
+                                            notes = updatedNotes
                                         )
                                         reloadData(selectedId = currentSetlistId)
                                     }
