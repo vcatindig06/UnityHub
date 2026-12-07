@@ -1235,7 +1235,7 @@ private fun WorkspaceDashboard(
                     showSettings = false
                     showPersonalProfile = true
                 },
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             )
             showNotifications -> NotificationsScreen(
                 userId = userId,
@@ -1297,14 +1297,14 @@ private fun WorkspaceDashboard(
                         showNotifications = false
                     }
                 },
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             )
             showMemberProfile -> selectedMemberProfile?.let { member ->
                 MemberProfileScreen(
                     organizationId = organization.id,
                     member = member,
                     onBack = { showMemberProfile = false },
-                    modifier = Modifier.padding(innerPadding)
+                    modifier = Modifier
                 )
             }
             showPersonalProfile -> ProfileOverviewScreen(
@@ -1313,7 +1313,7 @@ private fun WorkspaceDashboard(
                 userId = userId,
                 role = roleLabel(workspace.role),
                 onOpenSettings = { showSettings = true },
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             )
             showTeamManagement -> TeamManagementScreen(
                 workspace = workspace,
@@ -1325,7 +1325,7 @@ private fun WorkspaceDashboard(
                     selectedMemberProfile = member
                     showMemberProfile = true
                 },
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             )
             showTeamChat -> TeamChatScreen(
                 organizationId = organization.id,
@@ -1339,13 +1339,13 @@ private fun WorkspaceDashboard(
                     showMemberProfile = true
                 },
                 onBack = { returnFromTeamChat() },
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             )
             showSharedFiles -> SharedFilesScreen(
                 organizationId = organization.id,
                 userId = userId,
                 role = workspace.role,
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             )
             communityFeature == "church" -> MyChurchScreen(
                 organizationId = organization.id,
@@ -1372,14 +1372,14 @@ private fun WorkspaceDashboard(
                     selectedMemberProfile = member
                     showMemberProfile = true
                 },
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             )
             communityFeature == "availability" -> MyAvailabilityScreen(
                 organizationId = organization.id,
                 userId = userId,
                 role = workspace.role,
                 openLeaveRequestId = requestedLeaveRequestId,
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             )
             communityFeature == "events" -> ChurchEventsScreen(
                 organizationId = organization.id,
@@ -1392,7 +1392,7 @@ private fun WorkspaceDashboard(
                     showTeamChat = false
                     openStudioFiles()
                 },
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             )
             showCommunityHub -> CommunityHubScreen(
                 organizationId = organization.id,
@@ -1441,7 +1441,7 @@ private fun WorkspaceDashboard(
                     communityFeature = "events"
                     showCommunityHub = false
                 },
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             )
             else -> when (selectedTab) {
                 HOME_TAB_INDEX -> HomeDashboardScreen(
@@ -1485,14 +1485,14 @@ private fun WorkspaceDashboard(
                         createSetlistRequestId += 1
                         navigateToTab(WORSHIP_TAB_INDEX)
                     },
-                    modifier = Modifier.padding(innerPadding)
+                    modifier = Modifier
                 )
                 STUDIO_TAB_INDEX -> StudioScreen(
                     organizationId = organization.id,
                     userId = userId,
                     role = workspace.role,
                     openFilesRequestId = studioFilesRequestId,
-                    modifier = Modifier.padding(innerPadding)
+                    modifier = Modifier
                 )
                 WORSHIP_TAB_INDEX -> Column(
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
@@ -1577,7 +1577,7 @@ private fun WorkspaceDashboard(
                         createSetlistRequestId += 1
                         navigateToTab(WORSHIP_TAB_INDEX)
                     },
-                    modifier = Modifier.padding(innerPadding)
+                    modifier = Modifier
                 )
             }
             }
