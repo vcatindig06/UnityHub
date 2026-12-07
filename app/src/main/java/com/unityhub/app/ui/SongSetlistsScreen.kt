@@ -407,7 +407,7 @@ fun SongSetlistsScreen(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
             )
         } else if (selectedSetlist == null) {
-            if (setlists.isEmpty()) {
+            if (setlists.isEmpty() && errorMessage.isBlank()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
@@ -426,6 +426,18 @@ fun SongSetlistsScreen(
                         )
                     }
                 }
+            } else if (setlists.isEmpty()) {
+                UnityHubEmptyState(
+                    title = "Setlists could not be loaded",
+                    description = errorMessage,
+                    actionLabel = "Retry",
+                    centered = false,
+                    onAction = {
+                        scope.launch {
+                            reloadData(selectedId = null, showLoader = true)
+                        }
+                    }
+                )
             } else {
                 LazyColumn(
                     flingBehavior = unityHubSmoothFlingBehavior(),
