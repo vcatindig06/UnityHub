@@ -982,7 +982,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Read Android's system animator-enabled state before animating shared loading skeletons.
 - [x] Render a stable, non-shimmering placeholder when system animations are disabled; retain the existing theme-aware shimmer when enabled.
 - [x] Preserve the single TalkBack loading announcement and keep decorative skeleton blocks excluded from accessibility traversal.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
 - [ ] Verify both system animation states, TalkBack, compact widths, and 1.3x–2.0x font scales on a physical Android device.
 
 **Delivery gate:** Presentation-only accessibility improvement. No schema migration, RLS change, production data change, permission change, app version bump, stable update publication, or release.
@@ -1021,7 +1021,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M65 — Navigation state restoration and Back consistency (2026-12-07)
 
-**Implemented on `feat/navigation-state-restoration-m65`; Android CI validation pending.**
+**Merged to `main` after Android CI validation passed (2026-12-07).**
 
 - [x] Persist pending chat, service, rehearsal, event, announcement, and leave-request target IDs with `rememberSaveable` so an Android activity/process recreation does not discard the target while the corresponding destination remains active.
 - [x] Resolve Back behavior through one pure navigation rule shared by the toolbar Back action and Android system Back handler.
@@ -1031,3 +1031,17 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify recreation while opening push-notification targets, Back from nested Community/chat/profile screens, and repeated Back presses on physical Android devices.
 
 **Delivery gate:** Navigation state and UI only. No database migration, RLS change, production data, permission, app version, stable update, or release changes.
+
+
+### M66 — Deterministic notification deep-link routing (2026-12-07)
+
+**Implemented on `feat/deep-link-routing-rules-m66`; validation pending.**
+
+- [x] Extract notification/deep-link target selection into a pure resolver, keeping the established chat → rehearsal → service → event → announcement → leave-request priority.
+- [x] Keep organization-scoped Community targets restricted to the active organization and route invalid or malformed targets to Notifications.
+- [x] Preserve the existing fallback request IDs for rehearsal and service navigation.
+- [x] Add unit coverage for each target, priority collisions, missing/blank IDs, malformed chat payloads, cross-organization targets, and request-ID fallbacks.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [ ] Verify push notification routing with multiple target fields and two organization accounts on physical Android devices.
+
+**Delivery gate:** Navigation resolution and UI only. No database migration, RLS change, production data, permissions, app version, stable update, or release changes.
