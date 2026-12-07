@@ -679,7 +679,7 @@ fun MyChurchScreen(
                             Text("Service schedule", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 TextButton(onClick = onOpenServices) { Text("Services") }
-                                if (canManage) IconButton(onClick = { beginScheduleEdit() }) {
+                                if (canManage && schedules.isNotEmpty()) IconButton(onClick = { beginScheduleEdit() }) {
                                     Icon(Icons.Default.Add, contentDescription = "Add service schedule")
                                 }
                             }
@@ -688,11 +688,13 @@ fun MyChurchScreen(
                             UnityHubEmptyState(
                                 title = "No regular service schedule",
                                 description = if (canManage) {
-                                    "A leader can add regular service days and times when the church schedule is ready."
+                                    "Add your church's regular service days and times so members know when to gather."
                                 } else {
                                     "Regular service times will appear here when configured."
                                 },
-                                centered = false
+                                actionLabel = if (canManage) "Add service schedule" else null,
+                                centered = false,
+                                onAction = if (canManage) ({ beginScheduleEdit() }) else null
                             )
                         } else {
                             schedules.forEach { schedule ->
@@ -748,15 +750,17 @@ fun MyChurchScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("Church contacts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                if (canManage) IconButton(onClick = { beginContactEdit() }) {
+                                if (canManage && contacts.isNotEmpty()) IconButton(onClick = { beginContactEdit() }) {
                                     Icon(Icons.Default.Add, contentDescription = "Add church contact")
                                 }
                             }
                             if (contacts.isEmpty()) {
                                 UnityHubEmptyState(
-                                    title = "No contact persons yet",
-                                    description = "Add pastoral, ministry or office contacts for church members.",
-                                    centered = false
+                                    title = "No church contacts yet",
+                                    description = "Add a pastoral, ministry or office contact so members know who to reach.",
+                                    actionLabel = if (canManage) "Add contact" else null,
+                                    centered = false,
+                                    onAction = if (canManage) ({ beginContactEdit() }) else null
                                 )
                             } else {
                                 contacts.forEach { contact ->
@@ -824,11 +828,21 @@ fun MyChurchScreen(
                         )
                         if (visibleMembers.isEmpty()) {
                             UnityHubEmptyState(
-                                title = "No members found",
-                                description = if (
-                                    memberSearch.isBlank() && memberRoleFilter == "all" && memberMinistryFilter.isBlank()
-                                ) "Member details will appear here when available." else "Try another name, role, or ministry filter.",
-                                centered = false
+                                title = if (members.isEmpty()) "No members yet" else "No matching members",
+                                description = if (members.isEmpty()) {
+                                    "Approved members of this church workspace will appear here."
+                                } else {
+                                    "Clear the current name, role and ministry filters to see all members."
+                                },
+                                actionLabel = if (members.isNotEmpty()) "Clear filters" else null,
+                                centered = false,
+                                onAction = if (members.isNotEmpty()) {
+                                    {
+                                        memberSearch = ""
+                                        memberRoleFilter = "all"
+                                        memberMinistryFilter = ""
+                                    }
+                                } else null
                             )
                         } else {
                             visibleMembers.take(10).forEach { member ->
@@ -943,7 +957,7 @@ fun MyChurchScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("Announcements", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            if (canManage) IconButton(onClick = { beginAnnouncementEdit() }) {
+                            if (canManage && announcements.isNotEmpty()) IconButton(onClick = { beginAnnouncementEdit() }) {
                                 Icon(Icons.Default.Add, contentDescription = "Create announcement")
                             }
                         }
@@ -955,8 +969,14 @@ fun MyChurchScreen(
                         if (visibleAnnouncements.isEmpty()) {
                             UnityHubEmptyState(
                                 title = "No current announcements",
-                                description = if (canManage) "Publish an update for church members or leaders." else "Published church announcements will appear here.",
-                                centered = false
+                                description = if (canManage) {
+                                    "Share an update with church members or leaders."
+                                } else {
+                                    "Published church announcements will appear here."
+                                },
+                                actionLabel = if (canManage) "Create announcement" else null,
+                                centered = false,
+                                onAction = if (canManage) ({ beginAnnouncementEdit() }) else null
                             )
                         } else {
                             visibleAnnouncements.forEach { announcement ->
