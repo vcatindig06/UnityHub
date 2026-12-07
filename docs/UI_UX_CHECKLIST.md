@@ -134,3 +134,6 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [ ] Verify the keyboard and navigation gestures on a physical Android device.
 
 The unchecked release checks require physical-device or accessibility-service testing; a successful CI build does not replace them.
+
+
+- [x] Provide a screen-scoped **Recently changed** affordance with Undo and Redo for high-impact setlist, service run-sheet and announcement edits; make failed reversals retryable without losing the history entry.
