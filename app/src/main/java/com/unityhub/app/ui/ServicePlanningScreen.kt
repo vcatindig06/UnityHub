@@ -874,7 +874,7 @@ private fun ServicePlanDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
-    val undoRedo = remember(organizationId, plan.id) { UndoRedoController() }
+    val undoRedo = remember(organizationId, currentUserId, plan.id) { UndoRedoController() }
     val templateRepository = remember { ServiceTemplateRepository(SupabaseClientProvider.client) }
     val songSetlistRepository = remember { SongSetlistRepository(SupabaseClientProvider.client) }
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
@@ -1430,7 +1430,9 @@ private fun ServicePlanDetailScreen(
             }
         }
 
-        if (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank()) {
+        if (effectiveCanManage && currentStatus != "completed" && currentStatus != "cancelled" &&
+            (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank())
+        ) {
             item { UnityHubUndoRedoBar(controller = undoRedo) }
         }
 
@@ -1519,7 +1521,7 @@ private fun ServicePlanDetailScreen(
                             val firstId = serviceItem.id
                             val secondId = neighbor.id
                             val change = UndoRedoMutation(
-                                label = "Order of worship",
+                                label = "Moved ${serviceItem.title}",
                                 undo = {
                                     repository.swapItems(firstId, secondId, plan.id, organizationId)
                                     reload()
