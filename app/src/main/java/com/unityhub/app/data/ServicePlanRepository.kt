@@ -421,13 +421,19 @@ class ServicePlanRepository(private val client: SupabaseClient) {
     suspend fun reorderItems(
         planId: String,
         organizationId: String,
-        orderedItemIds: List<String>
+        orderedItemIds: List<String>,
+        expectedCurrentOrder: List<String>? = null
     ) {
         val current = loadPlanItems(planId, organizationId)
         require(
             orderedItemIds.size == current.size &&
                 orderedItemIds.toSet() == current.map { it.id }.toSet()
         ) { "The service order changed. Refresh and try again." }
+        if (expectedCurrentOrder != null) {
+            check(current.map { it.id } == expectedCurrentOrder) {
+                "This service order was changed elsewhere. Refresh before undoing this change."
+            }
+        }
         val currentById = current.associateBy { it.id }
         orderedItemIds.forEachIndexed { index, id ->
             val item = currentById[id] ?: return@forEachIndexed
