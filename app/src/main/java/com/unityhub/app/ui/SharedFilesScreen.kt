@@ -349,7 +349,7 @@ fun SharedFilesScreen(
                         title = "Team files",
                         supportingText = "Shared documents and media for this organization"
                     )
-                    if (canManageFiles && files.isNotEmpty()) {
+                    if (canManageFiles && (files.isNotEmpty() || errorMessage.isNotBlank())) {
                         UnityHubPrimaryButton(
                             label = if (uploading) "Uploading" else "Upload",
                             onClick = { showUploadDialog = true },
