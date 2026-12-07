@@ -386,7 +386,7 @@ fun SongSetlistsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (selectedSetlist == null && canManage) {
+            if (selectedSetlist == null && canManage && setlists.isNotEmpty()) {
                 Button(onClick = ::openCreateDialog, enabled = !saving) {
                     Icon(Icons.Default.PlaylistAdd, contentDescription = null)
                     Text("New")
