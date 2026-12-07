@@ -138,3 +138,8 @@ The unchecked release checks require physical-device or accessibility-service te
 
 
 - [x] Provide a screen-scoped **Recently changed** affordance with Undo and Redo for high-impact setlist, service run-sheet and announcement edits; make failed reversals retryable without losing the history entry.
+
+
+- [x] Add a shared adaptive workspace content frame: preserve full-width app chrome, keep compact phones edge-to-edge, and center wide-screen content within a 960dp readable canvas.
+- [x] Cover adaptive width rules with unit tests and phone/tablet content bounds with Compose UI tests.
+- [ ] Manually verify landscape, split-screen, tablet, and large-font layouts on physical Android devices.
