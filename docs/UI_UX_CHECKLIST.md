@@ -163,3 +163,7 @@ The unchecked release checks require physical-device or accessibility-service te
 - [x] Clear stale nested-screen state and pending target IDs before handling each new notification deep link.
 - [x] Treat blank notification identifiers as missing and trim incoming route identifiers.
 - [ ] Verify sequential deep links across destinations on physical Android devices.
+
+
+- [x] Restrict service-plan and rehearsal notification deep links to the active organization.
+- [ ] Verify cross-organization service and rehearsal notification behavior on physical devices.
