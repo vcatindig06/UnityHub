@@ -158,3 +158,8 @@ The unchecked release checks require physical-device or accessibility-service te
 - [x] Resolve notification deep-link destinations through a pure, unit-tested priority rule.
 - [x] Fall back to Notifications for malformed or cross-organization Community targets.
 - [ ] Verify push routing across organization accounts and mixed-target notification payloads on physical Android devices.
+
+
+- [x] Clear stale nested-screen state and pending target IDs before handling each new notification deep link.
+- [x] Treat blank notification identifiers as missing and trim incoming route identifiers.
+- [ ] Verify sequential deep links across destinations on physical Android devices.

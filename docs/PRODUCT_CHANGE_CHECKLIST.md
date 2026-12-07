@@ -997,7 +997,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Cap the readable workspace canvas at 960dp while keeping the app bar and bottom navigation full-width.
 - [x] Add unit coverage for compact, medium, wide, and invalid width calculations.
 - [x] Add Compose layout coverage for compact-phone and wide-tablet content bounds.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
 - [ ] Manually verify portrait/landscape, split-screen, large font scales, and nested calendar/list scrolling on physical devices.
 
 **Delivery gate:** Layout-only change. No schema migration, RLS change, production data change, permission change, app version bump, stable update publication, or release.
@@ -1035,13 +1035,29 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M66 — Deterministic notification deep-link routing (2026-12-07)
 
-**Implemented on `feat/deep-link-routing-rules-m66`; validation pending.**
+**Merged to `main` after Android and Community SQL CI validation passed (2026-12-07).**
 
 - [x] Extract notification/deep-link target selection into a pure resolver, keeping the established chat → rehearsal → service → event → announcement → leave-request priority.
 - [x] Keep organization-scoped Community targets restricted to the active organization and route invalid or malformed targets to Notifications.
 - [x] Preserve the existing fallback request IDs for rehearsal and service navigation.
 - [x] Add unit coverage for each target, priority collisions, missing/blank IDs, malformed chat payloads, cross-organization targets, and request-ID fallbacks.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
 - [ ] Verify push notification routing with multiple target fields and two organization accounts on physical Android devices.
 
 **Delivery gate:** Navigation resolution and UI only. No database migration, RLS change, production data, permissions, app version, stable update, or release changes.
+
+
+### M67 — Deep-link state isolation and identifier normalization (2026-12-07)
+
+**Implemented on `feat/deep-link-state-isolation-m67`; validation pending.**
+
+- [x] Treat every incoming push request as a fresh navigation transaction and clear prior nested destinations and pending target IDs before applying the new destination.
+- [x] Clear stale member-profile selection and route-specific overlays so a later link cannot inherit a previous screen.
+- [x] Re-resolve pending notification links when the active organization changes.
+- [x] Trim incoming identifiers and treat blank IDs as absent.
+- [x] Fall back to the target ID when notification IDs are null, empty, or whitespace-only.
+- [x] Add unit coverage for padded IDs, organization identifiers, and blank notification request IDs.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [ ] Verify sequential links across chat, service, event, and availability destinations on physical Android devices.
+
+**Delivery gate:** Navigation state and input normalization only. No database migration, RLS change, production data, permissions, app version, stable update, or release changes.

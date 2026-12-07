@@ -73,8 +73,25 @@ class WorkspaceDeepLinkRulesTest {
     }
 
     @Test
-    fun requestIdsFallBackToTheirTargetIds() {
+    fun requestIdsFallBackWhenNotificationIdIsMissingOrBlank() {
         assertEquals("rehearsal-1", resolve(rehearsalId = "rehearsal-1", notificationId = null).requestId)
-        assertEquals("service-1", resolve(servicePlanId = "service-1", notificationId = null).requestId)
+        assertEquals("service-1", resolve(servicePlanId = "service-1", notificationId = "").requestId)
+        assertEquals("rehearsal-1", resolve(rehearsalId = "rehearsal-1", notificationId = "   ").requestId)
+    }
+
+    @Test
+    fun trimsIncomingIdsAndOrganizationIdentifiers() {
+        assertEquals(
+            WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.CHAT_MESSAGE, "chat-1", "message-1"),
+            resolve(
+                organizationId = " org-1 ",
+                conversationId = " chat-1 ",
+                teamMessageId = " message-1 "
+            )
+        )
+        assertEquals(
+            WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.CHURCH_EVENT, "event-1"),
+            resolve(organizationId = " org-1 ", eventId = " event-1 ")
+        )
     }
 }
