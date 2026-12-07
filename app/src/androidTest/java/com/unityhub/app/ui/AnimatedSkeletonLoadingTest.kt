@@ -6,7 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -46,7 +46,7 @@ class AnimatedSkeletonLoadingTest {
             "Loading services",
             "Loading community overview"
         ).forEach { label ->
-            composeRule.onNodeWithContentDescription(label).assertExists()
+            composeRule.onNodeWithContentDescription(label).assertIsDisplayed()
         }
     }
 }
