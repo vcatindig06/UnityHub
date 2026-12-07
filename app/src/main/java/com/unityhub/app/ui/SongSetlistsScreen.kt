@@ -157,7 +157,7 @@ fun SongSetlistsScreen(
         mutableStateOf<Map<String, List<SongSetlistItemDto>>>(emptyMap())
     }
     var selectedSetlist by remember { mutableStateOf<SongSetlistDto?>(null) }
-    val undoRedo = remember(organizationId, selectedSetlist?.id) { UndoRedoController() }
+    val undoRedo = remember(organizationId, userId, selectedSetlist?.id) { UndoRedoController() }
     var selectedItems by remember { mutableStateOf<List<SongSetlistItemDto>>(emptyList()) }
     var draggedItemId by remember { mutableStateOf<String?>(null) }
     var notesEditingItem by remember { mutableStateOf<SongSetlistItemDto?>(null) }
@@ -778,7 +778,7 @@ fun SongSetlistsScreen(
                 )
             }
 
-            if (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank()) {
+            if (canManage && (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank())) {
                 UnityHubUndoRedoBar(
                     controller = undoRedo,
                     modifier = Modifier.padding(horizontal = 20.dp)
