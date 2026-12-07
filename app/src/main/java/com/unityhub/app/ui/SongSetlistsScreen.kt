@@ -906,7 +906,8 @@ fun SongSetlistsScreen(
                                                                     repository.reorderItems(
                                                                         setlistId,
                                                                         organizationId,
-                                                                        afterOrder
+                                                                        afterOrder,
+                                                                        expectedCurrentOrder = beforeOrder
                                                                     )
                                                                 } catch (failure: Exception) {
                                                                     // Restore the server-confirmed order if persistence fails.
@@ -917,11 +918,17 @@ fun SongSetlistsScreen(
                                                             recentChange = UndoRedoMutation(
                                                                 label = "Song order in ${currentSetlist.name}",
                                                                 undo = {
-                                                                    repository.reorderItems(setlistId, organizationId, beforeOrder)
+                                                                    repository.reorderItems(
+                                                                        setlistId, organizationId, beforeOrder,
+                                                                        expectedCurrentOrder = afterOrder
+                                                                    )
                                                                     reloadData(selectedId = setlistId)
                                                                 },
                                                                 redo = {
-                                                                    repository.reorderItems(setlistId, organizationId, afterOrder)
+                                                                    repository.reorderItems(
+                                                                        setlistId, organizationId, afterOrder,
+                                                                        expectedCurrentOrder = beforeOrder
+                                                                    )
                                                                     reloadData(selectedId = setlistId)
                                                                 }
                                                             )
