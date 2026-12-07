@@ -964,10 +964,11 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Add the reusable **Recently changed** surface with accessible Undo/Redo actions and inline failure feedback.
 - [x] Record confirmed setlist song reorders, arrangement-note edits, and song removals; restore removed song snapshots with their original row identity and position.
 - [x] Record confirmed service run-sheet reorder, item duration/notes edits, and item removal; restore removed item snapshots with their original identity and position.
+- [x] Make setlist/service restoration and full-order replay idempotent so a retry converges after a partially acknowledged backend write; invalidate history rather than corrupting it if an overlapping edit occurs.
 - [x] Record edits to existing church announcements with complete prior/current content, audience, publication status, pin, expiry and attachment snapshots.
 - [x] Keep undo history local to the selected setlist, service plan or church workspace; do not persist history across accounts, workspaces or app sessions.
 - [x] Keep failed writes out of history; retain failed undo/redo entries and show the backend error so the user can retry.
-- [x] Add unit coverage for undo/redo, redo-stack invalidation, bounded history and failed undo; add Compose coverage for the action bar.
+- [x] Add unit coverage for undo/redo, redo-stack invalidation, bounded history, failed undo and overlapping-write safety; add Compose coverage for the action bar.
 - [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and required repository workflow gates on the PR.
 - [ ] Verify undo/redo feedback, screen-reader labels, rapid repeated actions, offline behavior and large font scales on a physical Android device.
 
