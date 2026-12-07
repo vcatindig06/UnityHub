@@ -25,6 +25,9 @@ class AnimatedSkeletonLoadingTest {
 
     @Test
     fun everyHeavyScreenSkeletonAnnouncesOneLoadingState() {
+        // Skeleton shimmer is intentionally infinite in production. Freeze the
+        // Compose test clock so this semantics-only test does not wait on animation frames.
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             MaterialTheme {
                 Column(
