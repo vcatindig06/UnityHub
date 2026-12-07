@@ -640,9 +640,17 @@ fun ServicePlanningScreen(
             item {
                 UnityHubEmptyState(
                     title = "No services planned",
-                    description = if (canManage) "Create a service to get started."
+                    description = if (canManage) "Create your first service to start planning its songs, assignments and schedule."
                     else "A team leader can create a service plan.",
-                    centered = false
+                    actionLabel = if (canManage) "Create service" else null,
+                    centered = false,
+                    onAction = if (canManage) {
+                        {
+                            editingPlan = null
+                            error = ""
+                            editorOpen = true
+                        }
+                    } else null
                 )
             }
         } else if (plans.isEmpty()) {
