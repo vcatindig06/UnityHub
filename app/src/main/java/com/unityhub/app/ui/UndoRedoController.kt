@@ -39,7 +39,19 @@ internal class UndoRedoController(
     val canRedo: Boolean get() = redoStack.isNotEmpty() && !isBusy
     val hasHistory: Boolean get() = undoStack.isNotEmpty() || redoStack.isNotEmpty()
 
+    private var historyChangedDuringOperation = false
+
     fun record(mutation: UndoRedoMutation) {
+        if (isBusy) {
+            // A concurrent editor write makes the in-flight inverse's ordering
+            // ambiguous. Drop history rather than offering an unsafe reversal.
+            historyChangedDuringOperation = true
+            undoStack = emptyList()
+            redoStack = emptyList()
+            statusMessage = "Recently changed: ${mutation.label}"
+            errorMessage = "Undo history was reset because another edit finished during Undo or Redo."
+            return
+        }
         undoStack = (undoStack + mutation).takeLast(maxHistory)
         redoStack = emptyList()
         statusMessage = "Recently changed: ${mutation.label}"
@@ -50,12 +62,15 @@ internal class UndoRedoController(
         val mutation = undoStack.lastOrNull() ?: return
         if (isBusy) return
         isBusy = true
+        historyChangedDuringOperation = false
         errorMessage = ""
         try {
             mutation.undo()
-            undoStack = undoStack.dropLast(1)
-            redoStack = (redoStack + mutation).takeLast(maxHistory)
-            statusMessage = "Undid: ${mutation.label}"
+            if (!historyChangedDuringOperation) {
+                undoStack = undoStack.dropLast(1)
+                redoStack = (redoStack + mutation).takeLast(maxHistory)
+                statusMessage = "Undid: ${mutation.label}"
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -69,12 +84,15 @@ internal class UndoRedoController(
         val mutation = redoStack.lastOrNull() ?: return
         if (isBusy) return
         isBusy = true
+        historyChangedDuringOperation = false
         errorMessage = ""
         try {
             mutation.redo()
-            redoStack = redoStack.dropLast(1)
-            undoStack = (undoStack + mutation).takeLast(maxHistory)
-            statusMessage = "Redid: ${mutation.label}"
+            if (!historyChangedDuringOperation) {
+                redoStack = redoStack.dropLast(1)
+                undoStack = (undoStack + mutation).takeLast(maxHistory)
+                statusMessage = "Redid: ${mutation.label}"
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
