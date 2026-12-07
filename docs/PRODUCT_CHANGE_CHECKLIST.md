@@ -986,3 +986,18 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify both system animation states, TalkBack, compact widths, and 1.3x–2.0x font scales on a physical Android device.
 
 **Delivery gate:** Presentation-only accessibility improvement. No schema migration, RLS change, production data change, permission change, app version bump, stable update publication, or release.
+
+
+### M63 — Adaptive workspace content canvas (2026-12-07)
+
+**Implemented on `feat/adaptive-workspace-content-m63-v2`; CI validation pending.**
+
+- [x] Add a reusable Scaffold-aware adaptive content frame for workspace destinations.
+- [x] Keep phone layouts edge-to-edge and center content on wide displays.
+- [x] Cap the readable workspace canvas at 960dp while keeping the app bar and bottom navigation full-width.
+- [x] Add unit coverage for compact, medium, wide, and invalid width calculations.
+- [x] Add Compose layout coverage for compact-phone and wide-tablet content bounds.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [ ] Manually verify portrait/landscape, split-screen, large font scales, and nested calendar/list scrolling on physical devices.
+
+**Delivery gate:** Layout-only change. No schema migration, RLS change, production data change, permission change, app version bump, stable update publication, or release.
