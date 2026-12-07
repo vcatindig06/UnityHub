@@ -9,7 +9,7 @@ import com.unityhub.app.ui.components.UnityHubLabeledTextField
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
-import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSetlistSkeleton
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
@@ -400,11 +400,9 @@ fun SongSetlistsScreen(
             )
         }
 
-        if (loading) {
-            UnityHubLoadingState(
-                label = "Loading setlists",
-                modifier = Modifier.fillMaxSize(),
-                centered = true
+        if (loading && setlists.isEmpty()) {
+            UnityHubSetlistSkeleton(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
             )
         } else if (selectedSetlist == null) {
             if (setlists.isEmpty()) {
