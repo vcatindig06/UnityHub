@@ -1053,6 +1053,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 - [x] Treat every incoming push request as a fresh navigation transaction and clear prior nested destinations and pending target IDs before applying the new destination.
 - [x] Clear stale member-profile selection and route-specific overlays so a later link cannot inherit a previous screen.
+- [x] Re-resolve pending notification links when the active organization changes.
 - [x] Trim incoming identifiers and treat blank IDs as absent.
 - [x] Fall back to the target ID when notification IDs are null, empty, or whitespace-only.
 - [x] Add unit coverage for padded IDs, organization identifiers, and blank notification request IDs.
