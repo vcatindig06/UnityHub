@@ -84,6 +84,9 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubUndoRedoBar
+import com.unityhub.app.ui.UndoRedoController
+import com.unityhub.app.ui.UndoRedoMutation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -129,6 +132,7 @@ fun MyChurchScreen(
     }
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
+    val undoRedo = remember(organizationId) { UndoRedoController() }
     var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
     var schedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
     var announcements by remember(organizationId) { mutableStateOf<List<ChurchAnnouncementDto>>(emptyList()) }
@@ -404,6 +408,23 @@ fun MyChurchScreen(
         announcementDialogOpen = true
     }
 
+    suspend fun persistAnnouncementSnapshot(snapshot: ChurchAnnouncementDto) {
+        repository.saveAnnouncement(
+            organizationId = organizationId,
+            userId = userId,
+            announcementId = snapshot.id,
+            title = snapshot.title,
+            body = snapshot.body,
+            audience = snapshot.audience,
+            status = snapshot.status,
+            pinned = snapshot.isPinned,
+            publishAt = snapshot.publishAt,
+            expiresAt = snapshot.expiresAt,
+            attachmentPath = snapshot.attachmentPath
+        )
+        reload()
+    }
+
     fun pickAnnouncementExpiryDate() {
         val zone = ZoneId.systemDefault()
         val initialDate = announcementExpiryDate?.let {
@@ -470,11 +491,12 @@ fun MyChurchScreen(
             saving = true
             error = ""
             try {
+                val previousAnnouncement = editingAnnouncement
                 val now = java.time.Instant.now()
                 val publishAt = when {
                     announcementStatus != "published" -> null
-                    editingAnnouncement?.status == "published" ->
-                        editingAnnouncement?.publishAt ?: now.toString()
+                    previousAnnouncement?.status == "published" ->
+                        previousAnnouncement.publishAt ?: now.toString()
                     else -> now.toString()
                 }
                 val expiresAt = announcementExpiryDate?.let { date ->
@@ -485,7 +507,7 @@ fun MyChurchScreen(
                 repository.saveAnnouncement(
                     organizationId = organizationId,
                     userId = userId,
-                    announcementId = editingAnnouncement?.id,
+                    announcementId = previousAnnouncement?.id,
                     title = announcementTitle,
                     body = announcementBody,
                     audience = announcementAudience,
@@ -495,6 +517,27 @@ fun MyChurchScreen(
                     expiresAt = expiresAt,
                     attachmentPath = announcementAttachmentPath
                 )
+                if (previousAnnouncement != null) {
+                    val updatedAnnouncement = previousAnnouncement.copy(
+                        title = announcementTitle.trim(),
+                        body = announcementBody.trim(),
+                        audience = announcementAudience,
+                        status = announcementStatus,
+                        isPinned = announcementPinned,
+                        publishAt = publishAt,
+                        expiresAt = expiresAt,
+                        attachmentPath = announcementAttachmentPath
+                    )
+                    if (previousAnnouncement != updatedAnnouncement) {
+                        undoRedo.record(
+                            UndoRedoMutation(
+                                label = "Announcement: ${previousAnnouncement.title}",
+                                undo = { persistAnnouncementSnapshot(previousAnnouncement) },
+                                redo = { persistAnnouncementSnapshot(updatedAnnouncement) }
+                            )
+                        )
+                    }
+                }
                 announcementDialogOpen = false
                 reload()
             } catch (cancelled: CancellationException) {
@@ -960,6 +1003,9 @@ fun MyChurchScreen(
                             if (canManage && announcements.isNotEmpty()) IconButton(onClick = { beginAnnouncementEdit() }) {
                                 Icon(Icons.Default.Add, contentDescription = "Create announcement")
                             }
+                        }
+                        if (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank()) {
+                            UnityHubUndoRedoBar(controller = undoRedo)
                         }
                         val visibleAnnouncements = announcements.filter { announcement ->
                             canManage || !ChurchAnnouncementExpiryRules.isExpired(
