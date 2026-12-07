@@ -1042,12 +1042,29 @@ private fun WorkspaceDashboard(
         pushNavigation?.leaveRequestId
     ) {
         val navigation = pushNavigation ?: return@LaunchedEffect
+        // A push request is a fresh navigation transaction. Clear every
+        // nested destination and pending target before applying the new route
+        // so state from a previously opened destination cannot leak through.
         showNotifications = false
         showSharedFiles = false
         showCommunityHub = false
         communityOverlayReturn = false
         showTeamManagement = false
         showPersonalProfile = false
+        showTeamChat = false
+        showMemberProfile = false
+        showSettings = false
+        communityFeature = null
+        selectedMemberProfile = null
+        requestedChatConversationId = null
+        requestedChatMessageId = null
+        requestedServicePlanId = null
+        serviceNavigationRequestId = null
+        requestedRehearsalId = null
+        rehearsalNavigationRequestId = null
+        requestedChurchEventId = null
+        requestedChurchAnnouncementId = null
+        requestedLeaveRequestId = null
         val target = WorkspaceDeepLinkRules.resolve(
             currentOrganizationId = organization.id,
             organizationId = navigation.organizationId,
