@@ -84,6 +84,9 @@ import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSectionHeader
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
+import com.unityhub.app.ui.components.UnityHubUndoRedoBar
+import com.unityhub.app.ui.UndoRedoController
+import com.unityhub.app.ui.UndoRedoMutation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -129,6 +132,7 @@ fun MyChurchScreen(
     }
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
+    val undoRedo = remember(organizationId, userId) { UndoRedoController() }
     var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
     var schedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
     var announcements by remember(organizationId) { mutableStateOf<List<ChurchAnnouncementDto>>(emptyList()) }
@@ -404,6 +408,33 @@ fun MyChurchScreen(
         announcementDialogOpen = true
     }
 
+    suspend fun persistAnnouncementSnapshot(
+        snapshot: ChurchAnnouncementDto,
+        expectedCurrent: ChurchAnnouncementDto
+    ) {
+        val latest = repository.loadAnnouncements(
+            organizationId = organizationId,
+            includeDrafts = true
+        ).firstOrNull { it.id == snapshot.id }
+        check(latest == expectedCurrent) {
+            "This announcement changed elsewhere. Refresh it before undoing or redoing this edit."
+        }
+        repository.saveAnnouncement(
+            organizationId = organizationId,
+            userId = userId,
+            announcementId = snapshot.id,
+            title = snapshot.title,
+            body = snapshot.body,
+            audience = snapshot.audience,
+            status = snapshot.status,
+            pinned = snapshot.isPinned,
+            publishAt = snapshot.publishAt,
+            expiresAt = snapshot.expiresAt,
+            attachmentPath = snapshot.attachmentPath
+        )
+        reload()
+    }
+
     fun pickAnnouncementExpiryDate() {
         val zone = ZoneId.systemDefault()
         val initialDate = announcementExpiryDate?.let {
@@ -466,15 +497,18 @@ fun MyChurchScreen(
     }
 
     fun saveAnnouncement() {
+        if (saving || undoRedo.isBusy) return
         scope.launch {
+            if (saving || undoRedo.isBusy) return@launch
             saving = true
             error = ""
             try {
+                val previousAnnouncement = editingAnnouncement
                 val now = java.time.Instant.now()
                 val publishAt = when {
                     announcementStatus != "published" -> null
-                    editingAnnouncement?.status == "published" ->
-                        editingAnnouncement?.publishAt ?: now.toString()
+                    previousAnnouncement?.status == "published" ->
+                        previousAnnouncement.publishAt ?: now.toString()
                     else -> now.toString()
                 }
                 val expiresAt = announcementExpiryDate?.let { date ->
@@ -485,7 +519,7 @@ fun MyChurchScreen(
                 repository.saveAnnouncement(
                     organizationId = organizationId,
                     userId = userId,
-                    announcementId = editingAnnouncement?.id,
+                    announcementId = previousAnnouncement?.id,
                     title = announcementTitle,
                     body = announcementBody,
                     audience = announcementAudience,
@@ -495,6 +529,31 @@ fun MyChurchScreen(
                     expiresAt = expiresAt,
                     attachmentPath = announcementAttachmentPath
                 )
+                if (previousAnnouncement != null) {
+                    val updatedAnnouncement = previousAnnouncement.copy(
+                        title = announcementTitle.trim(),
+                        body = announcementBody.trim(),
+                        audience = announcementAudience,
+                        status = announcementStatus,
+                        isPinned = announcementPinned,
+                        publishAt = publishAt,
+                        expiresAt = expiresAt,
+                        attachmentPath = announcementAttachmentPath
+                    )
+                    if (previousAnnouncement != updatedAnnouncement) {
+                        undoRedo.record(
+                            UndoRedoMutation(
+                                label = "Announcement: ${previousAnnouncement.title}",
+                                undo = {
+                                    persistAnnouncementSnapshot(previousAnnouncement, updatedAnnouncement)
+                                },
+                                redo = {
+                                    persistAnnouncementSnapshot(updatedAnnouncement, previousAnnouncement)
+                                }
+                            )
+                        )
+                    }
+                }
                 announcementDialogOpen = false
                 reload()
             } catch (cancelled: CancellationException) {
@@ -679,20 +738,22 @@ fun MyChurchScreen(
                             Text("Service schedule", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 TextButton(onClick = onOpenServices) { Text("Services") }
-                                if (canManage) IconButton(onClick = { beginScheduleEdit() }) {
+                                if (canManage && schedules.isNotEmpty()) IconButton(onClick = { beginScheduleEdit() }) {
                                     Icon(Icons.Default.Add, contentDescription = "Add service schedule")
                                 }
                             }
                         }
-                        if (schedules.isEmpty()) {
+                        if (schedules.isEmpty() && error.isBlank()) {
                             UnityHubEmptyState(
                                 title = "No regular service schedule",
                                 description = if (canManage) {
-                                    "A leader can add regular service days and times when the church schedule is ready."
+                                    "Add your church's regular service days and times so members know when to gather."
                                 } else {
                                     "Regular service times will appear here when configured."
                                 },
-                                centered = false
+                                actionLabel = if (canManage) "Add service schedule" else null,
+                                centered = false,
+                                onAction = if (canManage) ({ beginScheduleEdit() }) else null
                             )
                         } else {
                             schedules.forEach { schedule ->
@@ -748,15 +809,17 @@ fun MyChurchScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("Church contacts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                if (canManage) IconButton(onClick = { beginContactEdit() }) {
+                                if (canManage && contacts.isNotEmpty()) IconButton(onClick = { beginContactEdit() }) {
                                     Icon(Icons.Default.Add, contentDescription = "Add church contact")
                                 }
                             }
-                            if (contacts.isEmpty()) {
+                            if (contacts.isEmpty() && error.isBlank()) {
                                 UnityHubEmptyState(
-                                    title = "No contact persons yet",
-                                    description = "Add pastoral, ministry or office contacts for church members.",
-                                    centered = false
+                                    title = "No church contacts yet",
+                                    description = "Add a pastoral, ministry or office contact so members know who to reach.",
+                                    actionLabel = if (canManage) "Add contact" else null,
+                                    centered = false,
+                                    onAction = if (canManage) ({ beginContactEdit() }) else null
                                 )
                             } else {
                                 contacts.forEach { contact ->
@@ -822,13 +885,23 @@ fun MyChurchScreen(
                             selectedGroup = memberRoleFilter,
                             selectedPosition = memberMinistryFilter
                         )
-                        if (visibleMembers.isEmpty()) {
+                        if (visibleMembers.isEmpty() && error.isBlank()) {
                             UnityHubEmptyState(
-                                title = "No members found",
-                                description = if (
-                                    memberSearch.isBlank() && memberRoleFilter == "all" && memberMinistryFilter.isBlank()
-                                ) "Member details will appear here when available." else "Try another name, role, or ministry filter.",
-                                centered = false
+                                title = if (members.isEmpty()) "No members yet" else "No matching members",
+                                description = if (members.isEmpty()) {
+                                    "Approved members of this church workspace will appear here."
+                                } else {
+                                    "Clear the current name, role and ministry filters to see all members."
+                                },
+                                actionLabel = if (members.isNotEmpty()) "Clear filters" else null,
+                                centered = false,
+                                onAction = if (members.isNotEmpty()) {
+                                    {
+                                        memberSearch = ""
+                                        memberRoleFilter = "all"
+                                        memberMinistryFilter = ""
+                                    }
+                                } else null
                             )
                         } else {
                             visibleMembers.take(10).forEach { member ->
@@ -943,20 +1016,29 @@ fun MyChurchScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("Announcements", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            if (canManage) IconButton(onClick = { beginAnnouncementEdit() }) {
+                            if (canManage && announcements.isNotEmpty()) IconButton(onClick = { beginAnnouncementEdit() }) {
                                 Icon(Icons.Default.Add, contentDescription = "Create announcement")
                             }
+                        }
+                        if (canManage && (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank())) {
+                            UnityHubUndoRedoBar(controller = undoRedo)
                         }
                         val visibleAnnouncements = announcements.filter { announcement ->
                             canManage || !ChurchAnnouncementExpiryRules.isExpired(
                                 announcement.expiresAt, java.time.Instant.now()
                             )
                         }
-                        if (visibleAnnouncements.isEmpty()) {
+                        if (visibleAnnouncements.isEmpty() && error.isBlank()) {
                             UnityHubEmptyState(
                                 title = "No current announcements",
-                                description = if (canManage) "Publish an update for church members or leaders." else "Published church announcements will appear here.",
-                                centered = false
+                                description = if (canManage) {
+                                    "Share an update with church members or leaders."
+                                } else {
+                                    "Published church announcements will appear here."
+                                },
+                                actionLabel = if (canManage) "Create announcement" else null,
+                                centered = false,
+                                onAction = if (canManage) ({ beginAnnouncementEdit() }) else null
                             )
                         } else {
                             visibleAnnouncements.forEach { announcement ->
@@ -1217,7 +1299,8 @@ fun MyChurchScreen(
             confirmButton = {
                 Button(
                     onClick = ::saveAnnouncement,
-                    enabled = !saving && !uploadingMedia && announcementTitle.trim().length >= 2 && announcementBody.isNotBlank()
+                    enabled = !saving && !uploadingMedia && !undoRedo.isBusy &&
+                        announcementTitle.trim().length >= 2 && announcementBody.isNotBlank()
                 ) {
                     if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save announcement")
                 }

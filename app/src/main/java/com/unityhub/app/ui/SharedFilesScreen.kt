@@ -6,6 +6,7 @@ import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import com.unityhub.app.ui.components.UnityHubPrimaryButton
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubEmptyState
 
 import android.content.Context
 import android.content.Intent
@@ -348,7 +349,7 @@ fun SharedFilesScreen(
                         title = "Team files",
                         supportingText = "Shared documents and media for this organization"
                     )
-                    if (canManageFiles) {
+                    if (canManageFiles && (files.isNotEmpty() || errorMessage.isNotBlank())) {
                         UnityHubPrimaryButton(
                             label = if (uploading) "Uploading" else "Upload",
                             onClick = { showUploadDialog = true },
@@ -464,71 +465,34 @@ fun SharedFilesScreen(
                         CircularProgressIndicator()
                     }
                 }
-            } else if (!loading && files.isEmpty()) {
+            } else if (!loading && files.isEmpty() && errorMessage.isBlank()) {
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.InsertDriveFile,
-                                contentDescription = null,
-                                modifier = Modifier.size(34.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                "No shared files yet",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                "Upload a document, song reference, rehearsal guide, or photo for your team.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    UnityHubEmptyState(
+                        title = "No shared files yet",
+                        description = if (canManageFiles) {
+                            "Upload a document, song reference, rehearsal guide or photo for your team."
+                        } else {
+                            "Shared documents and media will appear here when a team leader uploads them."
+                        },
+                        actionLabel = if (canManageFiles) "Upload file" else null,
+                        centered = false,
+                        onAction = if (canManageFiles) ({ showUploadDialog = true }) else null
+                    )
                 }
+            } else if (files.isEmpty() && errorMessage.isNotBlank()) {
+                // The retryable load error is already shown above; do not mislabel it as an empty library.
             } else if (visibleFiles.isEmpty()) {
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(22.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Text(
-                                "No matching files",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                "Try another search or category.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            TextButton(onClick = {
-                                searchQuery = ""
-                                selectedCategory = SharedFileLibraryRules.ALL_CATEGORIES
-                            }) {
-                                Text("Clear filters")
-                            }
+                    UnityHubEmptyState(
+                        title = "No matching files",
+                        description = "Try another search or category, or clear the current filters.",
+                        actionLabel = "Clear filters",
+                        centered = false,
+                        onAction = {
+                            searchQuery = ""
+                            selectedCategory = SharedFileLibraryRules.ALL_CATEGORIES
                         }
-                    }
+                    )
                 }
             } else {
                 items(visibleFiles, key = { it.id }) { file ->

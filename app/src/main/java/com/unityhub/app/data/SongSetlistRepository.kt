@@ -69,7 +69,8 @@ private data class NewSongSetlistItem(
     @SerialName("key_signature") val keySignature: String,
     @SerialName("chordpro_snapshot") val chordproSnapshot: String,
     @SerialName("item_order") val itemOrder: Int,
-    val notes: String = ""
+    val notes: String = "",
+    val id: String = UUID.randomUUID().toString()
 )
 
 internal enum class SongSetlistFilter { ALL, BOOKMARKED, FIVE_OR_MORE_SONGS, TEN_OR_MORE_SONGS }
@@ -331,6 +332,39 @@ class SongSetlistRepository(private val client: SupabaseClient) {
         touchSetlist(setlistId, organizationId)
     }
 
+    suspend fun updateItemNotesIfUnchanged(
+        itemId: String,
+        setlistId: String,
+        organizationId: String,
+        expectedNotes: String,
+        notes: String
+    ) {
+        val current = loadItems(setlistId, organizationId).firstOrNull { it.id == itemId }
+            ?: error("This setlist song is no longer available.")
+        check(current.notes == expectedNotes) {
+            "These arrangement notes changed elsewhere. Refresh before applying this edit."
+        }
+        updateItemNotes(itemId, setlistId, organizationId, notes)
+    }
+
+    suspend fun removeItemIfUnchanged(item: SongSetlistItemDto) {
+        val current = loadItems(item.setlistId, item.organizationId)
+            .firstOrNull { it.id == item.id }
+            ?: error("This setlist song is no longer available.")
+        check(
+            current.title == item.title &&
+                current.artist == item.artist &&
+                current.songId == item.songId &&
+                current.keySignature == item.keySignature &&
+                current.chordproSnapshot == item.chordproSnapshot &&
+                current.itemOrder == item.itemOrder &&
+                current.notes == item.notes
+        ) {
+            "This setlist song changed elsewhere. Refresh before removing or restoring it."
+        }
+        removeItem(item.id, item.setlistId, item.organizationId)
+    }
+
     suspend fun removeItem(
         itemId: String,
         setlistId: String,
@@ -354,12 +388,18 @@ class SongSetlistRepository(private val client: SupabaseClient) {
     suspend fun reorderItems(
         setlistId: String,
         organizationId: String,
-        orderedItemIds: List<String>
+        orderedItemIds: List<String>,
+        expectedCurrentOrder: List<String>? = null
     ) {
         require(setlistId.isNotBlank() && organizationId.isNotBlank())
         val current = loadItems(setlistId, organizationId)
         require(orderedItemIds.size == current.size && orderedItemIds.toSet() == current.map { it.id }.toSet()) {
             "The setlist order changed. Refresh and try again."
+        }
+        if (expectedCurrentOrder != null) {
+            check(current.map { it.id } == expectedCurrentOrder) {
+                "This setlist was reordered elsewhere. Refresh before undoing this change."
+            }
         }
         val byId = current.associateBy { it.id }
         orderedItemIds.forEachIndexed { index, id ->
@@ -474,6 +514,44 @@ class SongSetlistRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
             }
         }
+    }
+
+    /**
+     * Restores a previously removed setlist row with its original stable ID and
+     * position. This is used only by the current editor's undo history.
+     */
+    suspend fun restoreItem(item: SongSetlistItemDto) {
+        require(item.id.isNotBlank() && item.setlistId.isNotBlank() && item.organizationId.isNotBlank())
+        val loaded = loadItems(item.setlistId, item.organizationId)
+        val currentWithoutRestoredRow = loaded.filterNot { it.id == item.id }
+        val targetIndex = item.itemOrder.coerceIn(0, currentWithoutRestoredRow.size)
+
+        // The insert may have succeeded even if the client lost its response.
+        // Reuse that row on retry instead of attempting a duplicate insert.
+        if (loaded.none { it.id == item.id }) {
+            insertItems(
+                organizationId = item.organizationId,
+                setlistId = item.setlistId,
+                items = listOf(
+                    NewSongSetlistItem(
+                        organizationId = item.organizationId,
+                        setlistId = item.setlistId,
+                        songId = item.songId,
+                        title = item.title,
+                        artist = item.artist,
+                        keySignature = item.keySignature,
+                        chordproSnapshot = item.chordproSnapshot,
+                        itemOrder = loaded.size,
+                        notes = item.notes,
+                        id = item.id
+                    )
+                )
+            )
+        }
+        val restoredOrder = currentWithoutRestoredRow.map { it.id }.toMutableList().apply {
+            add(targetIndex, item.id)
+        }
+        reorderItems(item.setlistId, item.organizationId, restoredOrder)
     }
 
     private suspend fun insertItems(

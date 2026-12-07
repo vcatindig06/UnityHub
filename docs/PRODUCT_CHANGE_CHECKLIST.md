@@ -917,3 +917,59 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Run Android unit tests and debug APK assembly, workspace Compose UI tests, Community SQL/RLS validation, APK and Gradle Wrapper artifact uploads, and isolated test-update publishing on PR #125 (workflow #47662563949 passed; stable publishing was skipped).
 
 **Delivery gate:** UI/presentation and date-projection reuse only. No schema migration, RLS change, production data change, app version bump, stable update publication, or release. Verify touch targets and small-screen/large-font behavior on a physical device; keep week/agenda behavior and feature-specific legends unchanged.
+
+### M59 — Animated skeleton loading and progressive disclosure (2026-12-07)
+
+**Implemented on `feat/animated-skeleton-progressive-disclosure-m59`; Android CI validation pending.**
+
+- [x] Add one shared, theme-aware animated shimmer primitive with content-shaped variants for Songs, Setlists, Services, and Community.
+- [x] Replace initial full-screen loading spinners on the Songs, Setlists, and Service Planning lists with layout-matched skeleton placeholders; show a Community overview skeleton below its immediately available quick-access destinations.
+- [x] Keep cached song, service, and Community snapshot content visible during refreshes rather than replacing it with loading UI; retain pull-to-refresh and offline fallback behavior.
+- [x] Keep one meaningful accessibility loading announcement per skeleton and remove decorative placeholder blocks from TalkBack traversal.
+- [x] Progressively disclose song category/sort controls, setlist filters/sort, service status filters, ministry coverage beyond the first three positions, participation detail, and upcoming services beyond the first two.
+- [x] Keep search, core view switching, primary actions, quick-access destinations, and currently selected filter state available without opening secondary controls.
+- [x] Add an Android Compose UI test that verifies the four skeleton variants expose their accessible loading announcements.
+- [x] Update the UI/UX checklist with skeleton loading, cache-preserving refresh, and progressive-disclosure guidance.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests (including the new skeleton test), and required repository workflows on the pull request.
+- [ ] Verify shimmer smoothness, TalkBack announcement timing, reduced-motion expectations, 1.3x–2.0x font scale, narrow screens, and refresh-state clarity on a physical Android device.
+
+**Delivery gate:** UI-only change. No schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Existing repository/cache contracts, offline behavior, permissions, and navigation destinations remain unchanged.
+
+### M60 — Contextual empty states and primary next actions (2026-12-07)
+
+**Implemented on `feat/animated-skeleton-progressive-disclosure-m59`; Android workflow validation pending.**
+
+- [x] Make shared empty-state titles accessible headings while retaining one optional, clearly labeled primary action.
+- [x] Add a permission-aware **Create service** action when a workspace has no planned services.
+- [x] Add **Create event** for a genuinely empty church event list and **Clear filters** when the current filters hide existing events.
+- [x] Add **Add availability** and **Request leave** actions for empty personal schedule and leave-request views; keep offline-unavailable leave data non-actionable.
+- [x] Add context-sensitive My Church actions for service schedules, church contacts, and announcements; show **Clear filters** when member filters return no matches.
+- [x] Add **Upload file** to the empty shared-files state and **Clear filters** to no-result file searches; avoid duplicating the top upload action.
+- [x] Add **Add ministry position** when a team has no positions and the current role is permitted to manage them.
+- [x] Add **Add song** / **View all songs** / **Clear filters** in the song library and **Add songs** / **Clear filters** in setlists, respecting existing edit permissions.
+- [x] Keep first-use create actions in the empty state rather than duplicating the same primary action in the section header.
+- [x] Add Compose coverage proving an empty-state primary action is displayed and invokes its callback exactly once.
+- [x] Update the UI/UX checklist with one-action-per-empty-state guidance.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and required workflow gates on the pull request.
+- [ ] Verify contextual actions on compact devices, at 1.3x–2.0x font scale, with TalkBack and all four app roles on a physical Android device.
+
+**Delivery gate:** UI-only change. No database schema, RLS policy, production data, role-permission, app-version, stable-update, or release changes. Existing repository actions and destination callbacks remain authoritative; no new permissions are granted by the empty-state UI.
+
+
+### M61 — Undo/redo and recently changed affordances (2026-12-07)
+
+**Implemented on `feat/animated-skeleton-progressive-disclosure-m59`; Android CI validation pending.**
+
+- [x] Add one shared, screen-scoped undo/redo controller with a bounded 20-action history, separate Undo and Redo stacks, and failure-safe recovery.
+- [x] Add the reusable **Recently changed** surface with accessible Undo/Redo actions and inline failure feedback.
+- [x] Record confirmed setlist song reorders, arrangement-note edits, and song removals; restore removed song snapshots with their original row identity and position.
+- [x] Record confirmed service run-sheet reorder, item duration/notes edits, and item removal; restore removed item snapshots with their original identity and position.
+- [x] Make setlist/service restoration and full-order replay idempotent so a retry converges after a partially acknowledged backend write; invalidate history rather than corrupting it if an overlapping edit occurs.
+- [x] Record edits to existing church announcements with complete prior/current content, audience, publication status, pin, expiry and attachment snapshots.
+- [x] Keep undo history local to the selected setlist, service plan or church workspace; do not persist history across accounts, workspaces or app sessions.
+- [x] Keep failed writes out of history; retain failed undo/redo entries and show the backend error so the user can retry.
+- [x] Add unit coverage for undo/redo, redo-stack invalidation, bounded history, failed undo and overlapping-write safety; add Compose coverage for the action bar.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and required repository workflow gates on the PR.
+- [ ] Verify undo/redo feedback, screen-reader labels, rapid repeated actions, offline behavior and large font scales on a physical Android device.
+
+**Delivery gate:** UI/editor behavior only. No schema migration, RLS policy change, production data change, role-permission change, app version bump, stable update publication, or release. Inverse mutations continue through the existing repository authorization/RLS boundary; history is in-memory and scoped to the currently open editor.

@@ -10,6 +10,7 @@ import com.unityhub.app.ui.components.UnityHubExpandableCard
 import com.unityhub.app.ui.components.UnityHubChecklistItem
 import com.unityhub.app.ui.components.UnityHubProgressIndicator
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubEmptyState
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -651,22 +652,20 @@ fun HomeDashboardScreen(
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 UnityHubSectionHeader(
                     title = "Recent songs",
-                    actionLabel = "View all",
+                    actionLabel = if (recentSongs.isNotEmpty()) "View all" else null,
                     onAction = onOpenSongs
                 )
                 when {
                     gettingStartedLoading && songs.isEmpty() -> UnityHubLoadingState(
                         label = "Loading recent songs"
                     )
-                    recentSongs.isEmpty() -> UnityHubSurfaceCard(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            "Your team's newest songs will appear here.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    recentSongs.isEmpty() -> UnityHubEmptyState(
+                        title = "No recent songs yet",
+                        description = "Open the shared song library to browse your team's charts and add a first song.",
+                        actionLabel = "Open song library",
+                        centered = false,
+                        onAction = onOpenSongs
+                    )
                     else -> recentSongs.forEach { song ->
                         UnityHubSurfaceCard(
                             modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
@@ -783,14 +782,13 @@ fun HomeDashboardScreen(
                         }
                     }
                 } else if (upcomingAssignments.isEmpty()) {
-                    Card(shape = RoundedCornerShape(14.dp)) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text("No upcoming roles assigned to you", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                    UnityHubEmptyState(
+                        title = "No upcoming roles assigned",
+                        description = "Your service commitments will appear here when a leader assigns you. Browse the service schedule to see what's coming up.",
+                        actionLabel = "Open services",
+                        centered = false,
+                        onAction = onOpenServices
+                    )
                 } else {
                     upcomingAssignments.forEach { assignment ->
                         MyUpcomingAssignmentCard(

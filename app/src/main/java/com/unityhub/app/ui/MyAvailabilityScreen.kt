@@ -810,39 +810,43 @@ fun MyAvailabilityScreen(
                 )
             }
         }
-        if (canRespond) {
+        if (canRespond && (selectedBlocks.isNotEmpty() || visibleLeaveRequests.isNotEmpty())) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = {
-                        editingBlock = null
-                        blockTitle = ""
-                        blockStatus = "busy"
-                        blockStart = "09:00"
-                        blockEnd = "17:00"
-                        blockAllDay = false
-                        blockVisibility = "leaders"
-                        blockRepeatWeekly = false
-                        availabilityDialogOpen = true
-                    }, modifier = Modifier.weight(1f)) {
-                        androidx.compose.material3.Icon(Icons.Default.Add, contentDescription = null)
-                        Text("Add availability")
+                    if (selectedBlocks.isNotEmpty()) {
+                        Button(onClick = {
+                            editingBlock = null
+                            blockTitle = ""
+                            blockStatus = "busy"
+                            blockStart = "09:00"
+                            blockEnd = "17:00"
+                            blockAllDay = false
+                            blockVisibility = "leaders"
+                            blockRepeatWeekly = false
+                            availabilityDialogOpen = true
+                        }, modifier = Modifier.weight(1f)) {
+                            androidx.compose.material3.Icon(Icons.Default.Add, contentDescription = null)
+                            Text("Add availability")
+                        }
                     }
-                    OutlinedButton(onClick = {
-                        editingLeaveDraft = null
-                        leaveError = ""
-                        leaveStart = selectedDate
-                        leaveEnd = selectedDate
-                        leaveAllDay = true
-                        leaveStartTime = "09:00"
-                        leaveEndTime = "17:00"
-                        leaveReason = ""
-                        leaveNotes = ""
-                        leaveHandoff = ""
-                        affectedCommitmentIds = emptySet()
-                        leaveDialogOpen = true
-                    }, modifier = Modifier.weight(1f)) {
-                        androidx.compose.material3.Icon(Icons.Default.EventBusy, contentDescription = null)
-                        Text("Request leave")
+                    if (visibleLeaveRequests.isNotEmpty()) {
+                        OutlinedButton(onClick = {
+                            editingLeaveDraft = null
+                            leaveError = ""
+                            leaveStart = selectedDate
+                            leaveEnd = selectedDate
+                            leaveAllDay = true
+                            leaveStartTime = "09:00"
+                            leaveEndTime = "17:00"
+                            leaveReason = ""
+                            leaveNotes = ""
+                            leaveHandoff = ""
+                            affectedCommitmentIds = emptySet()
+                            leaveDialogOpen = true
+                        }, modifier = Modifier.weight(1f)) {
+                            androidx.compose.material3.Icon(Icons.Default.EventBusy, contentDescription = null)
+                            Text("Request leave")
+                        }
                     }
                 }
             }
@@ -1122,11 +1126,29 @@ fun MyAvailabilityScreen(
                     )
                     if (loading && !showingCachedAvailability) {
                         UnityHubLoadingState(label = "Loading daily availability")
-                    } else if (selectedBlocks.isEmpty()) {
+                    } else if (selectedBlocks.isEmpty() && error.isBlank()) {
                         UnityHubEmptyState(
-                            title = "Nothing scheduled",
-                            description = "No availability blocks are visible for this date.",
-                            centered = false
+                            title = "No availability for this date",
+                            description = if (canRespond) {
+                                "Add a busy or unavailable block so your team can plan around your schedule."
+                            } else {
+                                "No availability blocks are visible for this date."
+                            },
+                            actionLabel = if (canRespond) "Add availability" else null,
+                            centered = false,
+                            onAction = if (canRespond) {
+                                {
+                                    editingBlock = null
+                                    blockTitle = ""
+                                    blockStatus = "busy"
+                                    blockStart = "09:00"
+                                    blockEnd = "17:00"
+                                    blockAllDay = false
+                                    blockVisibility = "leaders"
+                                    blockRepeatWeekly = false
+                                    availabilityDialogOpen = true
+                                }
+                            } else null
                         )
                     } else {
                         selectedBlocks.forEach { block ->
@@ -1203,19 +1225,45 @@ fun MyAvailabilityScreen(
                             )
                         }
                     }
-                    if (showingCachedAvailability || visibleLeaveRequests.isEmpty()) {
+                    if (showingCachedAvailability || (visibleLeaveRequests.isEmpty() && error.isBlank())) {
                         UnityHubEmptyState(
                             title = when {
                                 showingCachedAvailability -> "Leave requests unavailable offline"
-                                leaveRequests.isEmpty() -> "No leave requests"
+                                leaveRequests.isEmpty() -> "No leave requests yet"
                                 else -> "No requests in this view"
                             },
                             description = when {
                                 showingCachedAvailability -> "Leave requests are not stored in the offline availability copy. Connect to load them."
-                                leaveRequests.isEmpty() -> "Submitted leave requests and their review status will appear here."
+                                leaveRequests.isEmpty() && canRespond -> "Create a leave request and include the commitments your team may need to cover."
+                                leaveRequests.isEmpty() -> "Your submitted leave requests and their review status will appear here."
                                 else -> "Choose another view to see the rest of your request history."
                             },
-                            centered = false
+                            actionLabel = when {
+                                showingCachedAvailability -> null
+                                leaveRequests.isEmpty() && canRespond -> "Request leave"
+                                leaveRequests.isNotEmpty() -> "View all requests"
+                                else -> null
+                            },
+                            centered = false,
+                            onAction = when {
+                                showingCachedAvailability -> null
+                                leaveRequests.isEmpty() && canRespond -> ({
+                                    editingLeaveDraft = null
+                                    leaveError = ""
+                                    leaveStart = selectedDate
+                                    leaveEnd = selectedDate
+                                    leaveAllDay = true
+                                    leaveStartTime = "09:00"
+                                    leaveEndTime = "17:00"
+                                    leaveReason = ""
+                                    leaveNotes = ""
+                                    leaveHandoff = ""
+                                    affectedCommitmentIds = emptySet()
+                                    leaveDialogOpen = true
+                                })
+                                leaveRequests.isNotEmpty() -> ({ leaveHistoryFilter = "all" })
+                                else -> null
+                            }
                         )
                     } else {
                         visibleLeaveRequests.forEach { request ->

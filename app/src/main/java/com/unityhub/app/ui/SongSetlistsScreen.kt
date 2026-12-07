@@ -9,12 +9,16 @@ import com.unityhub.app.ui.components.UnityHubLabeledTextField
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
-import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubSetlistSkeleton
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import com.unityhub.app.ui.components.UnityHubBookmarkIconButton
+import com.unityhub.app.ui.components.UnityHubUndoRedoBar
+import com.unityhub.app.ui.UndoRedoController
+import com.unityhub.app.ui.UndoRedoMutation
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -137,6 +141,7 @@ fun SongSetlistsScreen(
     var setlistFilter by rememberSaveable(organizationId) { mutableStateOf(SongSetlistFilter.ALL) }
     var setlistSort by rememberSaveable(organizationId) { mutableStateOf(SongSetlistSort.RECENTLY_UPDATED) }
     var setlistSortMenuExpanded by remember { mutableStateOf(false) }
+    var setlistFiltersExpanded by rememberSaveable(organizationId) { mutableStateOf(false) }
     LaunchedEffect(setlists.map { it.id to it.artworkPath }) {
         val urls = mutableMapOf<String, String>()
         setlists.forEach { setlist ->
@@ -152,6 +157,7 @@ fun SongSetlistsScreen(
         mutableStateOf<Map<String, List<SongSetlistItemDto>>>(emptyMap())
     }
     var selectedSetlist by remember { mutableStateOf<SongSetlistDto?>(null) }
+    val undoRedo = remember(organizationId, userId, selectedSetlist?.id) { UndoRedoController() }
     var selectedItems by remember { mutableStateOf<List<SongSetlistItemDto>>(emptyList()) }
     var draggedItemId by remember { mutableStateOf<String?>(null) }
     var notesEditingItem by remember { mutableStateOf<SongSetlistItemDto?>(null) }
@@ -263,13 +269,17 @@ fun SongSetlistsScreen(
     fun performAction(
         action: suspend () -> Unit,
         selectIdAfter: String? = selectedSetlist?.id,
-        useUpdatedSelection: Boolean = false
+        useUpdatedSelection: Boolean = false,
+        recentChange: UndoRedoMutation? = null
     ) {
+        if (saving || undoRedo.isBusy) return
         scope.launch {
+            if (saving || undoRedo.isBusy) return@launch
             saving = true
             errorMessage = ""
             try {
                 action()
+                recentChange?.let(undoRedo::record)
                 val refreshedSelection = if (useUpdatedSelection) selectedSetlist?.id else selectIdAfter
                 reloadData(selectedId = refreshedSelection)
             } catch (exception: CancellationException) {
@@ -384,7 +394,7 @@ fun SongSetlistsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (selectedSetlist == null && canManage) {
+            if (selectedSetlist == null && canManage && setlists.isNotEmpty()) {
                 Button(onClick = ::openCreateDialog, enabled = !saving) {
                     Icon(Icons.Default.PlaylistAdd, contentDescription = null)
                     Text("New")
@@ -400,14 +410,12 @@ fun SongSetlistsScreen(
             )
         }
 
-        if (loading) {
-            UnityHubLoadingState(
-                label = "Loading setlists",
-                modifier = Modifier.fillMaxSize(),
-                centered = true
+        if (loading && setlists.isEmpty()) {
+            UnityHubSetlistSkeleton(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
             )
         } else if (selectedSetlist == null) {
-            if (setlists.isEmpty()) {
+            if (setlists.isEmpty() && errorMessage.isBlank()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
@@ -416,16 +424,38 @@ fun SongSetlistsScreen(
                     item {
                         UnityHubEmptyState(
                             title = "No setlists yet",
-                            description = if (canManage) {
+                            description = if (canManage && songs.isEmpty()) {
+                                "Add songs to your team library first, then organize them into reusable setlists."
+                            } else if (canManage) {
                                 "Create a setlist and choose at least two songs from your team library."
                             } else {
                                 "Your team’s saved song collections will appear here."
                             },
-                            actionLabel = if (canManage) "Create setlist" else null,
-                            onAction = if (canManage) ::openCreateDialog else null
+                            actionLabel = when {
+                                canManage && songs.isEmpty() -> "Add song"
+                                canManage -> "Create setlist"
+                                else -> null
+                            },
+                            onAction = when {
+                                canManage && songs.isEmpty() -> onBackToSongs
+                                canManage -> ::openCreateDialog
+                                else -> null
+                            }
                         )
                     }
                 }
+            } else if (setlists.isEmpty()) {
+                UnityHubEmptyState(
+                    title = "Setlists could not be loaded",
+                    description = errorMessage,
+                    actionLabel = "Retry",
+                    centered = false,
+                    onAction = {
+                        scope.launch {
+                            reloadData(selectedId = null, showLoader = true)
+                        }
+                    }
+                )
             } else {
                 LazyColumn(
                     flingBehavior = unityHubSmoothFlingBehavior(),
@@ -445,71 +475,83 @@ fun SongSetlistsScreen(
                     item(key = "setlist-filters") {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.ALL,
-                                    onClick = { setlistFilter = SongSetlistFilter.ALL },
-                                    label = { Text("All") }
-                                )
-                                FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.BOOKMARKED,
-                                    onClick = { setlistFilter = SongSetlistFilter.BOOKMARKED },
-                                    label = { Text("Bookmarked") }
-                                )
-                                FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.FIVE_OR_MORE_SONGS,
-                                    onClick = { setlistFilter = SongSetlistFilter.FIVE_OR_MORE_SONGS },
-                                    label = { Text("5+ songs") }
-                                )
-                                FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.TEN_OR_MORE_SONGS,
-                                    onClick = { setlistFilter = SongSetlistFilter.TEN_OR_MORE_SONGS },
-                                    label = { Text("10+ songs") }
-                                )
-                            }
-                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.End
                             ) {
-                                Spacer(Modifier.weight(1f))
-                                Box {
-                                    TextButton(onClick = { setlistSortMenuExpanded = true }) {
-                                        Icon(Icons.Default.Sort, contentDescription = null)
-                                        Text(
-                                            when (setlistSort) {
-                                                SongSetlistSort.RECENTLY_UPDATED -> "Recently updated"
-                                                SongSetlistSort.NAME -> "Name A–Z"
-                                                SongSetlistSort.MOST_SONGS -> "Most songs"
-                                            }
+                                TextButton(onClick = { setlistFiltersExpanded = !setlistFiltersExpanded }) {
+                                    Text(if (setlistFiltersExpanded) "Hide filters" else "Filters")
+                                }
+                            }
+                            AnimatedVisibility(visible = setlistFiltersExpanded) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FilterChip(
+                                            selected = setlistFilter == SongSetlistFilter.ALL,
+                                            onClick = { setlistFilter = SongSetlistFilter.ALL },
+                                            label = { Text("All") }
+                                        )
+                                        FilterChip(
+                                            selected = setlistFilter == SongSetlistFilter.BOOKMARKED,
+                                            onClick = { setlistFilter = SongSetlistFilter.BOOKMARKED },
+                                            label = { Text("Bookmarked") }
+                                        )
+                                        FilterChip(
+                                            selected = setlistFilter == SongSetlistFilter.FIVE_OR_MORE_SONGS,
+                                            onClick = { setlistFilter = SongSetlistFilter.FIVE_OR_MORE_SONGS },
+                                            label = { Text("5+ songs") }
+                                        )
+                                        FilterChip(
+                                            selected = setlistFilter == SongSetlistFilter.TEN_OR_MORE_SONGS,
+                                            onClick = { setlistFilter = SongSetlistFilter.TEN_OR_MORE_SONGS },
+                                            label = { Text("10+ songs") }
                                         )
                                     }
-                                    DropdownMenu(
-                                        expanded = setlistSortMenuExpanded,
-                                        onDismissRequest = { setlistSortMenuExpanded = false }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Recently updated") },
-                                            onClick = {
-                                                setlistSort = SongSetlistSort.RECENTLY_UPDATED
-                                                setlistSortMenuExpanded = false
+                                        Spacer(Modifier.weight(1f))
+                                        Box {
+                                            TextButton(onClick = { setlistSortMenuExpanded = true }) {
+                                                Icon(Icons.Default.Sort, contentDescription = null)
+                                                Text(
+                                                    when (setlistSort) {
+                                                        SongSetlistSort.RECENTLY_UPDATED -> "Recently updated"
+                                                        SongSetlistSort.NAME -> "Name A–Z"
+                                                        SongSetlistSort.MOST_SONGS -> "Most songs"
+                                                    }
+                                                )
                                             }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Name A–Z") },
-                                            onClick = {
-                                                setlistSort = SongSetlistSort.NAME
-                                                setlistSortMenuExpanded = false
+                                            DropdownMenu(
+                                                expanded = setlistSortMenuExpanded,
+                                                onDismissRequest = { setlistSortMenuExpanded = false }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Recently updated") },
+                                                    onClick = {
+                                                        setlistSort = SongSetlistSort.RECENTLY_UPDATED
+                                                        setlistSortMenuExpanded = false
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Name A–Z") },
+                                                    onClick = {
+                                                        setlistSort = SongSetlistSort.NAME
+                                                        setlistSortMenuExpanded = false
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Most songs") },
+                                                    onClick = {
+                                                        setlistSort = SongSetlistSort.MOST_SONGS
+                                                        setlistSortMenuExpanded = false
+                                                    }
+                                                )
                                             }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Most songs") },
-                                            onClick = {
-                                                setlistSort = SongSetlistSort.MOST_SONGS
-                                                setlistSortMenuExpanded = false
-                                            }
-                                        )
+                                        }
                                     }
                                 }
                             }
@@ -530,10 +572,15 @@ fun SongSetlistsScreen(
                     }
                     if (visibleSetlists.isEmpty()) {
                         item(key = "setlist-no-results") {
-                            Text(
-                                "No setlists match these filters. Try another filter or clear your search.",
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            UnityHubEmptyState(
+                                title = "No matching setlists",
+                                description = "Clear the search and filters to return to your saved setlists.",
+                                actionLabel = "Clear filters",
+                                centered = false,
+                                onAction = {
+                                    setlistSearch = ""
+                                    setlistFilter = SongSetlistFilter.ALL
+                                }
                             )
                         }
                     }
@@ -733,11 +780,34 @@ fun SongSetlistsScreen(
                 )
             }
 
+            if (canManage && (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank())) {
+                UnityHubUndoRedoBar(
+                    controller = undoRedo,
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+            }
+
             if (selectedItems.isEmpty()) {
                 UnityHubEmptyState(
                     title = "This setlist is empty",
-                    description = if (canManage) "Add songs from your team library to build this setlist." else "Songs added to this setlist will appear here.",
-                    centered = false
+                    description = if (canManage && songs.isEmpty()) {
+                        "Add songs to your team library before building this setlist."
+                    } else if (canManage) {
+                        "Choose songs from your library to build this setlist."
+                    } else {
+                        "Songs added to this setlist will appear here."
+                    },
+                    actionLabel = when {
+                        canManage && songs.isEmpty() -> "Add song"
+                        canManage -> "Add songs"
+                        else -> null
+                    },
+                    centered = false,
+                    onAction = when {
+                        canManage && songs.isEmpty() -> onBackToSongs
+                        canManage -> ({ openAddSongsDialog() })
+                        else -> null
+                    }
                 )
             } else {
                 LazyColumn(
@@ -827,20 +897,42 @@ fun SongSetlistsScreen(
                                                 onDragEnd = {
                                                     draggedItemId = null
                                                     if (dragOrder.map { it.id } != originalOrder) {
-                                                        performAction({
-                                                            try {
-                                                                repository.reorderItems(
-                                                                    currentSetlist.id,
-                                                                    organizationId,
-                                                                    dragOrder.map { it.id }
-                                                                )
-                                                            } catch (failure: Exception) {
-                                                                // The UI reorders optimistically while dragging. Restore the
-                                                                // server-confirmed order if persistence fails.
-                                                                selectedItems = originalItems
-                                                                throw failure
-                                                            }
-                                                        })
+                                                        val beforeOrder = originalItems.map { it.id }
+                                                        val afterOrder = dragOrder.map { it.id }
+                                                        val setlistId = currentSetlist.id
+                                                        performAction(
+                                                            action = {
+                                                                try {
+                                                                    repository.reorderItems(
+                                                                        setlistId,
+                                                                        organizationId,
+                                                                        afterOrder,
+                                                                        expectedCurrentOrder = beforeOrder
+                                                                    )
+                                                                } catch (failure: Exception) {
+                                                                    // Restore the server-confirmed order if persistence fails.
+                                                                    selectedItems = originalItems
+                                                                    throw failure
+                                                                }
+                                                            },
+                                                            recentChange = UndoRedoMutation(
+                                                                label = "Song order in ${currentSetlist.name}",
+                                                                undo = {
+                                                                    repository.reorderItems(
+                                                                        setlistId, organizationId, beforeOrder,
+                                                                        expectedCurrentOrder = afterOrder
+                                                                    )
+                                                                    reloadData(selectedId = setlistId)
+                                                                },
+                                                                redo = {
+                                                                    repository.reorderItems(
+                                                                        setlistId, organizationId, afterOrder,
+                                                                        expectedCurrentOrder = beforeOrder
+                                                                    )
+                                                                    reloadData(selectedId = setlistId)
+                                                                }
+                                                            )
+                                                        )
                                                     }
                                                 },
                                                 onDragCancel = {
@@ -913,9 +1005,24 @@ fun SongSetlistsScreen(
                                     }
                                     IconButton(
                                         onClick = {
-                                            performAction({
-                                                repository.removeItem(item.id, currentSetlist.id, organizationId)
-                                            })
+                                            val setlistId = currentSetlist.id
+                                            val change = UndoRedoMutation(
+                                                label = "Removed ${item.title}",
+                                                undo = {
+                                                    repository.restoreItem(item)
+                                                    reloadData(selectedId = setlistId)
+                                                },
+                                                redo = {
+                                                    repository.removeItemIfUnchanged(item)
+                                                    reloadData(selectedId = setlistId)
+                                                }
+                                            )
+                                            performAction(
+                                                action = {
+                                                    repository.removeItemIfUnchanged(item)
+                                                },
+                                                recentChange = change
+                                            )
                                         },
                                         enabled = !saving && SongSetlistRules.canRemoveSong(selectedItems.size),
                                         modifier = Modifier.size(38.dp)
@@ -955,17 +1062,43 @@ fun SongSetlistsScreen(
             onDismiss = { if (!saving) notesEditingItem = null },
             onSave = { updatedNotes ->
                 scope.launch {
+                    if (saving || undoRedo.isBusy) return@launch
                     saving = true
                     errorMessage = ""
                     try {
                         val currentSetlistId = selectedSetlist?.id
                             ?: error("The selected setlist is no longer available.")
-                        repository.updateItemNotes(
+                        repository.updateItemNotesIfUnchanged(
                             itemId = itemToEdit.id,
                             setlistId = currentSetlistId,
                             organizationId = organizationId,
+                            expectedNotes = itemToEdit.notes,
                             notes = updatedNotes
                         )
+                        if (itemToEdit.notes != updatedNotes) {
+                            val previousNotes = itemToEdit.notes
+                            undoRedo.record(
+                                UndoRedoMutation(
+                                    label = "Arrangement notes for ${itemToEdit.title}",
+                                    undo = {
+                                        repository.updateItemNotesIfUnchanged(
+                                            itemToEdit.id, currentSetlistId, organizationId,
+                                            expectedNotes = updatedNotes,
+                                            notes = previousNotes
+                                        )
+                                        reloadData(selectedId = currentSetlistId)
+                                    },
+                                    redo = {
+                                        repository.updateItemNotesIfUnchanged(
+                                            itemToEdit.id, currentSetlistId, organizationId,
+                                            expectedNotes = previousNotes,
+                                            notes = updatedNotes
+                                        )
+                                        reloadData(selectedId = currentSetlistId)
+                                    }
+                                )
+                            )
+                        }
                         notesEditingItem = null
                         reloadData(selectedId = currentSetlistId)
                     } catch (exception: CancellationException) {
@@ -1394,10 +1527,12 @@ private fun SongSetlistSongPickerDialog(
                     fontWeight = FontWeight.SemiBold
                 )
                 if (filteredSongs.isEmpty()) {
-                    Text(
-                        "No matching songs in your library.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
+                    UnityHubEmptyState(
+                        title = "No matching songs",
+                        description = "Clear the search to browse your full song library.",
+                        actionLabel = "Clear search",
+                        centered = false,
+                        onAction = { onSearchChange("") }
                     )
                 }
                 if (errorMessage.isNotBlank()) {

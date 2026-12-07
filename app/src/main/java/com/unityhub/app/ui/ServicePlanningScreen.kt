@@ -5,6 +5,7 @@ import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
+import com.unityhub.app.ui.components.UnityHubServicePlanningSkeleton
 import com.unityhub.app.ui.components.UnityHubLoadingState
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
@@ -14,10 +15,14 @@ import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubLabeledTextField
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubUndoRedoBar
+import com.unityhub.app.ui.UndoRedoController
+import com.unityhub.app.ui.UndoRedoMutation
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -172,6 +177,7 @@ fun ServicePlanningScreen(
     var serviceStatusFilter by rememberSaveable(organizationId) {
         mutableStateOf(ServicePlanStatusFilter.ALL)
     }
+    var advancedServiceFiltersExpanded by rememberSaveable(organizationId) { mutableStateOf(false) }
     var serviceSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     val filteredPlans = remember(plans, serviceStatusFilter, serviceSearch) {
         ServicePlanFilterRules.filter(plans, serviceStatusFilter, serviceSearch)
@@ -546,7 +552,7 @@ fun ServicePlanningScreen(
                             enabled = !saving,
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text("Templates") }
-                        if (canManage) {
+                        if (canManage && plans.isNotEmpty()) {
                             Button(
                                 onClick = {
                                     editingPlan = null
@@ -627,21 +633,27 @@ fun ServicePlanningScreen(
             }
         }
 
-        if (loading) {
+        if (loading && plans.isEmpty()) {
             item {
-                UnityHubLoadingState(
-                    label = "Loading services",
-                    modifier = Modifier.padding(vertical = 20.dp),
-                    centered = true
+                UnityHubServicePlanningSkeleton(
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         } else if (plans.isEmpty() && error.isBlank()) {
             item {
                 UnityHubEmptyState(
                     title = "No services planned",
-                    description = if (canManage) "Create a service to get started."
+                    description = if (canManage) "Create your first service to start planning its songs, assignments and schedule."
                     else "A team leader can create a service plan.",
-                    centered = false
+                    actionLabel = if (canManage) "Create service" else null,
+                    centered = false,
+                    onAction = if (canManage) {
+                        {
+                            editingPlan = null
+                            error = ""
+                            editorOpen = true
+                        }
+                    } else null
                 )
             }
         } else if (plans.isEmpty()) {
@@ -664,16 +676,36 @@ fun ServicePlanningScreen(
                 )
             }
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ServicePlanStatusFilter.values().forEach { filter ->
-                        UnityHubFilterChip(
-                            selected = serviceStatusFilter == filter,
-                            onClick = { serviceStatusFilter = filter },
-                            label = filter.label
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { advancedServiceFiltersExpanded = !advancedServiceFiltersExpanded }) {
+                            Text(
+                                when {
+                                    advancedServiceFiltersExpanded -> "Hide filters"
+                                    serviceStatusFilter != ServicePlanStatusFilter.ALL -> "Filters · ${serviceStatusFilter.label}"
+                                    else -> "Filters"
+                                }
+                            )
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = advancedServiceFiltersExpanded
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ServicePlanStatusFilter.values().forEach { filter ->
+                                UnityHubFilterChip(
+                                    selected = serviceStatusFilter == filter,
+                                    onClick = { serviceStatusFilter = filter },
+                                    label = filter.label
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -842,6 +874,7 @@ private fun ServicePlanDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
+    val undoRedo = remember(organizationId, currentUserId, plan.id) { UndoRedoController() }
     val templateRepository = remember { ServiceTemplateRepository(SupabaseClientProvider.client) }
     val songSetlistRepository = remember { SongSetlistRepository(SupabaseClientProvider.client) }
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
@@ -1001,12 +1034,18 @@ private fun ServicePlanDetailScreen(
         }
     }
 
-    fun runAction(action: suspend () -> Unit) {
+    fun runAction(
+        recentChange: UndoRedoMutation? = null,
+        action: suspend () -> Unit
+    ) {
+        if (saving || undoRedo.isBusy) return
         scope.launch {
+            if (saving || undoRedo.isBusy) return@launch
             saving = true
             error = ""
             try {
                 action()
+                recentChange?.let(undoRedo::record)
                 reload()
             } catch (exception: Exception) {
                 error = exception.message ?: "The change could not be saved."
@@ -1081,15 +1120,38 @@ private fun ServicePlanDetailScreen(
             errorMessage = error,
             onDismiss = { if (!saving) durationEditingItem = null },
             onSave = { duration ->
-                runAction {
-                    repository.updateItemDuration(
-                        itemId = itemToEdit.id,
-                        planId = plan.id,
-                        organizationId = organizationId,
-                        durationMinutes = duration
-                    )
-                    durationEditingItem = null
-                }
+                val previousDuration = itemToEdit.durationMinutes
+                runAction(
+                    action = {
+                        repository.updateItemDurationIfUnchanged(
+                            itemId = itemToEdit.id,
+                            planId = plan.id,
+                            organizationId = organizationId,
+                            expectedDurationMinutes = previousDuration,
+                            durationMinutes = duration
+                        )
+                        durationEditingItem = null
+                    },
+                    recentChange = if (previousDuration != duration) UndoRedoMutation(
+                        label = "Duration for ${itemToEdit.title}",
+                        undo = {
+                            repository.updateItemDurationIfUnchanged(
+                                itemToEdit.id, plan.id, organizationId,
+                                expectedDurationMinutes = duration,
+                                durationMinutes = previousDuration
+                            )
+                            reload()
+                        },
+                        redo = {
+                            repository.updateItemDurationIfUnchanged(
+                                itemToEdit.id, plan.id, organizationId,
+                                expectedDurationMinutes = previousDuration,
+                                durationMinutes = duration
+                            )
+                            reload()
+                        }
+                    ) else null
+                )
             }
         )
     }
@@ -1102,15 +1164,38 @@ private fun ServicePlanDetailScreen(
             errorMessage = error,
             onDismiss = { if (!saving) notesEditingItem = null },
             onSave = { notes ->
-                runAction {
-                    repository.updateItemNotes(
-                        itemId = itemToEdit.id,
-                        planId = plan.id,
-                        organizationId = organizationId,
-                        notes = notes
-                    )
-                    notesEditingItem = null
-                }
+                val previousNotes = itemToEdit.notes
+                runAction(
+                    action = {
+                        repository.updateItemNotesIfUnchanged(
+                            itemId = itemToEdit.id,
+                            planId = plan.id,
+                            organizationId = organizationId,
+                            expectedNotes = previousNotes,
+                            notes = notes
+                        )
+                        notesEditingItem = null
+                    },
+                    recentChange = if (previousNotes != notes) UndoRedoMutation(
+                        label = "Notes for ${itemToEdit.title}",
+                        undo = {
+                            repository.updateItemNotesIfUnchanged(
+                                itemToEdit.id, plan.id, organizationId,
+                                expectedNotes = notes,
+                                notes = previousNotes
+                            )
+                            reload()
+                        },
+                        redo = {
+                            repository.updateItemNotesIfUnchanged(
+                                itemToEdit.id, plan.id, organizationId,
+                                expectedNotes = previousNotes,
+                                notes = notes
+                            )
+                            reload()
+                        }
+                    ) else null
+                )
             }
         )
     }
@@ -1361,6 +1446,12 @@ private fun ServicePlanDetailScreen(
             }
         }
 
+        if (effectiveCanManage && currentStatus != "completed" && currentStatus != "cancelled" &&
+            (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank())
+        ) {
+            item { UnityHubUndoRedoBar(controller = undoRedo) }
+        }
+
         if (items.isNotEmpty()) {
             item {
                 ServiceRunSheetSummaryCard(
@@ -1441,13 +1532,85 @@ private fun ServicePlanDetailScreen(
                     canMoveUp = index > 0,
                     canMoveDown = index < items.lastIndex,
                     onMoveUp = {
-                        runAction { repository.moveItem(items, index, -1, plan.id, organizationId) }
+                        val beforeOrder = items.map { it.id }
+                        val afterOrder = beforeOrder.toMutableList().apply {
+                            add(index - 1, removeAt(index))
+                        }
+                        val change = UndoRedoMutation(
+                            label = "Moved ${serviceItem.title}",
+                            undo = {
+                                repository.reorderItems(
+                                    plan.id, organizationId, beforeOrder,
+                                    expectedCurrentOrder = afterOrder
+                                )
+                                reload()
+                            },
+                            redo = {
+                                repository.reorderItems(
+                                    plan.id, organizationId, afterOrder,
+                                    expectedCurrentOrder = beforeOrder
+                                )
+                                reload()
+                            }
+                        )
+                        runAction(
+                            action = {
+                                repository.reorderItems(
+                                    plan.id, organizationId, afterOrder,
+                                    expectedCurrentOrder = beforeOrder
+                                )
+                            },
+                            recentChange = change
+                        )
                     },
                     onMoveDown = {
-                        runAction { repository.moveItem(items, index, 1, plan.id, organizationId) }
+                        val beforeOrder = items.map { it.id }
+                        val afterOrder = beforeOrder.toMutableList().apply {
+                            add(index + 1, removeAt(index))
+                        }
+                        val change = UndoRedoMutation(
+                            label = "Moved ${serviceItem.title}",
+                            undo = {
+                                repository.reorderItems(
+                                    plan.id, organizationId, beforeOrder,
+                                    expectedCurrentOrder = afterOrder
+                                )
+                                reload()
+                            },
+                            redo = {
+                                repository.reorderItems(
+                                    plan.id, organizationId, afterOrder,
+                                    expectedCurrentOrder = beforeOrder
+                                )
+                                reload()
+                            }
+                        )
+                        runAction(
+                            action = {
+                                repository.reorderItems(
+                                    plan.id, organizationId, afterOrder,
+                                    expectedCurrentOrder = beforeOrder
+                                )
+                            },
+                            recentChange = change
+                        )
                     },
                     onRemove = {
-                        runAction { repository.removeItem(serviceItem.id, plan.id, organizationId) }
+                        val change = UndoRedoMutation(
+                            label = "Removed ${serviceItem.title}",
+                            undo = {
+                                repository.restoreItem(serviceItem)
+                                reload()
+                            },
+                            redo = {
+                                repository.removeItemIfUnchanged(serviceItem)
+                                reload()
+                            }
+                        )
+                        runAction(
+                            action = { repository.removeItemIfUnchanged(serviceItem) },
+                            recentChange = change
+                        )
                     },
                     onEditDuration = { durationEditingItem = serviceItem },
                     onEditNotes = { notesEditingItem = serviceItem }

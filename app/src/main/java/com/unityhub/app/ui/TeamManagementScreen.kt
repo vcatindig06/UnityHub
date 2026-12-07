@@ -710,7 +710,7 @@ fun TeamManagementScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (canManagePositions) {
+                    if (canManagePositions && positions.isNotEmpty()) {
                         Button(onClick = { addPositionOpen = true }, enabled = !saving) {
                             Icon(Icons.Default.Add, contentDescription = null)
                             Text("Add")
@@ -724,11 +724,13 @@ fun TeamManagementScreen(
                     UnityHubEmptyState(
                         title = "No ministry positions yet",
                         description = if (canManagePositions) {
-                            "Add positions such as vocals, guitar, keys, drums or media to organize your team."
+                            "Create the roles your team serves in, such as vocals, guitar, keys, drums or media."
                         } else {
                             "Ministry positions will appear here when an administrator creates them."
                         },
-                        centered = false
+                        actionLabel = if (canManagePositions) "Add ministry position" else null,
+                        centered = false,
+                        onAction = if (canManagePositions) ({ addPositionOpen = true }) else null
                     )
                 }
             } else {

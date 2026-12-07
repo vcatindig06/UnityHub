@@ -4,6 +4,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.util.UUID
 
 @Serializable
 data class ServicePlanDto(
@@ -54,7 +55,8 @@ internal data class NewServicePlanItem(
     @SerialName("chordpro_snapshot") val chordproSnapshot: String,
     @SerialName("item_order") val itemOrder: Int,
     @SerialName("duration_minutes") val durationMinutes: Int?,
-    val notes: String
+    val notes: String,
+    val id: String = UUID.randomUUID().toString()
 )
 
 class ServicePlanRepository(private val client: SupabaseClient) {
@@ -355,6 +357,21 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         )
     }
 
+    suspend fun updateItemNotesIfUnchanged(
+        itemId: String,
+        planId: String,
+        organizationId: String,
+        expectedNotes: String,
+        notes: String
+    ) {
+        val current = loadPlanItems(planId, organizationId).firstOrNull { it.id == itemId }
+            ?: error("This run-sheet item is no longer available.")
+        check(current.notes == expectedNotes) {
+            "These arrangement notes changed elsewhere. Refresh before applying this edit."
+        }
+        updateItemNotes(itemId, planId, organizationId, notes)
+    }
+
     suspend fun updateItemDuration(
         itemId: String,
         planId: String,
@@ -368,10 +385,128 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         )
     }
 
+    suspend fun updateItemDurationIfUnchanged(
+        itemId: String,
+        planId: String,
+        organizationId: String,
+        expectedDurationMinutes: Int?,
+        durationMinutes: Int?
+    ) {
+        val current = loadPlanItems(planId, organizationId).firstOrNull { it.id == itemId }
+            ?: error("This run-sheet item is no longer available.")
+        check(current.durationMinutes == expectedDurationMinutes) {
+            "This item duration changed elsewhere. Refresh before applying this edit."
+        }
+        updateItemDuration(itemId, planId, organizationId, durationMinutes)
+    }
+
     suspend fun removeItem(itemId: String, planId: String, organizationId: String) {
         mutationCoordinator.removeItem(
             ServicePlanItemMutationIdentity(itemId, planId, organizationId)
         )
+    }
+
+    suspend fun removeItemIfUnchanged(item: ServicePlanItemDto) {
+        val current = loadPlanItems(item.servicePlanId, item.organizationId)
+            .firstOrNull { it.id == item.id }
+            ?: error("This run-sheet item is no longer available.")
+        check(
+            current.title == item.title &&
+                current.itemType == item.itemType &&
+                current.songId == item.songId &&
+                current.chordproSnapshot == item.chordproSnapshot &&
+                current.itemOrder == item.itemOrder &&
+                current.durationMinutes == item.durationMinutes &&
+                current.notes == item.notes
+        ) {
+            "This run-sheet item changed elsewhere. Refresh before removing or restoring it."
+        }
+        removeItem(item.id, item.servicePlanId, item.organizationId)
+    }
+
+    /**
+     * Restore a previously removed run-sheet item using its original ID and
+     * position. The item's data is revalidated by the existing mutation layer.
+     */
+    suspend fun restoreItem(item: ServicePlanItemDto) {
+        require(item.id.isNotBlank() && item.servicePlanId.isNotBlank() && item.organizationId.isNotBlank())
+        val loaded = loadPlanItems(item.servicePlanId, item.organizationId)
+        val currentWithoutRestoredRow = loaded.filterNot { it.id == item.id }
+        val targetIndex = item.itemOrder.coerceIn(0, currentWithoutRestoredRow.size)
+
+        // The insert may already be committed if the client lost its response.
+        // Reuse that row on retry instead of creating a duplicate item.
+        if (loaded.none { it.id == item.id }) {
+            mutationCoordinator.insertItems(
+                organizationId = item.organizationId,
+                planId = item.servicePlanId,
+                items = listOf(
+                    NewServicePlanItem(
+                        organizationId = item.organizationId,
+                        servicePlanId = item.servicePlanId,
+                        songId = item.songId,
+                        title = item.title,
+                        itemType = item.itemType,
+                        chordproSnapshot = item.chordproSnapshot,
+                        itemOrder = loaded.size,
+                        durationMinutes = item.durationMinutes,
+                        notes = item.notes,
+                        id = item.id
+                    )
+                )
+            )
+        }
+        val desiredOrder = currentWithoutRestoredRow.map { it.id }.toMutableList().apply {
+            add(targetIndex, item.id)
+        }
+        reorderItems(item.servicePlanId, item.organizationId, desiredOrder)
+    }
+
+    /**
+     * Apply a complete order snapshot idempotently. Repeating after a partial
+     * response converges on the same target order instead of swapping twice.
+     */
+    suspend fun reorderItems(
+        planId: String,
+        organizationId: String,
+        orderedItemIds: List<String>,
+        expectedCurrentOrder: List<String>? = null
+    ) {
+        val current = loadPlanItems(planId, organizationId)
+        require(
+            orderedItemIds.size == current.size &&
+                orderedItemIds.toSet() == current.map { it.id }.toSet()
+        ) { "The service order changed. Refresh and try again." }
+        if (expectedCurrentOrder != null) {
+            check(current.map { it.id } == expectedCurrentOrder) {
+                "This service order was changed elsewhere. Refresh before undoing this change."
+            }
+        }
+        val currentById = current.associateBy { it.id }
+        orderedItemIds.forEachIndexed { index, id ->
+            val item = currentById[id] ?: return@forEachIndexed
+            if (item.itemOrder != index) {
+                mutationCoordinator.updateItemOrder(
+                    ServicePlanItemMutationIdentity(item.id, planId, organizationId),
+                    index
+                )
+            }
+        }
+    }
+
+    /** Swap two currently existing items; invoking the same pair again reverses the move. */
+    suspend fun swapItems(
+        firstItemId: String,
+        secondItemId: String,
+        planId: String,
+        organizationId: String
+    ) {
+        val current = loadPlanItems(planId, organizationId)
+        val first = current.firstOrNull { it.id == firstItemId }
+            ?: error("The first run-sheet item is no longer available.")
+        val second = current.firstOrNull { it.id == secondItemId }
+            ?: error("The second run-sheet item is no longer available.")
+        mutationCoordinator.moveItems(first, second, planId, organizationId)
     }
 
     suspend fun moveItem(
