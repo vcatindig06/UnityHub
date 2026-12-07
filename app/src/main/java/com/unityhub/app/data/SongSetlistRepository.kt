@@ -483,30 +483,33 @@ class SongSetlistRepository(private val client: SupabaseClient) {
      */
     suspend fun restoreItem(item: SongSetlistItemDto) {
         require(item.id.isNotBlank() && item.setlistId.isNotBlank() && item.organizationId.isNotBlank())
-        val current = loadItems(item.setlistId, item.organizationId)
-        require(current.none { it.id == item.id }) {
-            "This song is already present in the setlist. Refresh and try again."
-        }
-        val targetIndex = item.itemOrder.coerceIn(0, current.size)
-        insertItems(
-            organizationId = item.organizationId,
-            setlistId = item.setlistId,
-            items = listOf(
-                NewSongSetlistItem(
-                    organizationId = item.organizationId,
-                    setlistId = item.setlistId,
-                    songId = item.songId,
-                    title = item.title,
-                    artist = item.artist,
-                    keySignature = item.keySignature,
-                    chordproSnapshot = item.chordproSnapshot,
-                    itemOrder = current.size,
-                    notes = item.notes,
-                    id = item.id
+        val loaded = loadItems(item.setlistId, item.organizationId)
+        val currentWithoutRestoredRow = loaded.filterNot { it.id == item.id }
+        val targetIndex = item.itemOrder.coerceIn(0, currentWithoutRestoredRow.size)
+
+        // The insert may have succeeded even if the client lost its response.
+        // Reuse that row on retry instead of attempting a duplicate insert.
+        if (loaded.none { it.id == item.id }) {
+            insertItems(
+                organizationId = item.organizationId,
+                setlistId = item.setlistId,
+                items = listOf(
+                    NewSongSetlistItem(
+                        organizationId = item.organizationId,
+                        setlistId = item.setlistId,
+                        songId = item.songId,
+                        title = item.title,
+                        artist = item.artist,
+                        keySignature = item.keySignature,
+                        chordproSnapshot = item.chordproSnapshot,
+                        itemOrder = loaded.size,
+                        notes = item.notes,
+                        id = item.id
+                    )
                 )
             )
-        )
-        val restoredOrder = current.map { it.id }.toMutableList().apply {
+        }
+        val restoredOrder = currentWithoutRestoredRow.map { it.id }.toMutableList().apply {
             add(targetIndex, item.id)
         }
         reorderItems(item.setlistId, item.organizationId, restoredOrder)
