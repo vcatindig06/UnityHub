@@ -549,7 +549,7 @@ fun ServicePlanningScreen(
                             enabled = !saving,
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text("Templates") }
-                        if (canManage) {
+                        if (canManage && plans.isNotEmpty()) {
                             Button(
                                 onClick = {
                                     editingPlan = null
