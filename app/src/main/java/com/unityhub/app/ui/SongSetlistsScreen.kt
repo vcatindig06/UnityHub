@@ -542,10 +542,15 @@ fun SongSetlistsScreen(
                     }
                     if (visibleSetlists.isEmpty()) {
                         item(key = "setlist-no-results") {
-                            Text(
-                                "No setlists match these filters. Try another filter or clear your search.",
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            UnityHubEmptyState(
+                                title = "No matching setlists",
+                                description = "Clear the search and filters to return to your saved setlists.",
+                                actionLabel = "Clear filters",
+                                centered = false,
+                                onAction = {
+                                    setlistSearch = ""
+                                    setlistFilter = SongSetlistFilter.ALL
+                                }
                             )
                         }
                     }
@@ -748,8 +753,14 @@ fun SongSetlistsScreen(
             if (selectedItems.isEmpty()) {
                 UnityHubEmptyState(
                     title = "This setlist is empty",
-                    description = if (canManage) "Add songs from your team library to build this setlist." else "Songs added to this setlist will appear here.",
-                    centered = false
+                    description = if (canManage) {
+                        "Choose songs from your library to build this setlist."
+                    } else {
+                        "Songs added to this setlist will appear here."
+                    },
+                    actionLabel = if (canManage) "Add songs" else null,
+                    centered = false,
+                    onAction = if (canManage) ({ openAddSongsDialog() }) else null
                 )
             } else {
                 LazyColumn(
