@@ -132,7 +132,7 @@ fun MyChurchScreen(
     }
     val scope = rememberCoroutineScope()
     val canManage = role == "admin" || role == "worship_leader"
-    val undoRedo = remember(organizationId) { UndoRedoController() }
+    val undoRedo = remember(organizationId, userId) { UndoRedoController() }
     var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
     var schedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
     var announcements by remember(organizationId) { mutableStateOf<List<ChurchAnnouncementDto>>(emptyList()) }
@@ -1004,7 +1004,7 @@ fun MyChurchScreen(
                                 Icon(Icons.Default.Add, contentDescription = "Create announcement")
                             }
                         }
-                        if (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank()) {
+                        if (canManage && (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank())) {
                             UnityHubUndoRedoBar(controller = undoRedo)
                         }
                         val visibleAnnouncements = announcements.filter { announcement ->
