@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,6 +68,39 @@ class UndoRedoControllerTest {
         assertTrue(history.canUndo)
         assertFalse(history.canRedo)
         assertEquals("Network unavailable", history.errorMessage)
+    }
+
+    @Test
+    fun overlappingEditInvalidatesHistoryInsteadOfCreatingAnUnsafeStack() = runBlocking {
+        val undoStarted = CompletableDeferred<Unit>()
+        val finishUndo = CompletableDeferred<Unit>()
+        val history = UndoRedoController()
+        history.record(
+            UndoRedoMutation(
+                label = "First change",
+                undo = {
+                    undoStarted.complete(Unit)
+                    finishUndo.await()
+                },
+                redo = {}
+            )
+        )
+
+        val undoJob = launch { history.undo() }
+        undoStarted.await()
+        history.record(
+            UndoRedoMutation(
+                label = "Overlapping edit",
+                undo = {},
+                redo = {}
+            )
+        )
+        finishUndo.complete(Unit)
+        undoJob.join()
+
+        assertFalse(history.canUndo)
+        assertFalse(history.canRedo)
+        assertTrue(history.errorMessage.contains("history was reset"))
     }
 
     @Test
