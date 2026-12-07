@@ -14,6 +14,9 @@ import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import com.unityhub.app.ui.components.UnityHubBookmarkIconButton
+import com.unityhub.app.ui.components.UnityHubUndoRedoBar
+import com.unityhub.app.ui.UndoRedoController
+import com.unityhub.app.ui.UndoRedoMutation
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -154,6 +157,7 @@ fun SongSetlistsScreen(
         mutableStateOf<Map<String, List<SongSetlistItemDto>>>(emptyMap())
     }
     var selectedSetlist by remember { mutableStateOf<SongSetlistDto?>(null) }
+    val undoRedo = remember(organizationId, selectedSetlist?.id) { UndoRedoController() }
     var selectedItems by remember { mutableStateOf<List<SongSetlistItemDto>>(emptyList()) }
     var draggedItemId by remember { mutableStateOf<String?>(null) }
     var notesEditingItem by remember { mutableStateOf<SongSetlistItemDto?>(null) }
@@ -265,13 +269,15 @@ fun SongSetlistsScreen(
     fun performAction(
         action: suspend () -> Unit,
         selectIdAfter: String? = selectedSetlist?.id,
-        useUpdatedSelection: Boolean = false
+        useUpdatedSelection: Boolean = false,
+        recentChange: UndoRedoMutation? = null
     ) {
         scope.launch {
             saving = true
             errorMessage = ""
             try {
                 action()
+                recentChange?.let(undoRedo::record)
                 val refreshedSelection = if (useUpdatedSelection) selectedSetlist?.id else selectIdAfter
                 reloadData(selectedId = refreshedSelection)
             } catch (exception: CancellationException) {
@@ -772,6 +778,13 @@ fun SongSetlistsScreen(
                 )
             }
 
+            if (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank()) {
+                UnityHubUndoRedoBar(
+                    controller = undoRedo,
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+            }
+
             if (selectedItems.isEmpty()) {
                 UnityHubEmptyState(
                     title = "This setlist is empty",
@@ -882,20 +895,35 @@ fun SongSetlistsScreen(
                                                 onDragEnd = {
                                                     draggedItemId = null
                                                     if (dragOrder.map { it.id } != originalOrder) {
-                                                        performAction({
-                                                            try {
-                                                                repository.reorderItems(
-                                                                    currentSetlist.id,
-                                                                    organizationId,
-                                                                    dragOrder.map { it.id }
-                                                                )
-                                                            } catch (failure: Exception) {
-                                                                // The UI reorders optimistically while dragging. Restore the
-                                                                // server-confirmed order if persistence fails.
-                                                                selectedItems = originalItems
-                                                                throw failure
-                                                            }
-                                                        })
+                                                        val beforeOrder = originalItems.map { it.id }
+                                                        val afterOrder = dragOrder.map { it.id }
+                                                        val setlistId = currentSetlist.id
+                                                        performAction(
+                                                            action = {
+                                                                try {
+                                                                    repository.reorderItems(
+                                                                        setlistId,
+                                                                        organizationId,
+                                                                        afterOrder
+                                                                    )
+                                                                } catch (failure: Exception) {
+                                                                    // Restore the server-confirmed order if persistence fails.
+                                                                    selectedItems = originalItems
+                                                                    throw failure
+                                                                }
+                                                            },
+                                                            recentChange = UndoRedoMutation(
+                                                                label = "Song order in ${currentSetlist.name}",
+                                                                undo = {
+                                                                    repository.reorderItems(setlistId, organizationId, beforeOrder)
+                                                                    reloadData(selectedId = setlistId)
+                                                                },
+                                                                redo = {
+                                                                    repository.reorderItems(setlistId, organizationId, afterOrder)
+                                                                    reloadData(selectedId = setlistId)
+                                                                }
+                                                            )
+                                                        )
                                                     }
                                                 },
                                                 onDragCancel = {
@@ -968,9 +996,24 @@ fun SongSetlistsScreen(
                                     }
                                     IconButton(
                                         onClick = {
-                                            performAction({
-                                                repository.removeItem(item.id, currentSetlist.id, organizationId)
-                                            })
+                                            val setlistId = currentSetlist.id
+                                            val change = UndoRedoMutation(
+                                                label = "Removed ${item.title}",
+                                                undo = {
+                                                    repository.restoreItem(item)
+                                                    reloadData(selectedId = setlistId)
+                                                },
+                                                redo = {
+                                                    repository.removeItem(item.id, setlistId, organizationId)
+                                                    reloadData(selectedId = setlistId)
+                                                }
+                                            )
+                                            performAction(
+                                                action = {
+                                                    repository.removeItem(item.id, setlistId, organizationId)
+                                                },
+                                                recentChange = change
+                                            )
                                         },
                                         enabled = !saving && SongSetlistRules.canRemoveSong(selectedItems.size),
                                         modifier = Modifier.size(38.dp)
@@ -1021,6 +1064,26 @@ fun SongSetlistsScreen(
                             organizationId = organizationId,
                             notes = updatedNotes
                         )
+                        if (itemToEdit.notes != updatedNotes) {
+                            val previousNotes = itemToEdit.notes
+                            undoRedo.record(
+                                UndoRedoMutation(
+                                    label = "Arrangement notes for ${itemToEdit.title}",
+                                    undo = {
+                                        repository.updateItemNotes(
+                                            itemToEdit.id, currentSetlistId, organizationId, previousNotes
+                                        )
+                                        reloadData(selectedId = currentSetlistId)
+                                    },
+                                    redo = {
+                                        repository.updateItemNotes(
+                                            itemToEdit.id, currentSetlistId, organizationId, updatedNotes
+                                        )
+                                        reloadData(selectedId = currentSetlistId)
+                                    }
+                                )
+                            )
+                        }
                         notesEditingItem = null
                         reloadData(selectedId = currentSetlistId)
                     } catch (exception: CancellationException) {
@@ -1454,7 +1517,7 @@ private fun SongSetlistSongPickerDialog(
                         description = "Clear the search to browse your full song library.",
                         actionLabel = "Clear search",
                         centered = false,
-                        onAction = { pickerSearch = "" }
+                        onAction = { onSearchChange("") }
                     )
                 }
                 if (errorMessage.isNotBlank()) {
