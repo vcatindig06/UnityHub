@@ -355,12 +355,18 @@ class SongSetlistRepository(private val client: SupabaseClient) {
     suspend fun reorderItems(
         setlistId: String,
         organizationId: String,
-        orderedItemIds: List<String>
+        orderedItemIds: List<String>,
+        expectedCurrentOrder: List<String>? = null
     ) {
         require(setlistId.isNotBlank() && organizationId.isNotBlank())
         val current = loadItems(setlistId, organizationId)
         require(orderedItemIds.size == current.size && orderedItemIds.toSet() == current.map { it.id }.toSet()) {
             "The setlist order changed. Refresh and try again."
+        }
+        if (expectedCurrentOrder != null) {
+            check(current.map { it.id } == expectedCurrentOrder) {
+                "This setlist was reordered elsewhere. Refresh before undoing this change."
+            }
         }
         val byId = current.associateBy { it.id }
         orderedItemIds.forEachIndexed { index, id ->
