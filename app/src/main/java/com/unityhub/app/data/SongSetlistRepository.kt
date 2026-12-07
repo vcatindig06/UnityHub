@@ -69,7 +69,8 @@ private data class NewSongSetlistItem(
     @SerialName("key_signature") val keySignature: String,
     @SerialName("chordpro_snapshot") val chordproSnapshot: String,
     @SerialName("item_order") val itemOrder: Int,
-    val notes: String = ""
+    val notes: String = "",
+    val id: String = UUID.randomUUID().toString()
 )
 
 internal enum class SongSetlistFilter { ALL, BOOKMARKED, FIVE_OR_MORE_SONGS, TEN_OR_MORE_SONGS }
@@ -474,6 +475,41 @@ class SongSetlistRepository(private val client: SupabaseClient) {
                 eq("organization_id", organizationId)
             }
         }
+    }
+
+    /**
+     * Restores a previously removed setlist row with its original stable ID and
+     * position. This is used only by the current editor's undo history.
+     */
+    suspend fun restoreItem(item: SongSetlistItemDto) {
+        require(item.id.isNotBlank() && item.setlistId.isNotBlank() && item.organizationId.isNotBlank())
+        val current = loadItems(item.setlistId, item.organizationId)
+        require(current.none { it.id == item.id }) {
+            "This song is already present in the setlist. Refresh and try again."
+        }
+        val targetIndex = item.itemOrder.coerceIn(0, current.size)
+        insertItems(
+            organizationId = item.organizationId,
+            setlistId = item.setlistId,
+            items = listOf(
+                NewSongSetlistItem(
+                    organizationId = item.organizationId,
+                    setlistId = item.setlistId,
+                    songId = item.songId,
+                    title = item.title,
+                    artist = item.artist,
+                    keySignature = item.keySignature,
+                    chordproSnapshot = item.chordproSnapshot,
+                    itemOrder = current.size,
+                    notes = item.notes,
+                    id = item.id
+                )
+            )
+        )
+        val restoredOrder = current.map { it.id }.toMutableList().apply {
+            add(targetIndex, item.id)
+        }
+        reorderItems(item.setlistId, item.organizationId, restoredOrder)
     }
 
     private suspend fun insertItems(
