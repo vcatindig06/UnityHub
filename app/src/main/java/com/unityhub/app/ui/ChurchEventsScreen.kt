@@ -765,7 +765,7 @@ fun ChurchEventsScreen(
         }
         if (loading && !showingCachedEvents) {
             item { UnityHubLoadingState(label = "Loading events") }
-        } else if (displayEvents.isEmpty()) {
+        } else if (displayEvents.isEmpty() && error.isBlank()) {
             item {
                 UnityHubEmptyState(
                     title = if (events.isEmpty()) "No events yet" else "No matching events",
