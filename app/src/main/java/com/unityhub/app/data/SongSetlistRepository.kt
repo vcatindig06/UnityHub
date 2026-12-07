@@ -332,6 +332,39 @@ class SongSetlistRepository(private val client: SupabaseClient) {
         touchSetlist(setlistId, organizationId)
     }
 
+    suspend fun updateItemNotesIfUnchanged(
+        itemId: String,
+        setlistId: String,
+        organizationId: String,
+        expectedNotes: String,
+        notes: String
+    ) {
+        val current = loadItems(setlistId, organizationId).firstOrNull { it.id == itemId }
+            ?: error("This setlist song is no longer available.")
+        check(current.notes == expectedNotes) {
+            "These arrangement notes changed elsewhere. Refresh before applying this edit."
+        }
+        updateItemNotes(itemId, setlistId, organizationId, notes)
+    }
+
+    suspend fun removeItemIfUnchanged(item: SongSetlistItemDto) {
+        val current = loadItems(item.setlistId, item.organizationId)
+            .firstOrNull { it.id == item.id }
+            ?: error("This setlist song is no longer available.")
+        check(
+            current.title == item.title &&
+                current.artist == item.artist &&
+                current.songId == item.songId &&
+                current.keySignature == item.keySignature &&
+                current.chordproSnapshot == item.chordproSnapshot &&
+                current.itemOrder == item.itemOrder &&
+                current.notes == item.notes
+        ) {
+            "This setlist song changed elsewhere. Refresh before removing or restoring it."
+        }
+        removeItem(item.id, item.setlistId, item.organizationId)
+    }
+
     suspend fun removeItem(
         itemId: String,
         setlistId: String,
