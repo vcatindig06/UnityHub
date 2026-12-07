@@ -680,7 +680,7 @@ fun ServicePlanningScreen(
                         }
                     }
                     AnimatedVisibility(
-                        visible = advancedServiceFiltersExpanded || serviceStatusFilter != ServicePlanStatusFilter.ALL
+                        visible = advancedServiceFiltersExpanded
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
