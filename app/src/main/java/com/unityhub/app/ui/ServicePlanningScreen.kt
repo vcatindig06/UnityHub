@@ -1516,48 +1516,46 @@ private fun ServicePlanDetailScreen(
                     canMoveUp = index > 0,
                     canMoveDown = index < items.lastIndex,
                     onMoveUp = {
-                        val neighbor = items.getOrNull(index - 1)
-                        if (neighbor != null) {
-                            val firstId = serviceItem.id
-                            val secondId = neighbor.id
-                            val change = UndoRedoMutation(
-                                label = "Moved ${serviceItem.title}",
-                                undo = {
-                                    repository.swapItems(firstId, secondId, plan.id, organizationId)
-                                    reload()
-                                },
-                                redo = {
-                                    repository.swapItems(firstId, secondId, plan.id, organizationId)
-                                    reload()
-                                }
-                            )
-                            runAction(
-                                action = { repository.moveItem(items, index, -1, plan.id, organizationId) },
-                                recentChange = change
-                            )
+                        val beforeOrder = items.map { it.id }
+                        val afterOrder = beforeOrder.toMutableList().apply {
+                            add(index - 1, removeAt(index))
                         }
+                        val change = UndoRedoMutation(
+                            label = "Moved ${serviceItem.title}",
+                            undo = {
+                                repository.reorderItems(plan.id, organizationId, beforeOrder)
+                                reload()
+                            },
+                            redo = {
+                                repository.reorderItems(plan.id, organizationId, afterOrder)
+                                reload()
+                            }
+                        )
+                        runAction(
+                            action = { repository.reorderItems(plan.id, organizationId, afterOrder) },
+                            recentChange = change
+                        )
                     },
                     onMoveDown = {
-                        val neighbor = items.getOrNull(index + 1)
-                        if (neighbor != null) {
-                            val firstId = serviceItem.id
-                            val secondId = neighbor.id
-                            val change = UndoRedoMutation(
-                                label = "Order of worship",
-                                undo = {
-                                    repository.swapItems(firstId, secondId, plan.id, organizationId)
-                                    reload()
-                                },
-                                redo = {
-                                    repository.swapItems(firstId, secondId, plan.id, organizationId)
-                                    reload()
-                                }
-                            )
-                            runAction(
-                                action = { repository.moveItem(items, index, 1, plan.id, organizationId) },
-                                recentChange = change
-                            )
+                        val beforeOrder = items.map { it.id }
+                        val afterOrder = beforeOrder.toMutableList().apply {
+                            add(index + 1, removeAt(index))
                         }
+                        val change = UndoRedoMutation(
+                            label = "Moved ${serviceItem.title}",
+                            undo = {
+                                repository.reorderItems(plan.id, organizationId, beforeOrder)
+                                reload()
+                            },
+                            redo = {
+                                repository.reorderItems(plan.id, organizationId, afterOrder)
+                                reload()
+                            }
+                        )
+                        runAction(
+                            action = { repository.reorderItems(plan.id, organizationId, afterOrder) },
+                            recentChange = change
+                        )
                     },
                     onRemove = {
                         val change = UndoRedoMutation(
