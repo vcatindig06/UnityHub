@@ -1048,58 +1048,52 @@ private fun WorkspaceDashboard(
         communityOverlayReturn = false
         showTeamManagement = false
         showPersonalProfile = false
-        when {
-            !navigation.teamMessageId.isNullOrBlank() -> {
-                if (navigation.organizationId == organization.id &&
-                    !navigation.conversationId.isNullOrBlank()
-                ) {
-                    requestedServicePlanId = null
-                    serviceNavigationRequestId = null
-                    requestedRehearsalId = null
-                    rehearsalNavigationRequestId = null
-                    chatReturnDestination = "home"
-                    requestedChatConversationId = navigation.conversationId
-                    requestedChatMessageId = navigation.teamMessageId
-                    showTeamChat = true
-                } else {
-                    showNotifications = true
-                }
+        val target = WorkspaceDeepLinkRules.resolve(
+            currentOrganizationId = organization.id,
+            organizationId = navigation.organizationId,
+            notificationId = navigation.notificationId,
+            conversationId = navigation.conversationId,
+            teamMessageId = navigation.teamMessageId,
+            rehearsalId = navigation.rehearsalId,
+            servicePlanId = navigation.servicePlanId,
+            eventId = navigation.eventId,
+            announcementId = navigation.announcementId,
+            leaveRequestId = navigation.leaveRequestId
+        )
+        when (target.destination) {
+            WorkspaceDeepLinkDestination.CHAT_MESSAGE -> {
+                requestedServicePlanId = null
+                serviceNavigationRequestId = null
+                requestedRehearsalId = null
+                rehearsalNavigationRequestId = null
+                chatReturnDestination = "home"
+                requestedChatConversationId = target.targetId
+                requestedChatMessageId = target.secondaryId
+                showTeamChat = true
             }
-            !navigation.rehearsalId.isNullOrBlank() -> {
-                requestedRehearsalId = navigation.rehearsalId
-                rehearsalNavigationRequestId = navigation.notificationId ?: navigation.rehearsalId
+            WorkspaceDeepLinkDestination.REHEARSAL -> {
+                requestedRehearsalId = target.targetId
+                rehearsalNavigationRequestId = target.requestId
                 navigateToServices()
             }
-            !navigation.servicePlanId.isNullOrBlank() -> {
-                requestedServicePlanId = navigation.servicePlanId
-                serviceNavigationRequestId = navigation.notificationId ?: navigation.servicePlanId
+            WorkspaceDeepLinkDestination.SERVICE_PLAN -> {
+                requestedServicePlanId = target.targetId
+                serviceNavigationRequestId = target.requestId
                 navigateToServices()
             }
-            !navigation.eventId.isNullOrBlank() -> {
-                if (navigation.organizationId == organization.id) {
-                    requestedChurchEventId = navigation.eventId
-                    communityFeature = "events"
-                } else {
-                    showNotifications = true
-                }
+            WorkspaceDeepLinkDestination.CHURCH_EVENT -> {
+                requestedChurchEventId = target.targetId
+                communityFeature = "events"
             }
-            !navigation.announcementId.isNullOrBlank() -> {
-                if (navigation.organizationId == organization.id) {
-                    requestedChurchAnnouncementId = navigation.announcementId
-                    communityFeature = "church"
-                } else {
-                    showNotifications = true
-                }
+            WorkspaceDeepLinkDestination.CHURCH_ANNOUNCEMENT -> {
+                requestedChurchAnnouncementId = target.targetId
+                communityFeature = "church"
             }
-            !navigation.leaveRequestId.isNullOrBlank() -> {
-                if (navigation.organizationId == organization.id) {
-                    requestedLeaveRequestId = navigation.leaveRequestId
-                    communityFeature = "availability"
-                } else {
-                    showNotifications = true
-                }
+            WorkspaceDeepLinkDestination.LEAVE_REQUEST -> {
+                requestedLeaveRequestId = target.targetId
+                communityFeature = "availability"
             }
-            else -> showNotifications = true
+            WorkspaceDeepLinkDestination.NOTIFICATIONS -> showNotifications = true
         }
         onPushNavigationHandled()
     }
