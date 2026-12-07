@@ -416,13 +416,23 @@ fun SongSetlistsScreen(
                     item {
                         UnityHubEmptyState(
                             title = "No setlists yet",
-                            description = if (canManage) {
+                            description = if (canManage && songs.isEmpty()) {
+                                "Add songs to your team library first, then organize them into reusable setlists."
+                            } else if (canManage) {
                                 "Create a setlist and choose at least two songs from your team library."
                             } else {
                                 "Your team’s saved song collections will appear here."
                             },
-                            actionLabel = if (canManage) "Create setlist" else null,
-                            onAction = if (canManage) ::openCreateDialog else null
+                            actionLabel = when {
+                                canManage && songs.isEmpty() -> "Add song"
+                                canManage -> "Create setlist"
+                                else -> null
+                            },
+                            onAction = when {
+                                canManage && songs.isEmpty() -> onBackToSongs
+                                canManage -> ::openCreateDialog
+                                else -> null
+                            }
                         )
                     }
                 }
@@ -765,14 +775,24 @@ fun SongSetlistsScreen(
             if (selectedItems.isEmpty()) {
                 UnityHubEmptyState(
                     title = "This setlist is empty",
-                    description = if (canManage) {
+                    description = if (canManage && songs.isEmpty()) {
+                        "Add songs to your team library before building this setlist."
+                    } else if (canManage) {
                         "Choose songs from your library to build this setlist."
                     } else {
                         "Songs added to this setlist will appear here."
                     },
-                    actionLabel = if (canManage) "Add songs" else null,
+                    actionLabel = when {
+                        canManage && songs.isEmpty() -> "Add song"
+                        canManage -> "Add songs"
+                        else -> null
+                    },
                     centered = false,
-                    onAction = if (canManage) ({ openAddSongsDialog() }) else null
+                    onAction = when {
+                        canManage && songs.isEmpty() -> onBackToSongs
+                        canManage -> ({ openAddSongsDialog() })
+                        else -> null
+                    }
                 )
             } else {
                 LazyColumn(
