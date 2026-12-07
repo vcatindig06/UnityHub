@@ -1031,6 +1031,7 @@ private fun WorkspaceDashboard(
     }
 
     LaunchedEffect(
+        organization.id,
         pushNavigation?.notificationId,
         pushNavigation?.servicePlanId,
         pushNavigation?.rehearsalId,
