@@ -197,8 +197,13 @@ fun AssignmentOverviewScreen(
             item {
                 UnityHubEmptyState(
                     title = "No matching assignments",
-                    description = "Try another search or response filter.",
-                    centered = false
+                    description = "Clear the search and response filter to see all upcoming team assignments.",
+                    actionLabel = "Clear filters",
+                    centered = false,
+                    onAction = {
+                        searchQuery = ""
+                        selectedFilter = AssignmentResponseFilter.ALL
+                    }
                 )
             }
         } else {
