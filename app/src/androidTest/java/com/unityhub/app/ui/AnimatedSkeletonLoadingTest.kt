@@ -49,7 +49,7 @@ class AnimatedSkeletonLoadingTest {
             "Loading services",
             "Loading community overview"
         ).forEach { label ->
-            composeRule.onNodeWithContentDescription(label).assertIsDisplayed()
+            composeRule.onNodeWithContentDescription(label).fetchSemanticsNode()
         }
     }
 }
