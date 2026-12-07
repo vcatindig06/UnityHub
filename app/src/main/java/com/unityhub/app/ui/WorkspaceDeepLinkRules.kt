@@ -20,9 +20,8 @@ internal data class WorkspaceDeepLinkTarget(
 
 /**
  * Resolves push targets in the same priority order used by the workspace.
- * Organization-bound Community targets are only opened inside their owning
- * organization. Invalid high-priority chat targets fall back to Notifications
- * rather than silently opening a different target from the same payload.
+ * IDs are trimmed and blank values are treated as absent. Organization-bound
+ * Community targets are only opened inside their owning organization.
  */
 internal object WorkspaceDeepLinkRules {
     fun resolve(
@@ -37,44 +36,58 @@ internal object WorkspaceDeepLinkRules {
         announcementId: String?,
         leaveRequestId: String?
     ): WorkspaceDeepLinkTarget {
-        if (!teamMessageId.isNullOrBlank()) {
-            return if (organizationId == currentOrganizationId && !conversationId.isNullOrBlank()) {
+        val currentOrg = currentOrganizationId.trim()
+        val targetOrg = organizationId.normalizedDeepLinkId()
+        val notification = notificationId.normalizedDeepLinkId()
+        val conversation = conversationId.normalizedDeepLinkId()
+        val message = teamMessageId.normalizedDeepLinkId()
+        val rehearsal = rehearsalId.normalizedDeepLinkId()
+        val service = servicePlanId.normalizedDeepLinkId()
+        val event = eventId.normalizedDeepLinkId()
+        val announcement = announcementId.normalizedDeepLinkId()
+        val leaveRequest = leaveRequestId.normalizedDeepLinkId()
+
+        if (message != null) {
+            return if (targetOrg == currentOrg && conversation != null) {
                 WorkspaceDeepLinkTarget(
                     destination = WorkspaceDeepLinkDestination.CHAT_MESSAGE,
-                    targetId = conversationId,
-                    secondaryId = teamMessageId
+                    targetId = conversation,
+                    secondaryId = message
                 )
             } else WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.NOTIFICATIONS)
         }
-        if (!rehearsalId.isNullOrBlank()) {
+        if (rehearsal != null) {
             return WorkspaceDeepLinkTarget(
                 WorkspaceDeepLinkDestination.REHEARSAL,
-                targetId = rehearsalId,
-                requestId = notificationId ?: rehearsalId
+                targetId = rehearsal,
+                requestId = notification ?: rehearsal
             )
         }
-        if (!servicePlanId.isNullOrBlank()) {
+        if (service != null) {
             return WorkspaceDeepLinkTarget(
                 WorkspaceDeepLinkDestination.SERVICE_PLAN,
-                targetId = servicePlanId,
-                requestId = notificationId ?: servicePlanId
+                targetId = service,
+                requestId = notification ?: service
             )
         }
-        if (!eventId.isNullOrBlank()) {
-            return if (organizationId == currentOrganizationId) {
-                WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.CHURCH_EVENT, targetId = eventId)
+        if (event != null) {
+            return if (targetOrg == currentOrg) {
+                WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.CHURCH_EVENT, targetId = event)
             } else WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.NOTIFICATIONS)
         }
-        if (!announcementId.isNullOrBlank()) {
-            return if (organizationId == currentOrganizationId) {
-                WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.CHURCH_ANNOUNCEMENT, targetId = announcementId)
+        if (announcement != null) {
+            return if (targetOrg == currentOrg) {
+                WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.CHURCH_ANNOUNCEMENT, targetId = announcement)
             } else WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.NOTIFICATIONS)
         }
-        if (!leaveRequestId.isNullOrBlank()) {
-            return if (organizationId == currentOrganizationId) {
-                WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.LEAVE_REQUEST, targetId = leaveRequestId)
+        if (leaveRequest != null) {
+            return if (targetOrg == currentOrg) {
+                WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.LEAVE_REQUEST, targetId = leaveRequest)
             } else WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.NOTIFICATIONS)
         }
         return WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.NOTIFICATIONS)
     }
 }
+
+private fun String?.normalizedDeepLinkId(): String? =
+    this?.trim()?.takeIf { it.isNotEmpty() }
