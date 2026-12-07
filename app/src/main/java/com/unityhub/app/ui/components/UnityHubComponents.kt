@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -324,7 +325,7 @@ private fun UnityHubSkeletonContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .semantics { contentDescription = label },
+            .clearAndSetSemantics { contentDescription = label },
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = { content(brush) }
     )
