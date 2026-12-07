@@ -966,7 +966,7 @@ fun MyChurchScreen(
                                 announcement.expiresAt, java.time.Instant.now()
                             )
                         }
-                        if (visibleAnnouncements.isEmpty()) {
+                        if (visibleAnnouncements.isEmpty() && error.isBlank()) {
                             UnityHubEmptyState(
                                 title = "No current announcements",
                                 description = if (canManage) {
