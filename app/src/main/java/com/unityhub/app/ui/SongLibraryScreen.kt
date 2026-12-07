@@ -599,7 +599,7 @@ fun SongLibraryScreen(
                     UnityHubSectionHeader(
                         title = "Song library",
                         supportingText = "${songs.size} songs in your team library",
-                        actionLabel = if (canEdit) "Add song" else null,
+                        actionLabel = if (canEdit && songs.isNotEmpty()) "Add song" else null,
                         actionEnabled = !saving,
                         onAction = { startNewSong() }
                     )
@@ -766,13 +766,26 @@ fun SongLibraryScreen(
                                 else -> "No matching songs"
                             },
                             description = when {
-                                songs.isEmpty() && canEdit -> "Add a song manually or import a ChordPro file to start building your team's chart library."
+                                songs.isEmpty() && canEdit -> "Add your team's first song chart, or import an existing ChordPro file."
                                 songs.isEmpty() -> "A song editor or administrator can add songs for your team."
-                                favoriteFilter -> "Tap the bookmark icon beside any song to save it to your bookmarks."
-                                else -> "Try another title, artist, key, or time signature."
+                                favoriteFilter -> "Bookmark songs from your library to keep them easy to find."
+                                else -> "No songs match the current search or category. Clear the filters to see your library."
                             },
-                            actionLabel = if (songs.isEmpty() && canEdit) "Add song" else null,
-                            onAction = if (songs.isEmpty() && canEdit) ({ startNewSong() }) else null
+                            actionLabel = when {
+                                songs.isEmpty() && canEdit -> "Add song"
+                                favoriteFilter -> "View all songs"
+                                songs.isNotEmpty() -> "Clear filters"
+                                else -> null
+                            },
+                            onAction = when {
+                                songs.isEmpty() && canEdit -> ({ startNewSong() })
+                                songs.isNotEmpty() -> ({
+                                    favoriteFilter = false
+                                    search = ""
+                                    categoryFilter = null
+                                })
+                                else -> null
+                            }
                         )
                     }
                 } else {
