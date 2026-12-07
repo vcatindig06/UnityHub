@@ -1,6 +1,9 @@
 package com.unityhub.app.ui.components
 
 import coil.compose.AsyncImage
+import com.unityhub.app.ui.UndoRedoController
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -1231,6 +1234,63 @@ fun UnityHubChecklistItem(
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text(actionLabel)
+            }
+        }
+    }
+}
+
+
+/**
+ * Compact, persistent feedback for the most recent edit in the active screen.
+ * Undo and redo are shown only after a change exists; failed actions keep their
+ * history entry available and surface an inline error.
+ */
+@Composable
+fun UnityHubUndoRedoBar(
+    controller: UndoRedoController,
+    modifier: Modifier = Modifier
+) {
+    if (!controller.hasHistory && controller.statusMessage.isBlank()) return
+    val scope = rememberCoroutineScope()
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                controller.statusMessage.ifBlank { "Recently changed" },
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (controller.errorMessage.isNotBlank()) {
+                Text(
+                    controller.errorMessage,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = { scope.launch { controller.undo() } },
+                    enabled = controller.canUndo,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Undo") }
+                TextButton(
+                    onClick = { scope.launch { controller.redo() } },
+                    enabled = controller.canRedo,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Redo") }
             }
         }
     }
