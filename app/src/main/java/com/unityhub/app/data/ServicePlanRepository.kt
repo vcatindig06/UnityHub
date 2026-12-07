@@ -4,6 +4,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.util.UUID
 
 @Serializable
 data class ServicePlanDto(
@@ -54,7 +55,8 @@ internal data class NewServicePlanItem(
     @SerialName("chordpro_snapshot") val chordproSnapshot: String,
     @SerialName("item_order") val itemOrder: Int,
     @SerialName("duration_minutes") val durationMinutes: Int?,
-    val notes: String
+    val notes: String,
+    val id: String = UUID.randomUUID().toString()
 )
 
 class ServicePlanRepository(private val client: SupabaseClient) {
@@ -372,6 +374,61 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         mutationCoordinator.removeItem(
             ServicePlanItemMutationIdentity(itemId, planId, organizationId)
         )
+    }
+
+    /**
+     * Restore a previously removed run-sheet item using its original ID and
+     * position. The item's data is revalidated by the existing mutation layer.
+     */
+    suspend fun restoreItem(item: ServicePlanItemDto) {
+        require(item.id.isNotBlank() && item.servicePlanId.isNotBlank() && item.organizationId.isNotBlank())
+        val current = loadPlanItems(item.servicePlanId, item.organizationId)
+        require(current.none { it.id == item.id }) {
+            "This run-sheet item is already present. Refresh and try again."
+        }
+        val targetIndex = item.itemOrder.coerceIn(0, current.size)
+        mutationCoordinator.insertItems(
+            organizationId = item.organizationId,
+            planId = item.servicePlanId,
+            items = listOf(
+                NewServicePlanItem(
+                    organizationId = item.organizationId,
+                    servicePlanId = item.servicePlanId,
+                    songId = item.songId,
+                    title = item.title,
+                    itemType = item.itemType,
+                    chordproSnapshot = item.chordproSnapshot,
+                    itemOrder = current.size,
+                    durationMinutes = item.durationMinutes,
+                    notes = item.notes,
+                    id = item.id
+                )
+            )
+        )
+        val desiredOrder = current.map { it.id }.toMutableList().apply {
+            add(targetIndex, item.id)
+        }
+        desiredOrder.forEachIndexed { index, id ->
+            mutationCoordinator.updateItemOrder(
+                ServicePlanItemMutationIdentity(id, item.servicePlanId, item.organizationId),
+                index
+            )
+        }
+    }
+
+    /** Swap two currently existing items; invoking the same pair again reverses the move. */
+    suspend fun swapItems(
+        firstItemId: String,
+        secondItemId: String,
+        planId: String,
+        organizationId: String
+    ) {
+        val current = loadPlanItems(planId, organizationId)
+        val first = current.firstOrNull { it.id == firstItemId }
+            ?: error("The first run-sheet item is no longer available.")
+        val second = current.firstOrNull { it.id == secondItemId }
+            ?: error("The second run-sheet item is no longer available.")
+        mutationCoordinator.moveItems(first, second, planId, organizationId)
     }
 
     suspend fun moveItem(
