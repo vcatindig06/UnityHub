@@ -145,7 +145,6 @@ fun ServicePlanningScreen(
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
-    val undoRedo = remember(plan.id) { UndoRedoController() }
     val templateRepository = remember { ServiceTemplateRepository(SupabaseClientProvider.client) }
     val context = LocalContext.current
     val offlineCache = remember(context) { OfflineServiceCache(context) }
@@ -875,6 +874,7 @@ private fun ServicePlanDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
+    val undoRedo = remember(organizationId, plan.id) { UndoRedoController() }
     val templateRepository = remember { ServiceTemplateRepository(SupabaseClientProvider.client) }
     val songSetlistRepository = remember { SongSetlistRepository(SupabaseClientProvider.client) }
     val rehearsalRepository = remember { RehearsalRepository(SupabaseClientProvider.client) }
