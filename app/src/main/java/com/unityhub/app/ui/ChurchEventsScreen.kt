@@ -768,11 +768,32 @@ fun ChurchEventsScreen(
         } else if (displayEvents.isEmpty()) {
             item {
                 UnityHubEmptyState(
-                    title = "No " + filter + " events",
-                    description = if (canManage && filter == "draft") {
-                        "Event drafts you create will appear here before publication."
+                    title = if (events.isEmpty()) "No events yet" else "No matching events",
+                    description = if (events.isEmpty()) {
+                        if (canManage) "Create a church event to share it with members and coordinate attendance."
+                        else "Church events will appear here when a leader publishes them."
                     } else {
-                        "Published church events will appear here when they are available."
+                        "No events match the current status, category or search. Clear the filters to see the full event list."
+                    },
+                    actionLabel = when {
+                        events.isEmpty() && canManage -> "Create event"
+                        events.isNotEmpty() -> "Clear filters"
+                        else -> null
+                    },
+                    onAction = when {
+                        events.isEmpty() && canManage -> ({
+                            resetEventEditor()
+                            createDialogOpen = true
+                        })
+                        events.isNotEmpty() -> ({
+                            filter = "upcoming"
+                            search = ""
+                            categoryFilter = "all"
+                            viewMode = "list"
+                            selectedDate = LocalDate.now(zone)
+                            displayedMonth = YearMonth.now()
+                        })
+                        else -> null
                     }
                 )
             }
