@@ -143,3 +143,8 @@ The unchecked release checks require physical-device or accessibility-service te
 - [x] Add a shared adaptive workspace content frame: preserve full-width app chrome, keep compact phones edge-to-edge, and center wide-screen content within a 960dp readable canvas.
 - [x] Cover adaptive width rules with unit tests and phone/tablet content bounds with Compose UI tests.
 - [ ] Manually verify landscape, split-screen, tablet, and large-font layouts on physical Android devices.
+
+
+- [x] Centralize root app-bar action and bottom-navigation visibility so nested destinations consistently hide root navigation chrome.
+- [x] Hide bottom navigation and root actions on member-profile overlays while preserving the Community hub's selected-tab behavior.
+- [ ] Manually verify root and nested navigation, notification deep links, and system Back on a physical Android device.
