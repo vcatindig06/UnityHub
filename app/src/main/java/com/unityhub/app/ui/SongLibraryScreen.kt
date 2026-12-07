@@ -760,22 +760,22 @@ fun SongLibraryScreen(
                 if (filteredSongs.isEmpty()) {
                     item {
                         UnityHubEmptyState(
-                        title = when {
-                            songs.isEmpty() -> "Your song library is empty"
-                            favoriteFilter -> "No bookmarked songs yet"
-                            else -> "No matching songs"
-                        },
-                        description = when {
-                            songs.isEmpty() && canEdit -> "Add a song manually or import a ChordPro file to start building your team's chart library."
-                            songs.isEmpty() -> "A song editor or administrator can add songs for your team."
-                            favoriteFilter -> "Tap the bookmark icon beside any song to save it to your bookmarks."
-                            else -> "Try another title, artist, key, or time signature."
-                        },
-                        actionLabel = if (songs.isEmpty() && canEdit) "Add song" else null,
-                        onAction = if (songs.isEmpty() && canEdit) ({ startNewSong() }) else null
-                    )
-                }
-            } else {
+                            title = when {
+                                songs.isEmpty() -> "Your song library is empty"
+                                favoriteFilter -> "No bookmarked songs yet"
+                                else -> "No matching songs"
+                            },
+                            description = when {
+                                songs.isEmpty() && canEdit -> "Add a song manually or import a ChordPro file to start building your team's chart library."
+                                songs.isEmpty() -> "A song editor or administrator can add songs for your team."
+                                favoriteFilter -> "Tap the bookmark icon beside any song to save it to your bookmarks."
+                                else -> "Try another title, artist, key, or time signature."
+                            },
+                            actionLabel = if (songs.isEmpty() && canEdit) "Add song" else null,
+                            onAction = if (songs.isEmpty() && canEdit) ({ startNewSong() }) else null
+                        )
+                    }
+                } else {
                 items(filteredSongs, key = { it.id }) { song ->
                     UnityHubSurfaceCard(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
