@@ -1019,7 +1019,7 @@ fun SongSetlistsScreen(
                                             )
                                             performAction(
                                                 action = {
-                                                    repository.removeItem(item.id, setlistId, organizationId)
+                                                    repository.removeItemIfUnchanged(item)
                                                 },
                                                 recentChange = change
                                             )
