@@ -3,6 +3,7 @@ import com.unityhub.app.ui.components.UnityHubPrimaryButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import com.unityhub.app.ui.components.WorkspaceAdaptiveContentFrame
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -1216,7 +1217,8 @@ private fun WorkspaceDashboard(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        WorkspaceScreenStateProvider(screenStateHolder, screenStateKey) {
+        WorkspaceAdaptiveContentFrame(innerPadding = innerPadding) {
+            WorkspaceScreenStateProvider(screenStateHolder, screenStateKey) {
             when {
             showSettings -> AccountSettingsScreen(
                 organizationName = organization.name,
@@ -1579,6 +1581,7 @@ private fun WorkspaceDashboard(
                 )
             }
             }
+        }
         }
     }
 }
