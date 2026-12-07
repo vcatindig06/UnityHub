@@ -853,6 +853,7 @@ fun SongLibraryScreen(
                     }
                 }
             }
+            }
             item { Spacer(Modifier.height(12.dp)) }
         }
     }
