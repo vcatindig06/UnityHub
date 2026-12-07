@@ -754,7 +754,7 @@ fun MyChurchScreen(
                                     Icon(Icons.Default.Add, contentDescription = "Add church contact")
                                 }
                             }
-                            if (contacts.isEmpty()) {
+                            if (contacts.isEmpty() && error.isBlank()) {
                                 UnityHubEmptyState(
                                     title = "No church contacts yet",
                                     description = "Add a pastoral, ministry or office contact so members know who to reach.",
