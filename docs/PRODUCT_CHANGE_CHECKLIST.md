@@ -1001,3 +1001,19 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Manually verify portrait/landscape, split-screen, large font scales, and nested calendar/list scrolling on physical devices.
 
 **Delivery gate:** Layout-only change. No schema migration, RLS change, production data change, permission change, app version bump, stable update publication, or release.
+
+
+### M64 — Navigation chrome consistency (2026-12-07)
+
+**Implemented on `feat/navigation-chrome-consistency-m64`; Android CI validation pending.**
+
+- [x] Centralize visibility rules for root-level navigation actions and bottom navigation.
+- [x] Keep Chat, Notifications, and Settings actions available on root workspace destinations only.
+- [x] Hide root navigation chrome while a member profile or another nested destination is open, preventing accidental loss of the current task.
+- [x] Preserve the four core destinations and the contextual center Song / Setlist / Service action.
+- [x] Preserve bottom navigation on the Community hub only when Community is the selected destination.
+- [x] Add unit coverage for root destinations, nested destinations, and the Community hub exception.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [ ] Verify root/nested navigation, notification deep links, system Back, TalkBack labels, landscape, and large font scales on physical Android devices.
+
+**Delivery gate:** Navigation presentation/state visibility only. No database migration, RLS change, production data change, permission change, app version bump, stable update publication, or release.
