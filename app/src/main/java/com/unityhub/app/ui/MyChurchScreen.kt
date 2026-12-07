@@ -408,7 +408,17 @@ fun MyChurchScreen(
         announcementDialogOpen = true
     }
 
-    suspend fun persistAnnouncementSnapshot(snapshot: ChurchAnnouncementDto) {
+    suspend fun persistAnnouncementSnapshot(
+        snapshot: ChurchAnnouncementDto,
+        expectedCurrent: ChurchAnnouncementDto
+    ) {
+        val latest = repository.loadAnnouncements(
+            organizationId = organizationId,
+            includeDrafts = true
+        ).firstOrNull { it.id == snapshot.id }
+        check(latest == expectedCurrent) {
+            "This announcement changed elsewhere. Refresh it before undoing or redoing this edit."
+        }
         repository.saveAnnouncement(
             organizationId = organizationId,
             userId = userId,
@@ -534,8 +544,12 @@ fun MyChurchScreen(
                         undoRedo.record(
                             UndoRedoMutation(
                                 label = "Announcement: ${previousAnnouncement.title}",
-                                undo = { persistAnnouncementSnapshot(previousAnnouncement) },
-                                redo = { persistAnnouncementSnapshot(updatedAnnouncement) }
+                                undo = {
+                                    persistAnnouncementSnapshot(previousAnnouncement, updatedAnnouncement)
+                                },
+                                redo = {
+                                    persistAnnouncementSnapshot(updatedAnnouncement, previousAnnouncement)
+                                }
                             )
                         )
                     }
