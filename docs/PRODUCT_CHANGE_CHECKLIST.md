@@ -917,3 +917,20 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Run Android unit tests and debug APK assembly, workspace Compose UI tests, Community SQL/RLS validation, APK and Gradle Wrapper artifact uploads, and isolated test-update publishing on PR #125 (workflow #47662563949 passed; stable publishing was skipped).
 
 **Delivery gate:** UI/presentation and date-projection reuse only. No schema migration, RLS change, production data change, app version bump, stable update publication, or release. Verify touch targets and small-screen/large-font behavior on a physical device; keep week/agenda behavior and feature-specific legends unchanged.
+
+### M59 — Animated skeleton loading and progressive disclosure (2026-12-07)
+
+**Implemented on `feat/animated-skeleton-progressive-disclosure-m59`; Android CI validation pending.**
+
+- [x] Add one shared, theme-aware animated shimmer primitive with content-shaped variants for Songs, Setlists, Services, and Community.
+- [x] Replace initial full-screen loading spinners on the Songs, Setlists, and Service Planning lists with layout-matched skeleton placeholders; show a Community overview skeleton below its immediately available quick-access destinations.
+- [x] Keep cached song, service, and Community snapshot content visible during refreshes rather than replacing it with loading UI; retain pull-to-refresh and offline fallback behavior.
+- [x] Keep one meaningful accessibility loading announcement per skeleton and remove decorative placeholder blocks from TalkBack traversal.
+- [x] Progressively disclose song category/sort controls, setlist filters/sort, service status filters, ministry coverage beyond the first three positions, participation detail, and upcoming services beyond the first two.
+- [x] Keep search, core view switching, primary actions, quick-access destinations, and currently selected filter state available without opening secondary controls.
+- [x] Add an Android Compose UI test that verifies the four skeleton variants expose their accessible loading announcements.
+- [x] Update the UI/UX checklist with skeleton loading, cache-preserving refresh, and progressive-disclosure guidance.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests (including the new skeleton test), and required repository workflows on the pull request.
+- [ ] Verify shimmer smoothness, TalkBack announcement timing, reduced-motion expectations, 1.3x–2.0x font scale, narrow screens, and refresh-state clarity on a physical Android device.
+
+**Delivery gate:** UI-only change. No schema migration, RLS policy change, production data change, app version bump, stable update publication, or release. Existing repository/cache contracts, offline behavior, permissions, and navigation destinations remain unchanged.
