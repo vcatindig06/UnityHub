@@ -5,7 +5,7 @@ import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
 import com.unityhub.app.ui.components.UnityHubEmptyState
 import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
-import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubServicePlanningSkeleton
 import com.unityhub.app.ui.components.UnityHubSearchField
 import com.unityhub.app.ui.components.UnityHubSurfaceCard
 
@@ -18,6 +18,7 @@ import com.unityhub.app.ui.components.UnityHubSectionHeader
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -172,6 +173,7 @@ fun ServicePlanningScreen(
     var serviceStatusFilter by rememberSaveable(organizationId) {
         mutableStateOf(ServicePlanStatusFilter.ALL)
     }
+    var advancedServiceFiltersExpanded by rememberSaveable(organizationId) { mutableStateOf(false) }
     var serviceSearch by rememberSaveable(organizationId) { mutableStateOf("") }
     val filteredPlans = remember(plans, serviceStatusFilter, serviceSearch) {
         ServicePlanFilterRules.filter(plans, serviceStatusFilter, serviceSearch)
@@ -627,12 +629,10 @@ fun ServicePlanningScreen(
             }
         }
 
-        if (loading) {
+        if (loading && plans.isEmpty()) {
             item {
-                UnityHubLoadingState(
-                    label = "Loading services",
-                    modifier = Modifier.padding(vertical = 20.dp),
-                    centered = true
+                UnityHubServicePlanningSkeleton(
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         } else if (plans.isEmpty() && error.isBlank()) {
@@ -664,16 +664,36 @@ fun ServicePlanningScreen(
                 )
             }
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ServicePlanStatusFilter.values().forEach { filter ->
-                        UnityHubFilterChip(
-                            selected = serviceStatusFilter == filter,
-                            onClick = { serviceStatusFilter = filter },
-                            label = filter.label
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { advancedServiceFiltersExpanded = !advancedServiceFiltersExpanded }) {
+                            Text(
+                                when {
+                                    advancedServiceFiltersExpanded -> "Hide filters"
+                                    serviceStatusFilter != ServicePlanStatusFilter.ALL -> "Filters · ${serviceStatusFilter.label}"
+                                    else -> "Filters"
+                                }
+                            )
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = advancedServiceFiltersExpanded || serviceStatusFilter != ServicePlanStatusFilter.ALL
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ServicePlanStatusFilter.values().forEach { filter ->
+                                UnityHubFilterChip(
+                                    selected = serviceStatusFilter == filter,
+                                    onClick = { serviceStatusFilter = filter },
+                                    label = filter.label
+                                )
+                            }
+                        }
                     }
                 }
             }
