@@ -18,6 +18,10 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 
 - [x] Create a documented UI/UX component inventory in `docs/UI_UX_COMPONENT_INVENTORY.md`.
 - [x] Add reusable section headers, surface cards, status chips, inline feedback, empty states, loading states, search fields, primary buttons and accessible icon buttons.
+- [x] Add a shared animated shimmer skeleton system for Songs, Setlists, Service Planning and Community, shaped to the content each destination displays.
+- [x] Announce skeleton loading once per screen to TalkBack and hide decorative placeholder blocks from accessibility traversal.
+- [x] Preserve available cached rows and snapshots during refreshes; use inline progress only for background filtering and refresh work.
+- [x] Use progressive disclosure for secondary song/setlist filters, service status filters, ministry lists, participation details and long upcoming-service lists.
 - [x] Add reusable progress indicators and accessible checklist rows for role-aware Getting Started guidance.
 - [x] Reuse the labeled progress indicator for ministry coverage and standardize Community Hub metric, surface, status, filter and feedback components.
 - [x] Apply the shared components to Home, Songs, Team, Community Hub, Notifications, Profile and Team Chat.
