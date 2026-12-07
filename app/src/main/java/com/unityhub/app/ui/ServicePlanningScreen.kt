@@ -1557,16 +1557,27 @@ private fun ServicePlanDetailScreen(
                         val change = UndoRedoMutation(
                             label = "Moved ${serviceItem.title}",
                             undo = {
-                                repository.reorderItems(plan.id, organizationId, beforeOrder)
+                                repository.reorderItems(
+                                    plan.id, organizationId, beforeOrder,
+                                    expectedCurrentOrder = afterOrder
+                                )
                                 reload()
                             },
                             redo = {
-                                repository.reorderItems(plan.id, organizationId, afterOrder)
+                                repository.reorderItems(
+                                    plan.id, organizationId, afterOrder,
+                                    expectedCurrentOrder = beforeOrder
+                                )
                                 reload()
                             }
                         )
                         runAction(
-                            action = { repository.reorderItems(plan.id, organizationId, afterOrder) },
+                            action = {
+                                repository.reorderItems(
+                                    plan.id, organizationId, afterOrder,
+                                    expectedCurrentOrder = beforeOrder
+                                )
+                            },
                             recentChange = change
                         )
                     },
