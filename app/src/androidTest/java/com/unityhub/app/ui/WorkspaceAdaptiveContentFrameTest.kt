@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -42,7 +42,7 @@ class WorkspaceAdaptiveContentFrameTest {
             MaterialTheme {
                 Box(
                     modifier = Modifier
-                        .width(widthDp.dp)
+                        .requiredWidth(widthDp.dp)
                         .height(300.dp)
                         .testTag("workspace-root")
                 ) {
