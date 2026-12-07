@@ -16,6 +16,8 @@ import com.unityhub.app.ui.components.UnityHubSurfaceCard
 import com.unityhub.app.ui.components.UnityHubBookmarkIconButton
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -137,6 +139,7 @@ fun SongSetlistsScreen(
     var setlistFilter by rememberSaveable(organizationId) { mutableStateOf(SongSetlistFilter.ALL) }
     var setlistSort by rememberSaveable(organizationId) { mutableStateOf(SongSetlistSort.RECENTLY_UPDATED) }
     var setlistSortMenuExpanded by remember { mutableStateOf(false) }
+    var setlistFiltersExpanded by rememberSaveable(organizationId) { mutableStateOf(false) }
     LaunchedEffect(setlists.map { it.id to it.artworkPath }) {
         val urls = mutableMapOf<String, String>()
         setlists.forEach { setlist ->
@@ -443,71 +446,83 @@ fun SongSetlistsScreen(
                     item(key = "setlist-filters") {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.ALL,
-                                    onClick = { setlistFilter = SongSetlistFilter.ALL },
-                                    label = { Text("All") }
-                                )
-                                FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.BOOKMARKED,
-                                    onClick = { setlistFilter = SongSetlistFilter.BOOKMARKED },
-                                    label = { Text("Bookmarked") }
-                                )
-                                FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.FIVE_OR_MORE_SONGS,
-                                    onClick = { setlistFilter = SongSetlistFilter.FIVE_OR_MORE_SONGS },
-                                    label = { Text("5+ songs") }
-                                )
-                                FilterChip(
-                                    selected = setlistFilter == SongSetlistFilter.TEN_OR_MORE_SONGS,
-                                    onClick = { setlistFilter = SongSetlistFilter.TEN_OR_MORE_SONGS },
-                                    label = { Text("10+ songs") }
-                                )
-                            }
-                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.End
                             ) {
-                                Spacer(Modifier.weight(1f))
-                                Box {
-                                    TextButton(onClick = { setlistSortMenuExpanded = true }) {
-                                        Icon(Icons.Default.Sort, contentDescription = null)
-                                        Text(
-                                            when (setlistSort) {
-                                                SongSetlistSort.RECENTLY_UPDATED -> "Recently updated"
-                                                SongSetlistSort.NAME -> "Name A–Z"
-                                                SongSetlistSort.MOST_SONGS -> "Most songs"
-                                            }
+                                TextButton(onClick = { setlistFiltersExpanded = !setlistFiltersExpanded }) {
+                                    Text(if (setlistFiltersExpanded) "Hide filters" else "Filters")
+                                }
+                            }
+                            AnimatedVisibility(visible = setlistFiltersExpanded) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FilterChip(
+                                            selected = setlistFilter == SongSetlistFilter.ALL,
+                                            onClick = { setlistFilter = SongSetlistFilter.ALL },
+                                            label = { Text("All") }
+                                        )
+                                        FilterChip(
+                                            selected = setlistFilter == SongSetlistFilter.BOOKMARKED,
+                                            onClick = { setlistFilter = SongSetlistFilter.BOOKMARKED },
+                                            label = { Text("Bookmarked") }
+                                        )
+                                        FilterChip(
+                                            selected = setlistFilter == SongSetlistFilter.FIVE_OR_MORE_SONGS,
+                                            onClick = { setlistFilter = SongSetlistFilter.FIVE_OR_MORE_SONGS },
+                                            label = { Text("5+ songs") }
+                                        )
+                                        FilterChip(
+                                            selected = setlistFilter == SongSetlistFilter.TEN_OR_MORE_SONGS,
+                                            onClick = { setlistFilter = SongSetlistFilter.TEN_OR_MORE_SONGS },
+                                            label = { Text("10+ songs") }
                                         )
                                     }
-                                    DropdownMenu(
-                                        expanded = setlistSortMenuExpanded,
-                                        onDismissRequest = { setlistSortMenuExpanded = false }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Recently updated") },
-                                            onClick = {
-                                                setlistSort = SongSetlistSort.RECENTLY_UPDATED
-                                                setlistSortMenuExpanded = false
+                                        Spacer(Modifier.weight(1f))
+                                        Box {
+                                            TextButton(onClick = { setlistSortMenuExpanded = true }) {
+                                                Icon(Icons.Default.Sort, contentDescription = null)
+                                                Text(
+                                                    when (setlistSort) {
+                                                        SongSetlistSort.RECENTLY_UPDATED -> "Recently updated"
+                                                        SongSetlistSort.NAME -> "Name A–Z"
+                                                        SongSetlistSort.MOST_SONGS -> "Most songs"
+                                                    }
+                                                )
                                             }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Name A–Z") },
-                                            onClick = {
-                                                setlistSort = SongSetlistSort.NAME
-                                                setlistSortMenuExpanded = false
+                                            DropdownMenu(
+                                                expanded = setlistSortMenuExpanded,
+                                                onDismissRequest = { setlistSortMenuExpanded = false }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Recently updated") },
+                                                    onClick = {
+                                                        setlistSort = SongSetlistSort.RECENTLY_UPDATED
+                                                        setlistSortMenuExpanded = false
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Name A–Z") },
+                                                    onClick = {
+                                                        setlistSort = SongSetlistSort.NAME
+                                                        setlistSortMenuExpanded = false
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Most songs") },
+                                                    onClick = {
+                                                        setlistSort = SongSetlistSort.MOST_SONGS
+                                                        setlistSortMenuExpanded = false
+                                                    }
+                                                )
                                             }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Most songs") },
-                                            onClick = {
-                                                setlistSort = SongSetlistSort.MOST_SONGS
-                                                setlistSortMenuExpanded = false
-                                            }
-                                        )
+                                        }
                                     }
                                 }
                             }
