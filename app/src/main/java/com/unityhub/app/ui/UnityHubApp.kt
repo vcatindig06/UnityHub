@@ -1151,7 +1151,17 @@ private fun WorkspaceDashboard(
                         maxLines = 1
                     )
                     Spacer(Modifier.weight(1f))
-                    if (communityFeature == null && !showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && !showCommunityHub && !showPersonalProfile && !showSettings) {
+                    if (WorkspaceNavigationChromeRules.showTopActions(
+                        communityFeature = communityFeature,
+                        showNotifications = showNotifications,
+                        showMemberProfile = showMemberProfile,
+                        showTeamManagement = showTeamManagement,
+                        showTeamChat = showTeamChat,
+                        showSharedFiles = showSharedFiles,
+                        showCommunityHub = showCommunityHub,
+                        showPersonalProfile = showPersonalProfile,
+                        showSettings = showSettings
+                    )) {
                         IconButton(
                             onClick = {
                                 chatReturnDestination = "home"
@@ -1189,7 +1199,19 @@ private fun WorkspaceDashboard(
             }
         },
         bottomBar = {
-            if (communityFeature == null && !showNotifications && !showTeamManagement && !showTeamChat && !showSharedFiles && (!showCommunityHub || selectedTab == COMMUNITY_TAB_INDEX) && !showPersonalProfile && !showSettings) {
+            if (WorkspaceNavigationChromeRules.showBottomNavigation(
+                    selectedTab = selectedTab,
+                    communityTab = COMMUNITY_TAB_INDEX,
+                    communityFeature = communityFeature,
+                    showNotifications = showNotifications,
+                    showMemberProfile = showMemberProfile,
+                    showTeamManagement = showTeamManagement,
+                    showTeamChat = showTeamChat,
+                    showSharedFiles = showSharedFiles,
+                    showCommunityHub = showCommunityHub,
+                    showPersonalProfile = showPersonalProfile,
+                    showSettings = showSettings
+                )) {
                 WorkspaceBottomNavigationBar(
                     selectedTab = selectedTab,
                     onTabSelected = ::navigateToTab,
