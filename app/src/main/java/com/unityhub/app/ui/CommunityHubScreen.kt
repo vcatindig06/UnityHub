@@ -7,12 +7,13 @@ import com.unityhub.app.ui.components.UnityHubListItem
 import com.unityhub.app.ui.components.UnityHubMetricCard
 import com.unityhub.app.ui.components.UnityHubFilterChip
 import com.unityhub.app.ui.components.UnityHubEmptyState
-import com.unityhub.app.ui.components.UnityHubLoadingState
+import com.unityhub.app.ui.components.UnityHubCommunitySkeleton
 import com.unityhub.app.ui.components.UnityHubInlineFeedback
 import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubProgressIndicator
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -122,6 +124,9 @@ fun CommunityHubScreen(
     var refreshInProgress by remember { mutableStateOf(false) }
     var hasLoadedSnapshot by remember { mutableStateOf(false) }
     var loadingError by remember { mutableStateOf("") }
+    var ministryCoverageExpanded by rememberSaveable(organizationId) { mutableStateOf(false) }
+    var participationExpanded by rememberSaveable(organizationId) { mutableStateOf(false) }
+    var upcomingServicesExpanded by rememberSaveable(organizationId) { mutableStateOf(false) }
 
     fun refresh(showIndicator: Boolean = false, force: Boolean = false) {
         if (refreshInProgress) return
@@ -264,11 +269,23 @@ fun CommunityHubScreen(
                     }
                 }
             }
+            if (!hasLoadedSnapshot && loading) {
+                item {
+                    UnityHubCommunitySkeleton(modifier = Modifier.fillMaxWidth())
+                }
+            } else {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     UnityHubMetricCard("Members", if (!hasLoadedSnapshot) "—" else teamSize.toString(), Modifier.weight(1f))
                     UnityHubMetricCard("Ministries", if (!hasLoadedSnapshot) "—" else positions.size.toString(), Modifier.weight(1f))
                     UnityHubMetricCard("Upcoming", if (!hasLoadedSnapshot) "—" else upcomingServices.size.toString(), Modifier.weight(1f))
+                }
+                if (upcomingServices.size > 2) {
+                    item {
+                        TextButton(onClick = { upcomingServicesExpanded = !upcomingServicesExpanded }) {
+                            Text(if (upcomingServicesExpanded) "Show fewer" else "Show all ${upcomingServices.size} services")
+                        }
+                    }
                 }
             }
             item {
@@ -283,7 +300,6 @@ fun CommunityHubScreen(
                             onAction = onOpenTeam
                         )
                         when {
-                            loading && !hasLoadedSnapshot -> UnityHubLoadingState(label = "Loading team coverage")
                             !hasLoadedSnapshot -> UnityHubEmptyState(
                                 title = "Coverage unavailable",
                                 description = "Team ministry coverage will appear when workspace data is available.",
@@ -322,7 +338,7 @@ fun CommunityHubScreen(
                             }
                         }
                         if (positions.isNotEmpty() && hasLoadedSnapshot) {
-                            positions.take(5).forEach { position ->
+                            positions.take(if (ministryCoverageExpanded) positions.size else 3).forEach { position ->
                                 val count = memberPositions.count { it.positionId == position.id }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -342,12 +358,10 @@ fun CommunityHubScreen(
                                     )
                                 }
                             }
-                            if (positions.size > 5) {
-                                Text(
-                                    "${positions.size - 5} more ministries in Team",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            if (positions.size > 3) {
+                                TextButton(onClick = { ministryCoverageExpanded = !ministryCoverageExpanded }) {
+                                    Text(if (ministryCoverageExpanded) "Show fewer" else "Show all ${positions.size} ministries")
+                                }
                             }
                         }
                     }
@@ -363,8 +377,6 @@ fun CommunityHubScreen(
                         today = today
                     )
                 }
-            } else if (loading) {
-                item { UnityHubLoadingState(label = "Loading participation summary") }
             }
             item {
                 UnityHubSectionHeader(
@@ -373,11 +385,7 @@ fun CommunityHubScreen(
                     onAction = onOpenServices
                 )
             }
-            if (loading && !hasLoadedSnapshot) {
-                item {
-                    UnityHubLoadingState(label = "Loading service schedule")
-                }
-            } else if (hasLoadedSnapshot && upcomingServices.isEmpty()) {
+            if (hasLoadedSnapshot && upcomingServices.isEmpty()) {
                 item {
                     UnityHubEmptyState(
                         title = "No upcoming services",
@@ -388,7 +396,7 @@ fun CommunityHubScreen(
                     )
                 }
             } else if (hasLoadedSnapshot) {
-                items(upcomingServices, key = { it.id }) { service ->
+                items(upcomingServices.take(if (upcomingServicesExpanded) upcomingServices.size else 2), key = { it.id }) { service ->
                     val entries = servicesById[service.id].orEmpty()
                     val confirmed = entries.count { it.assignment.responseStatus == "confirmed" }
                     UnityHubSurfaceCard(
@@ -413,6 +421,8 @@ fun CommunityHubScreen(
                         }
                     }
                 }
+            }
+
             }
             item {
                 UnityHubSectionHeader(title = "People and resources")
