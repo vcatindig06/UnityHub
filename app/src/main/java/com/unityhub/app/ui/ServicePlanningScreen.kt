@@ -15,6 +15,9 @@ import com.unityhub.app.ui.components.UnityHubFeedbackTone
 import com.unityhub.app.ui.components.UnityHubLabeledTextField
 import com.unityhub.app.ui.components.UnityHubStatusChip
 import com.unityhub.app.ui.components.UnityHubSectionHeader
+import com.unityhub.app.ui.components.UnityHubUndoRedoBar
+import com.unityhub.app.ui.UndoRedoController
+import com.unityhub.app.ui.UndoRedoMutation
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -142,6 +145,7 @@ fun ServicePlanningScreen(
     modifier: Modifier = Modifier
 ) {
     val repository = remember { ServicePlanRepository(SupabaseClientProvider.client) }
+    val undoRedo = remember(plan.id) { UndoRedoController() }
     val templateRepository = remember { ServiceTemplateRepository(SupabaseClientProvider.client) }
     val context = LocalContext.current
     val offlineCache = remember(context) { OfflineServiceCache(context) }
@@ -1030,12 +1034,16 @@ private fun ServicePlanDetailScreen(
         }
     }
 
-    fun runAction(action: suspend () -> Unit) {
+    fun runAction(
+        action: suspend () -> Unit,
+        recentChange: UndoRedoMutation? = null
+    ) {
         scope.launch {
             saving = true
             error = ""
             try {
                 action()
+                recentChange?.let(undoRedo::record)
                 reload()
             } catch (exception: Exception) {
                 error = exception.message ?: "The change could not be saved."
@@ -1110,15 +1118,33 @@ private fun ServicePlanDetailScreen(
             errorMessage = error,
             onDismiss = { if (!saving) durationEditingItem = null },
             onSave = { duration ->
-                runAction {
-                    repository.updateItemDuration(
-                        itemId = itemToEdit.id,
-                        planId = plan.id,
-                        organizationId = organizationId,
-                        durationMinutes = duration
-                    )
-                    durationEditingItem = null
-                }
+                val previousDuration = itemToEdit.durationMinutes
+                runAction(
+                    action = {
+                        repository.updateItemDuration(
+                            itemId = itemToEdit.id,
+                            planId = plan.id,
+                            organizationId = organizationId,
+                            durationMinutes = duration
+                        )
+                        durationEditingItem = null
+                    },
+                    recentChange = if (previousDuration != duration) UndoRedoMutation(
+                        label = "Duration for ${itemToEdit.title}",
+                        undo = {
+                            repository.updateItemDuration(
+                                itemToEdit.id, plan.id, organizationId, previousDuration
+                            )
+                            reload()
+                        },
+                        redo = {
+                            repository.updateItemDuration(
+                                itemToEdit.id, plan.id, organizationId, duration
+                            )
+                            reload()
+                        }
+                    ) else null
+                )
             }
         )
     }
@@ -1131,15 +1157,29 @@ private fun ServicePlanDetailScreen(
             errorMessage = error,
             onDismiss = { if (!saving) notesEditingItem = null },
             onSave = { notes ->
-                runAction {
-                    repository.updateItemNotes(
-                        itemId = itemToEdit.id,
-                        planId = plan.id,
-                        organizationId = organizationId,
-                        notes = notes
-                    )
-                    notesEditingItem = null
-                }
+                val previousNotes = itemToEdit.notes
+                runAction(
+                    action = {
+                        repository.updateItemNotes(
+                            itemId = itemToEdit.id,
+                            planId = plan.id,
+                            organizationId = organizationId,
+                            notes = notes
+                        )
+                        notesEditingItem = null
+                    },
+                    recentChange = if (previousNotes != notes) UndoRedoMutation(
+                        label = "Notes for ${itemToEdit.title}",
+                        undo = {
+                            repository.updateItemNotes(itemToEdit.id, plan.id, organizationId, previousNotes)
+                            reload()
+                        },
+                        redo = {
+                            repository.updateItemNotes(itemToEdit.id, plan.id, organizationId, notes)
+                            reload()
+                        }
+                    ) else null
+                )
             }
         )
     }
@@ -1390,6 +1430,10 @@ private fun ServicePlanDetailScreen(
             }
         }
 
+        if (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank()) {
+            item { UnityHubUndoRedoBar(controller = undoRedo) }
+        }
+
         if (items.isNotEmpty()) {
             item {
                 ServiceRunSheetSummaryCard(
@@ -1470,13 +1514,65 @@ private fun ServicePlanDetailScreen(
                     canMoveUp = index > 0,
                     canMoveDown = index < items.lastIndex,
                     onMoveUp = {
-                        runAction { repository.moveItem(items, index, -1, plan.id, organizationId) }
+                        val neighbor = items.getOrNull(index - 1)
+                        if (neighbor != null) {
+                            val firstId = serviceItem.id
+                            val secondId = neighbor.id
+                            val change = UndoRedoMutation(
+                                label = "Order of worship",
+                                undo = {
+                                    repository.swapItems(firstId, secondId, plan.id, organizationId)
+                                    reload()
+                                },
+                                redo = {
+                                    repository.swapItems(firstId, secondId, plan.id, organizationId)
+                                    reload()
+                                }
+                            )
+                            runAction(
+                                action = { repository.moveItem(items, index, -1, plan.id, organizationId) },
+                                recentChange = change
+                            )
+                        }
                     },
                     onMoveDown = {
-                        runAction { repository.moveItem(items, index, 1, plan.id, organizationId) }
+                        val neighbor = items.getOrNull(index + 1)
+                        if (neighbor != null) {
+                            val firstId = serviceItem.id
+                            val secondId = neighbor.id
+                            val change = UndoRedoMutation(
+                                label = "Order of worship",
+                                undo = {
+                                    repository.swapItems(firstId, secondId, plan.id, organizationId)
+                                    reload()
+                                },
+                                redo = {
+                                    repository.swapItems(firstId, secondId, plan.id, organizationId)
+                                    reload()
+                                }
+                            )
+                            runAction(
+                                action = { repository.moveItem(items, index, 1, plan.id, organizationId) },
+                                recentChange = change
+                            )
+                        }
                     },
                     onRemove = {
-                        runAction { repository.removeItem(serviceItem.id, plan.id, organizationId) }
+                        val change = UndoRedoMutation(
+                            label = "Removed ${serviceItem.title}",
+                            undo = {
+                                repository.restoreItem(serviceItem)
+                                reload()
+                            },
+                            redo = {
+                                repository.removeItem(serviceItem.id, plan.id, organizationId)
+                                reload()
+                            }
+                        )
+                        runAction(
+                            action = { repository.removeItem(serviceItem.id, plan.id, organizationId) },
+                            recentChange = change
+                        )
                     },
                     onEditDuration = { durationEditingItem = serviceItem },
                     onEditNotes = { notesEditingItem = serviceItem }
