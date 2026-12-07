@@ -656,7 +656,7 @@ fun ChurchEventsScreen(
             UnityHubSectionHeader(
                 title = "Events",
                 supportingText = "Discover church events and manage your responses.",
-                actionLabel = if (canManage) "Create" else null,
+                actionLabel = if (canManage && events.isNotEmpty()) "Create" else null,
                 onAction = { resetEventEditor(); createDialogOpen = true }
             )
         }
