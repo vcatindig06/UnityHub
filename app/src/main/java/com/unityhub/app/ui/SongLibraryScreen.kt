@@ -757,7 +757,7 @@ fun SongLibraryScreen(
                         )
                     }
                 }
-                if (filteredSongs.isEmpty()) {
+                if (filteredSongs.isEmpty() && !(songs.isEmpty() && error.isNotBlank())) {
                     item {
                         UnityHubEmptyState(
                             title = when {
@@ -788,7 +788,7 @@ fun SongLibraryScreen(
                             }
                         )
                     }
-                } else {
+                } else if (filteredSongs.isNotEmpty()) {
                 items(filteredSongs, key = { it.id }) { song ->
                     UnityHubSurfaceCard(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
