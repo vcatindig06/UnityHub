@@ -1123,10 +1123,11 @@ private fun ServicePlanDetailScreen(
                 val previousDuration = itemToEdit.durationMinutes
                 runAction(
                     action = {
-                        repository.updateItemDuration(
+                        repository.updateItemDurationIfUnchanged(
                             itemId = itemToEdit.id,
                             planId = plan.id,
                             organizationId = organizationId,
+                            expectedDurationMinutes = previousDuration,
                             durationMinutes = duration
                         )
                         durationEditingItem = null
@@ -1134,14 +1135,18 @@ private fun ServicePlanDetailScreen(
                     recentChange = if (previousDuration != duration) UndoRedoMutation(
                         label = "Duration for ${itemToEdit.title}",
                         undo = {
-                            repository.updateItemDuration(
-                                itemToEdit.id, plan.id, organizationId, previousDuration
+                            repository.updateItemDurationIfUnchanged(
+                                itemToEdit.id, plan.id, organizationId,
+                                expectedDurationMinutes = duration,
+                                durationMinutes = previousDuration
                             )
                             reload()
                         },
                         redo = {
-                            repository.updateItemDuration(
-                                itemToEdit.id, plan.id, organizationId, duration
+                            repository.updateItemDurationIfUnchanged(
+                                itemToEdit.id, plan.id, organizationId,
+                                expectedDurationMinutes = previousDuration,
+                                durationMinutes = duration
                             )
                             reload()
                         }
@@ -1162,10 +1167,11 @@ private fun ServicePlanDetailScreen(
                 val previousNotes = itemToEdit.notes
                 runAction(
                     action = {
-                        repository.updateItemNotes(
+                        repository.updateItemNotesIfUnchanged(
                             itemId = itemToEdit.id,
                             planId = plan.id,
                             organizationId = organizationId,
+                            expectedNotes = previousNotes,
                             notes = notes
                         )
                         notesEditingItem = null
@@ -1173,11 +1179,19 @@ private fun ServicePlanDetailScreen(
                     recentChange = if (previousNotes != notes) UndoRedoMutation(
                         label = "Notes for ${itemToEdit.title}",
                         undo = {
-                            repository.updateItemNotes(itemToEdit.id, plan.id, organizationId, previousNotes)
+                            repository.updateItemNotesIfUnchanged(
+                                itemToEdit.id, plan.id, organizationId,
+                                expectedNotes = notes,
+                                notes = previousNotes
+                            )
                             reload()
                         },
                         redo = {
-                            repository.updateItemNotes(itemToEdit.id, plan.id, organizationId, notes)
+                            repository.updateItemNotesIfUnchanged(
+                                itemToEdit.id, plan.id, organizationId,
+                                expectedNotes = previousNotes,
+                                notes = notes
+                            )
                             reload()
                         }
                     ) else null
@@ -1589,7 +1603,7 @@ private fun ServicePlanDetailScreen(
                                 reload()
                             },
                             redo = {
-                                repository.removeItem(serviceItem.id, plan.id, organizationId)
+                                repository.removeItemIfUnchanged(serviceItem)
                                 reload()
                             }
                         )
