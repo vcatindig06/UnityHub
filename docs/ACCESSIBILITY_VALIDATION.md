@@ -49,3 +49,13 @@ Use this checklist on a physical Android device before release. Automated compil
 ## Validation record
 
 After each major UI release, record the physical device model, Android version, display/font scale, tested screens, and any follow-up issues in the release checklist. Do not mark the physical-device checks complete based only on a successful CI build.
+
+
+## Adaptive workspace layouts
+
+1. On a compact phone in portrait, confirm workspace content remains edge-to-edge with no added horizontal inset.
+2. On a tablet or emulator at 1,200dp width, confirm workspace content is centered and no wider than 960dp.
+3. Confirm the top app bar and bottom navigation remain full-width while the main content canvas is centered.
+4. Rotate to landscape and repeat on Home, Songs, Services, Community, Notifications, Settings, and profile destinations.
+5. Test split-screen resizing and confirm the content width responds without clipping or horizontal scrolling.
+6. Repeat with Android font scale at 1.3x and 2.0x; confirm content remains scrollable and every primary action is reachable.
