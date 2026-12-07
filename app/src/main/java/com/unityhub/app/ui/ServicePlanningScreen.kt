@@ -1038,7 +1038,9 @@ private fun ServicePlanDetailScreen(
         action: suspend () -> Unit,
         recentChange: UndoRedoMutation? = null
     ) {
+        if (saving || undoRedo.isBusy) return
         scope.launch {
+            if (saving || undoRedo.isBusy) return@launch
             saving = true
             error = ""
             try {
