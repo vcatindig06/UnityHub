@@ -1429,10 +1429,12 @@ private fun SongSetlistSongPickerDialog(
                     fontWeight = FontWeight.SemiBold
                 )
                 if (filteredSongs.isEmpty()) {
-                    Text(
-                        "No matching songs in your library.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
+                    UnityHubEmptyState(
+                        title = "No matching songs",
+                        description = "Clear the search to browse your full song library.",
+                        actionLabel = "Clear search",
+                        centered = false,
+                        onAction = { pickerSearch = "" }
                     )
                 }
                 if (errorMessage.isNotBlank()) {
