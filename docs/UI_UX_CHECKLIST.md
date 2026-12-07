@@ -148,3 +148,8 @@ The unchecked release checks require physical-device or accessibility-service te
 - [x] Centralize root app-bar action and bottom-navigation visibility so nested destinations consistently hide root navigation chrome.
 - [x] Hide bottom navigation and root actions on member-profile overlays while preserving the Community hub's selected-tab behavior.
 - [ ] Manually verify root and nested navigation, notification deep links, and system Back on a physical Android device.
+
+
+- [x] Persist pending notification/deep-link target identifiers across Android activity recreation.
+- [x] Use the same destination precedence for toolbar Back and Android system Back to prevent divergent navigation behavior.
+- [ ] Manually verify notification deep-link restoration and nested Back behavior after rotation and process recreation.
