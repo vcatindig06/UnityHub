@@ -357,6 +357,21 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         )
     }
 
+    suspend fun updateItemNotesIfUnchanged(
+        itemId: String,
+        planId: String,
+        organizationId: String,
+        expectedNotes: String,
+        notes: String
+    ) {
+        val current = loadPlanItems(planId, organizationId).firstOrNull { it.id == itemId }
+            ?: error("This run-sheet item is no longer available.")
+        check(current.notes == expectedNotes) {
+            "These arrangement notes changed elsewhere. Refresh before applying this edit."
+        }
+        updateItemNotes(itemId, planId, organizationId, notes)
+    }
+
     suspend fun updateItemDuration(
         itemId: String,
         planId: String,
@@ -370,10 +385,43 @@ class ServicePlanRepository(private val client: SupabaseClient) {
         )
     }
 
+    suspend fun updateItemDurationIfUnchanged(
+        itemId: String,
+        planId: String,
+        organizationId: String,
+        expectedDurationMinutes: Int?,
+        durationMinutes: Int?
+    ) {
+        val current = loadPlanItems(planId, organizationId).firstOrNull { it.id == itemId }
+            ?: error("This run-sheet item is no longer available.")
+        check(current.durationMinutes == expectedDurationMinutes) {
+            "This item duration changed elsewhere. Refresh before applying this edit."
+        }
+        updateItemDuration(itemId, planId, organizationId, durationMinutes)
+    }
+
     suspend fun removeItem(itemId: String, planId: String, organizationId: String) {
         mutationCoordinator.removeItem(
             ServicePlanItemMutationIdentity(itemId, planId, organizationId)
         )
+    }
+
+    suspend fun removeItemIfUnchanged(item: ServicePlanItemDto) {
+        val current = loadPlanItems(item.servicePlanId, item.organizationId)
+            .firstOrNull { it.id == item.id }
+            ?: error("This run-sheet item is no longer available.")
+        check(
+            current.title == item.title &&
+                current.itemType == item.itemType &&
+                current.songId == item.songId &&
+                current.chordproSnapshot == item.chordproSnapshot &&
+                current.itemOrder == item.itemOrder &&
+                current.durationMinutes == item.durationMinutes &&
+                current.notes == item.notes
+        ) {
+            "This run-sheet item changed elsewhere. Refresh before removing or restoring it."
+        }
+        removeItem(item.id, item.servicePlanId, item.organizationId)
     }
 
     /**
