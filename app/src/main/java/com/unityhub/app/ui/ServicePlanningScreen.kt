@@ -1608,7 +1608,7 @@ private fun ServicePlanDetailScreen(
                             }
                         )
                         runAction(
-                            action = { repository.removeItem(serviceItem.id, plan.id, organizationId) },
+                            action = { repository.removeItemIfUnchanged(serviceItem) },
                             recentChange = change
                         )
                     },
