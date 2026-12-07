@@ -382,37 +382,61 @@ class ServicePlanRepository(private val client: SupabaseClient) {
      */
     suspend fun restoreItem(item: ServicePlanItemDto) {
         require(item.id.isNotBlank() && item.servicePlanId.isNotBlank() && item.organizationId.isNotBlank())
-        val current = loadPlanItems(item.servicePlanId, item.organizationId)
-        require(current.none { it.id == item.id }) {
-            "This run-sheet item is already present. Refresh and try again."
-        }
-        val targetIndex = item.itemOrder.coerceIn(0, current.size)
-        mutationCoordinator.insertItems(
-            organizationId = item.organizationId,
-            planId = item.servicePlanId,
-            items = listOf(
-                NewServicePlanItem(
-                    organizationId = item.organizationId,
-                    servicePlanId = item.servicePlanId,
-                    songId = item.songId,
-                    title = item.title,
-                    itemType = item.itemType,
-                    chordproSnapshot = item.chordproSnapshot,
-                    itemOrder = current.size,
-                    durationMinutes = item.durationMinutes,
-                    notes = item.notes,
-                    id = item.id
+        val loaded = loadPlanItems(item.servicePlanId, item.organizationId)
+        val currentWithoutRestoredRow = loaded.filterNot { it.id == item.id }
+        val targetIndex = item.itemOrder.coerceIn(0, currentWithoutRestoredRow.size)
+
+        // The insert may already be committed if the client lost its response.
+        // Reuse that row on retry instead of creating a duplicate item.
+        if (loaded.none { it.id == item.id }) {
+            mutationCoordinator.insertItems(
+                organizationId = item.organizationId,
+                planId = item.servicePlanId,
+                items = listOf(
+                    NewServicePlanItem(
+                        organizationId = item.organizationId,
+                        servicePlanId = item.servicePlanId,
+                        songId = item.songId,
+                        title = item.title,
+                        itemType = item.itemType,
+                        chordproSnapshot = item.chordproSnapshot,
+                        itemOrder = loaded.size,
+                        durationMinutes = item.durationMinutes,
+                        notes = item.notes,
+                        id = item.id
+                    )
                 )
             )
-        )
-        val desiredOrder = current.map { it.id }.toMutableList().apply {
+        }
+        val desiredOrder = currentWithoutRestoredRow.map { it.id }.toMutableList().apply {
             add(targetIndex, item.id)
         }
-        desiredOrder.forEachIndexed { index, id ->
-            mutationCoordinator.updateItemOrder(
-                ServicePlanItemMutationIdentity(id, item.servicePlanId, item.organizationId),
-                index
-            )
+        reorderItems(item.servicePlanId, item.organizationId, desiredOrder)
+    }
+
+    /**
+     * Apply a complete order snapshot idempotently. Repeating after a partial
+     * response converges on the same target order instead of swapping twice.
+     */
+    suspend fun reorderItems(
+        planId: String,
+        organizationId: String,
+        orderedItemIds: List<String>
+    ) {
+        val current = loadPlanItems(planId, organizationId)
+        require(
+            orderedItemIds.size == current.size &&
+                orderedItemIds.toSet() == current.map { it.id }.toSet()
+        ) { "The service order changed. Refresh and try again." }
+        val currentById = current.associateBy { it.id }
+        orderedItemIds.forEachIndexed { index, id ->
+            val item = currentById[id] ?: return@forEachIndexed
+            if (item.itemOrder != index) {
+                mutationCoordinator.updateItemOrder(
+                    ServicePlanItemMutationIdentity(item.id, planId, organizationId),
+                    index
+                )
+            }
         }
     }
 
