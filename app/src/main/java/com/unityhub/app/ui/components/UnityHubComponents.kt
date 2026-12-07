@@ -317,14 +317,12 @@ private fun UnityHubSkeletonContent(
     val shimmerProgress by transition.animateFloat(
         initialValue = 0f,
         targetValue = if (animationsEnabled) 1f else 0f,
-        animationSpec = if (animationsEnabled) {
-            infiniteRepeatable(
-                animation = tween(durationMillis = 1_250, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            )
-        } else {
-            tween(durationMillis = 0)
-        },
+        // Keep a single, statically typed animation spec. With animations
+        // disabled the target equals the initial value, so no shimmer is drawn.
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
         label = "unityhub-skeleton-shimmer"
     )
     val base = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
