@@ -826,7 +826,7 @@ fun MyChurchScreen(
                             selectedGroup = memberRoleFilter,
                             selectedPosition = memberMinistryFilter
                         )
-                        if (visibleMembers.isEmpty()) {
+                        if (visibleMembers.isEmpty() && error.isBlank()) {
                             UnityHubEmptyState(
                                 title = if (members.isEmpty()) "No members yet" else "No matching members",
                                 description = if (members.isEmpty()) {
