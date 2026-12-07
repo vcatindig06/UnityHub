@@ -45,6 +45,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -275,6 +286,266 @@ fun UnityHubEmptyState(
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text(actionLabel)
+            }
+        }
+    }
+}
+
+/**
+ * One animated shimmer source shared by a complete skeleton layout. Skeleton nodes
+ * are excluded from accessibility traversal; the container announces one useful
+ * loading label instead of exposing decorative placeholder shapes.
+ */
+@Composable
+private fun UnityHubSkeletonContent(
+    label: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.(Brush) -> Unit
+) {
+    val transition = rememberInfiniteTransition(label = "unityhub-skeleton")
+    val shimmerProgress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "unityhub-skeleton-shimmer"
+    )
+    val base = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
+    val highlight = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    val startX = shimmerProgress * 1_400f - 500f
+    val brush = Brush.linearGradient(
+        colors = listOf(base, highlight, base),
+        start = Offset(startX, 0f),
+        end = Offset(startX + 520f, 520f)
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = label },
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = { content(brush) }
+    )
+}
+
+@Composable
+private fun UnityHubSkeletonBlock(
+    brush: Brush,
+    modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(8.dp)
+) {
+    Box(
+        modifier = modifier
+            .background(brush, shape)
+            .clearAndSetSemantics { }
+    )
+}
+
+@Composable
+private fun UnityHubSkeletonLine(
+    brush: Brush,
+    widthFraction: Float = 1f,
+    height: androidx.compose.ui.unit.Dp = 12.dp,
+    modifier: Modifier = Modifier
+) {
+    UnityHubSkeletonBlock(
+        brush = brush,
+        modifier = modifier
+            .fillMaxWidth(widthFraction.coerceIn(0.08f, 1f))
+            .height(height),
+        shape = RoundedCornerShape(100.dp)
+    )
+}
+
+/** Content-shaped placeholders for the song rows shown below the live library controls. */
+@Composable
+fun UnityHubSongLibrarySkeleton(modifier: Modifier = Modifier) {
+    UnityHubSkeletonContent("Loading songs", modifier) { brush ->
+        repeat(5) {
+            UnityHubSurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    UnityHubSkeletonBlock(
+                        brush,
+                        modifier = Modifier.size(58.dp),
+                        shape = MaterialTheme.shapes.small
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        UnityHubSkeletonLine(brush, widthFraction = 0.64f, height = 15.dp)
+                        UnityHubSkeletonLine(brush, widthFraction = 0.88f, height = 10.dp)
+                        UnityHubSkeletonLine(brush, widthFraction = 0.38f, height = 9.dp)
+                    }
+                    UnityHubSkeletonBlock(
+                        brush,
+                        modifier = Modifier.size(34.dp),
+                        shape = CircleShape
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Content-shaped placeholders for setlist covers, names and song-count metadata. */
+@Composable
+fun UnityHubSetlistSkeleton(modifier: Modifier = Modifier) {
+    UnityHubSkeletonContent("Loading setlists", modifier) { brush ->
+        repeat(4) {
+            UnityHubSurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    UnityHubSkeletonBlock(
+                        brush,
+                        modifier = Modifier.size(width = 76.dp, height = 82.dp),
+                        shape = MaterialTheme.shapes.small
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        UnityHubSkeletonLine(brush, widthFraction = 0.72f, height = 15.dp)
+                        UnityHubSkeletonLine(brush, widthFraction = 0.96f, height = 10.dp)
+                        UnityHubSkeletonLine(brush, widthFraction = 0.44f, height = 9.dp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Search, view controls and service-card placeholders for the first service load. */
+@Composable
+fun UnityHubServicePlanningSkeleton(modifier: Modifier = Modifier) {
+    UnityHubSkeletonContent("Loading services", modifier) { brush ->
+        UnityHubSkeletonBlock(
+            brush,
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = MaterialTheme.shapes.small
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(4) {
+                UnityHubSkeletonBlock(
+                    brush,
+                    modifier = Modifier.weight(1f).height(34.dp),
+                    shape = RoundedCornerShape(18.dp)
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(3) {
+                UnityHubSkeletonBlock(
+                    brush,
+                    modifier = Modifier.weight(1f).height(32.dp),
+                    shape = RoundedCornerShape(18.dp)
+                )
+            }
+        }
+        repeat(4) {
+            UnityHubSurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(15.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        UnityHubSkeletonLine(brush, widthFraction = 0.62f, height = 15.dp)
+                        UnityHubSkeletonBlock(
+                            brush,
+                            modifier = Modifier.size(width = 70.dp, height = 24.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                    }
+                    UnityHubSkeletonLine(brush, widthFraction = 0.48f, height = 10.dp)
+                    UnityHubSkeletonLine(brush, widthFraction = 0.82f, height = 9.dp)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Community overview placeholders below the always-available quick-access actions.
+ * Section labels remain readable while values and cards are being fetched.
+ */
+@Composable
+fun UnityHubCommunitySkeleton(modifier: Modifier = Modifier) {
+    UnityHubSkeletonContent("Loading community overview", modifier) { brush ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(3) {
+                UnityHubSurfaceCard(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(12.dp)
+                ) {
+                    UnityHubSkeletonLine(brush, widthFraction = 0.72f, height = 20.dp)
+                    Spacer(Modifier.height(5.dp))
+                    UnityHubSkeletonLine(brush, widthFraction = 0.9f, height = 9.dp)
+                }
+            }
+        }
+        UnityHubSurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(15.dp)) {
+            Text("Ministry coverage", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            UnityHubSkeletonLine(brush, widthFraction = 0.7f, height = 11.dp)
+            UnityHubSkeletonBlock(
+                brush,
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                shape = RoundedCornerShape(8.dp)
+            )
+            repeat(3) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    UnityHubSkeletonLine(brush, widthFraction = 0.48f, height = 10.dp, modifier = Modifier.weight(1f))
+                    UnityHubSkeletonBlock(
+                        brush,
+                        modifier = Modifier.size(width = 76.dp, height = 22.dp),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                }
+            }
+        }
+        UnityHubSurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(15.dp)) {
+            Text("Participation", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            UnityHubSkeletonLine(brush, widthFraction = 0.82f, height = 10.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(3) {
+                    UnityHubSkeletonBlock(
+                        brush,
+                        modifier = Modifier.weight(1f).height(62.dp),
+                        shape = MaterialTheme.shapes.small
+                    )
+                }
+            }
+            UnityHubSkeletonLine(brush, widthFraction = 0.58f, height = 9.dp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Upcoming services", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            repeat(2) {
+                UnityHubSurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+                    UnityHubSkeletonLine(brush, widthFraction = 0.66f, height = 14.dp)
+                    Spacer(Modifier.height(4.dp))
+                    UnityHubSkeletonLine(brush, widthFraction = 0.46f, height = 9.dp)
+                    UnityHubSkeletonLine(brush, widthFraction = 0.72f, height = 9.dp)
+                }
             }
         }
     }
