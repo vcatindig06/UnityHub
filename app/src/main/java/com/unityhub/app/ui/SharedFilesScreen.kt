@@ -465,7 +465,7 @@ fun SharedFilesScreen(
                         CircularProgressIndicator()
                     }
                 }
-            } else if (!loading && files.isEmpty()) {
+            } else if (!loading && files.isEmpty() && errorMessage.isBlank()) {
                 item {
                     UnityHubEmptyState(
                         title = "No shared files yet",
@@ -479,6 +479,8 @@ fun SharedFilesScreen(
                         onAction = if (canManageFiles) ({ showUploadDialog = true }) else null
                     )
                 }
+            } else if (files.isEmpty() && errorMessage.isNotBlank()) {
+                // The retryable load error is already shown above; do not mislabel it as an empty library.
             } else if (visibleFiles.isEmpty()) {
                 item {
                     UnityHubEmptyState(
