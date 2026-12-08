@@ -66,6 +66,26 @@ class WorkspaceDeepLinkRulesTest {
     }
 
     @Test
+    fun rejectsCrossOrganizationServiceAndRehearsalTargets() {
+        assertEquals(
+            WorkspaceDeepLinkDestination.NOTIFICATIONS,
+            resolve(organizationId = "org-2", rehearsalId = "rehearsal-1").destination
+        )
+        assertEquals(
+            WorkspaceDeepLinkDestination.NOTIFICATIONS,
+            resolve(organizationId = "org-2", servicePlanId = "service-1").destination
+        )
+        assertEquals(
+            WorkspaceDeepLinkDestination.NOTIFICATIONS,
+            resolve(organizationId = null, rehearsalId = "rehearsal-1").destination
+        )
+        assertEquals(
+            WorkspaceDeepLinkDestination.NOTIFICATIONS,
+            resolve(organizationId = null, servicePlanId = "service-1").destination
+        )
+    }
+
+    @Test
     fun missingOrBlankTargetsFallBackToNotifications() {
         assertEquals(WorkspaceDeepLinkDestination.NOTIFICATIONS, resolve().destination)
         assertEquals(WorkspaceDeepLinkDestination.NOTIFICATIONS,

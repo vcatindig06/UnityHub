@@ -57,18 +57,22 @@ internal object WorkspaceDeepLinkRules {
             } else WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.NOTIFICATIONS)
         }
         if (rehearsal != null) {
-            return WorkspaceDeepLinkTarget(
-                WorkspaceDeepLinkDestination.REHEARSAL,
-                targetId = rehearsal,
-                requestId = notification ?: rehearsal
-            )
+            return if (targetOrg == currentOrg) {
+                WorkspaceDeepLinkTarget(
+                    WorkspaceDeepLinkDestination.REHEARSAL,
+                    targetId = rehearsal,
+                    requestId = notification ?: rehearsal
+                )
+            } else WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.NOTIFICATIONS)
         }
         if (service != null) {
-            return WorkspaceDeepLinkTarget(
-                WorkspaceDeepLinkDestination.SERVICE_PLAN,
-                targetId = service,
-                requestId = notification ?: service
-            )
+            return if (targetOrg == currentOrg) {
+                WorkspaceDeepLinkTarget(
+                    WorkspaceDeepLinkDestination.SERVICE_PLAN,
+                    targetId = service,
+                    requestId = notification ?: service
+                )
+            } else WorkspaceDeepLinkTarget(WorkspaceDeepLinkDestination.NOTIFICATIONS)
         }
         if (event != null) {
             return if (targetOrg == currentOrg) {
