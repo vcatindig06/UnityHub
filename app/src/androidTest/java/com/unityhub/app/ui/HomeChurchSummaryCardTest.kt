@@ -1,7 +1,7 @@
 package com.unityhub.app.ui
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -35,7 +35,7 @@ class HomeChurchSummaryCardTest {
         composeRule.onNodeWithText("My Church").assertIsDisplayed()
         composeRule.onNodeWithText("Grace Community Church").assertIsDisplayed()
         composeRule.onNodeWithText("Details").assertIsDisplayed()
-        composeRule.onNodeWithText("Next regular service").assertDoesNotExist()
+        assertEquals(0, composeRule.onAllNodesWithText("Next regular service").fetchSemanticsNodes().size)
 
         composeRule.onNodeWithText("Details").performClick()
         composeRule.runOnIdle {
