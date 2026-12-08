@@ -101,6 +101,9 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 - [x] Use 48 dp shared filter chips in a horizontally scrollable attendance-period selector.
 - [x] Standardize service cards, section headers, loading feedback, empty states and retry errors.
 - [x] Load community information as one consistent snapshot and prevent overlapping refresh requests.
+- [x] Show My Church announcement publication filters to leaders and personal read/unread state to each member, with explicit mark-read actions and notification deep-link acknowledgement (M71).
+- [x] Test leader/member announcement filter visibility and behavior; verify owner-only read receipts and member write denial through Community RLS tests (M71).
+- [ ] Manually verify announcement read/unread state between two member accounts and leader/member roles on a physical Android phone.
 - [ ] Manually verify period-filter scrolling, service navigation and pull-to-refresh on a physical Android phone.
 
 ## Team Chat
