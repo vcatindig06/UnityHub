@@ -202,6 +202,83 @@ class ChurchEventOccurrenceRulesTest {
     }
 
     @Test
+    fun dateRangeIncludesOneOffEventsThatOverlapEitherBoundaryDay() {
+        val event = event(
+            startsAt = "2026-12-02T22:00:00+08:00",
+            endsAt = "2026-12-04T08:00:00+08:00"
+        )
+
+        assertTrue(
+            churchEventHasOccurrenceInDateRange(
+                event,
+                LocalDate.of(2026, 12, 3),
+                LocalDate.of(2026, 12, 3),
+                manila
+            )
+        )
+        assertFalse(
+            churchEventHasOccurrenceInDateRange(
+                event,
+                LocalDate.of(2026, 12, 5),
+                LocalDate.of(2026, 12, 7),
+                manila
+            )
+        )
+    }
+
+    @Test
+    fun dateRangeFindsWeeklyOccurrenceWhenOriginalSeriesBeganEarlier() {
+        val event = event(
+            startsAt = "2026-12-03T10:00:00+08:00",
+            endsAt = "2026-12-03T11:00:00+08:00",
+            recurrenceRule = "FREQ=WEEKLY;UNTIL=20261231"
+        )
+
+        assertTrue(
+            churchEventHasOccurrenceInDateRange(
+                event,
+                LocalDate.of(2026, 12, 10),
+                LocalDate.of(2026, 12, 11),
+                manila
+            )
+        )
+        assertFalse(
+            churchEventHasOccurrenceInDateRange(
+                event,
+                LocalDate.of(2026, 12, 18),
+                LocalDate.of(2026, 12, 19),
+                manila
+            )
+        )
+    }
+
+    @Test
+    fun dateRangeRejectsReversedWindowsAndOccurrencesAfterRecurrenceUntil() {
+        val event = event(
+            startsAt = "2026-12-03T10:00:00+08:00",
+            endsAt = "2026-12-03T11:00:00+08:00",
+            recurrenceRule = "FREQ=WEEKLY;UNTIL=20261210"
+        )
+
+        assertFalse(
+            churchEventHasOccurrenceInDateRange(
+                event,
+                LocalDate.of(2026, 12, 12),
+                LocalDate.of(2026, 12, 20),
+                manila
+            )
+        )
+        assertFalse(
+            churchEventHasOccurrenceInDateRange(
+                event,
+                LocalDate.of(2026, 12, 20),
+                LocalDate.of(2026, 12, 12),
+                manila
+            )
+        )
+    }
+
+    @Test
     fun invalidIntervalsAndReversedWindowsAreIgnored() {
         val zeroLength = event(
             startsAt = "2026-12-03T10:00:00+08:00",
