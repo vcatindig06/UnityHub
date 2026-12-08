@@ -420,7 +420,7 @@ fun MyChurchScreen(
         }
     }
 
-    LaunchedEffect(organizationId, userId) { reload() }
+    LaunchedEffect(organizationId, userId, openAnnouncementId) { reload() }
 
     LaunchedEffect(profile?.logoPath, profile?.coverPath, organizationId) {
         logoUrl = profile?.logoPath?.let { runCatching { assetRepository.createSignedUrl(organizationId, it) }.getOrNull() }
