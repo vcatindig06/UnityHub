@@ -620,7 +620,17 @@ fun ChurchEventsScreen(
             "past" -> churchEventIsPast(event, today, zone) && event.status == "published"
             "draft" -> canManage && event.status == "draft"
             "cancelled" -> event.status == "cancelled"
-            else -> churchEventHasUpcomingOccurrence(event, today, zone) && event.status == "published"
+            else -> if (dateRangeActive) {
+                event.status == "published" && churchEventHasUpcomingOccurrenceInDateRange(
+                    event,
+                    dateRangeStart!!,
+                    dateRangeEnd!!,
+                    today,
+                    zone
+                )
+            } else {
+                churchEventHasUpcomingOccurrence(event, today, zone) && event.status == "published"
+            }
         }
         val matchesDateRange = if (dateRangeActive) {
             churchEventHasOccurrenceInDateRange(event, dateRangeStart!!, dateRangeEnd!!, zone)
