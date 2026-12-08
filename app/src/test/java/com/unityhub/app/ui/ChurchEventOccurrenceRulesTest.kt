@@ -253,6 +253,34 @@ class ChurchEventOccurrenceRulesTest {
     }
 
     @Test
+    fun upcomingDateRangeFindsRecurringOccurrencesBeyondDefaultSevenDayPreview() {
+        val event = event(
+            startsAt = "2026-12-03T10:00:00+08:00",
+            endsAt = "2026-12-03T11:00:00+08:00",
+            recurrenceRule = "FREQ=WEEKLY;UNTIL=20270107"
+        )
+
+        assertTrue(
+            churchEventHasUpcomingOccurrenceInDateRange(
+                event,
+                LocalDate.of(2026, 12, 24),
+                LocalDate.of(2026, 12, 25),
+                LocalDate.of(2026, 12, 8),
+                manila
+            )
+        )
+        assertFalse(
+            churchEventHasUpcomingOccurrenceInDateRange(
+                event,
+                LocalDate.of(2026, 12, 3),
+                LocalDate.of(2026, 12, 4),
+                LocalDate.of(2026, 12, 8),
+                manila
+            )
+        )
+    }
+
+    @Test
     fun dateRangeRejectsReversedWindowsAndOccurrencesAfterRecurrenceUntil() {
         val event = event(
             startsAt = "2026-12-03T10:00:00+08:00",
