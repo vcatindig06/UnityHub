@@ -50,9 +50,9 @@
 - [x] Display member name, avatar when available, ministry positions, and app role according to existing visibility rules; M52 passed Android, Compose emulator, and Community SQL/RLS validation in PR #119 (workflow #47635699800).
 - [x] Link directory rows to existing member profiles; do not duplicate profile data (preserved and verified as part of M44/M52).
 - [x] Add church announcements with title, body, author, audience, publish time, expiry, pinned status, and optional attachment; M53 expiry controls passed Android, Compose emulator, updater, and Community SQL/RLS validation in PR #120 (workflow #47637459727).
-- [ ] Provide draft/published/archived states and read/unread state where useful.
+- [x] Provide leader-only All / Published / Drafts / Archived filters and per-member All posts / Unread / Read filters; mark published posts read explicitly and when opened from a notification (M71).
 - [x] Notify only the intended organization/audience through the existing in-app/push notification pipeline; announcement alerts are audience-scoped and deduplicated.
-- [ ] Keep announcement authoring and moderation behind server-enforced roles.
+- [x] Keep announcement authoring and moderation behind server-enforced roles; retain the existing leader-only database policies and verify member insert/update denial plus owner-only read receipts in RLS behavior tests (M71).
 
 ---
 
