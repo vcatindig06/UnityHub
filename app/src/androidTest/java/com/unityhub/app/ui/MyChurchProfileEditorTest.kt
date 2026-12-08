@@ -41,10 +41,15 @@ class MyChurchProfileEditorTest {
         }
 
         composeRule.onNodeWithText("Church profile").assertIsDisplayed()
-        composeRule.onNodeWithText("Vision and mission").assertIsDisplayed()
-        composeRule.onNodeWithText("Location and contact").assertIsDisplayed()
+        composeRule.onNodeWithText("Vision and mission")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Location and contact")
+            .performScrollTo()
+            .assertIsDisplayed()
 
         composeRule.onNodeWithText("Short description")
+            .performScrollTo()
             .performClick()
             .performTextInput("A welcoming local church")
 
