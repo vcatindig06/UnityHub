@@ -97,6 +97,26 @@ internal fun expandChurchEventOccurrences(
     }.sortedBy { runCatching { Instant.parse(it.startsAt) }.getOrNull() }
 }
 
+/**
+ * Returns true when a one-off event or any weekly occurrence overlaps the
+ * inclusive local-date range. Recurring wall-clock times are evaluated in the
+ * event timezone; invalid intervals and reversed ranges are excluded.
+ */
+internal fun churchEventHasOccurrenceInDateRange(
+    event: ChurchEventDto,
+    startDate: LocalDate,
+    endDate: LocalDate,
+    displayZone: ZoneId
+): Boolean {
+    if (endDate.isBefore(startDate)) return false
+    return expandChurchEventOccurrences(
+        events = listOf(event),
+        windowStart = startDate,
+        windowEnd = endDate,
+        displayZone = displayZone
+    ).isNotEmpty()
+}
+
 internal fun churchEventOverlapsLocalDate(
     event: ChurchEventDto,
     date: LocalDate,
