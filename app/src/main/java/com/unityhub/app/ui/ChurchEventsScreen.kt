@@ -138,11 +138,13 @@ fun ChurchEventsScreen(
     var error by remember { mutableStateOf("") }
     var showingCachedEvents by remember(organizationId, userId) { mutableStateOf(false) }
     var cachedEventsAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
-    var filter by rememberSaveable { mutableStateOf("upcoming") }
-    var viewMode by rememberSaveable { mutableStateOf("list") }
-    var search by rememberSaveable { mutableStateOf("") }
-    var categoryFilter by rememberSaveable { mutableStateOf("all") }
-    var filterDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable(organizationId) { mutableStateOf("upcoming") }
+    var viewMode by rememberSaveable(organizationId) { mutableStateOf("list") }
+    var search by rememberSaveable(organizationId) { mutableStateOf("") }
+    var categoryFilter by rememberSaveable(organizationId) { mutableStateOf("all") }
+    var dateRangeStartIso by rememberSaveable(organizationId) { mutableStateOf("") }
+    var dateRangeEndIso by rememberSaveable(organizationId) { mutableStateOf("") }
+    var filterDialogOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
     var displayedMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var eventDetail by remember { mutableStateOf<ChurchEventDto?>(null) }
@@ -609,6 +611,9 @@ fun ChurchEventsScreen(
     }
 
     val today = LocalDate.now(zone)
+    val dateRangeStart = dateRangeStartIso.takeIf(String::isNotBlank)?.let(LocalDate::parse)
+    val dateRangeEnd = dateRangeEndIso.takeIf(String::isNotBlank)?.let(LocalDate::parse)
+    val dateRangeActive = dateRangeStart != null && dateRangeEnd != null
     val categories = events.map { it.category }.filter(String::isNotBlank).distinct().sorted()
     val filtered = events.filter { event ->
         val matchesStatus = when (filter) {
@@ -617,28 +622,46 @@ fun ChurchEventsScreen(
             "cancelled" -> event.status == "cancelled"
             else -> churchEventHasUpcomingOccurrence(event, today, zone) && event.status == "published"
         }
+        val matchesDateRange = if (dateRangeActive) {
+            churchEventHasOccurrenceInDateRange(event, dateRangeStart!!, dateRangeEnd!!, zone)
+        } else {
+            true
+        }
         matchesStatus &&
+            matchesDateRange &&
             (search.isBlank() || listOf(event.title, event.summary, event.description, event.venue)
                 .any { it.contains(search.trim(), ignoreCase = true) }) &&
             (categoryFilter == "all" || event.category == categoryFilter)
     }
     val calendarDates = remember(displayedMonth) { unityHubMonthGridDates(displayedMonth) }
-    val monthEvents = expandChurchEventOccurrences(
-        filtered,
-        calendarDates.first(),
-        calendarDates.last(),
-        zone
-    )
+    val monthWindowStart = dateRangeStart?.let { maxOf(calendarDates.first(), it) } ?: calendarDates.first()
+    val monthWindowEnd = dateRangeEnd?.let { minOf(calendarDates.last(), it) } ?: calendarDates.last()
+    val monthEvents = if (monthWindowEnd.isBefore(monthWindowStart)) {
+        emptyList()
+    } else {
+        expandChurchEventOccurrences(filtered, monthWindowStart, monthWindowEnd, zone)
+    }
     val monthEventCounts = remember(monthEvents, calendarDates, zone) {
         calendarDates.associateWith { date ->
             monthEvents.count { event -> churchEventOverlapsLocalDate(event, date, zone) }
         }
     }
-    val agendaEvents = expandChurchEventOccurrences(filtered, selectedDate, selectedDate.plusDays(13), zone)
+    val agendaWindowStart = dateRangeStart?.let { maxOf(selectedDate, it) } ?: selectedDate
+    val agendaWindowEnd = dateRangeEnd?.let { minOf(selectedDate.plusDays(13), it) } ?: selectedDate.plusDays(13)
+    val agendaEvents = if (agendaWindowEnd.isBefore(agendaWindowStart)) {
+        emptyList()
+    } else {
+        expandChurchEventOccurrences(filtered, agendaWindowStart, agendaWindowEnd, zone)
+    }
+    val listEvents = if (dateRangeActive) {
+        expandChurchEventOccurrences(filtered, dateRangeStart!!, dateRangeEnd!!, zone)
+    } else {
+        filtered
+    }
     val displayEvents = when (viewMode) {
         "month" -> monthEvents
         "agenda" -> agendaEvents
-        else -> filtered
+        else -> listEvents
     }
 
     PullToRefreshBox(
@@ -773,7 +796,7 @@ fun ChurchEventsScreen(
                         if (canManage) "Create a church event to share it with members and coordinate attendance."
                         else "Church events will appear here when a leader publishes them."
                     } else {
-                        "No events match the current status, category or search. Clear the filters to see the full event list."
+                        "No events match the current status, date range, category or search. Clear the filters to see the full event list."
                     },
                     actionLabel = when {
                         events.isEmpty() && canManage -> "Create event"
@@ -789,6 +812,8 @@ fun ChurchEventsScreen(
                             filter = "upcoming"
                             search = ""
                             categoryFilter = "all"
+                            dateRangeStartIso = ""
+                            dateRangeEndIso = ""
                             viewMode = "list"
                             selectedDate = LocalDate.now(zone)
                             displayedMonth = YearMonth.now()
@@ -885,6 +910,33 @@ fun ChurchEventsScreen(
                             label = { Text(key.replaceFirstChar(Char::uppercase)) }
                         )
                     }
+                    ChurchEventDateRangeFilterControls(
+                        startLabel = dateRangeStart?.let {
+                            "From · " + it.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+                        } ?: "From · Select date",
+                        endLabel = dateRangeEnd?.let {
+                            "Through · " + it.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+                        } ?: "Through · Select date",
+                        hasRange = dateRangeActive,
+                        onPickStart = {
+                            pickDate(dateRangeStart ?: today) { chosen ->
+                                val end = dateRangeEnd
+                                dateRangeStartIso = chosen.toString()
+                                dateRangeEndIso = if (end == null || end.isBefore(chosen)) chosen.toString() else end.toString()
+                            }
+                        },
+                        onPickEnd = {
+                            pickDate(dateRangeEnd ?: dateRangeStart ?: today) { chosen ->
+                                val start = dateRangeStart
+                                dateRangeEndIso = chosen.toString()
+                                dateRangeStartIso = if (start == null || start.isAfter(chosen)) chosen.toString() else start.toString()
+                            }
+                        },
+                        onClear = {
+                            dateRangeStartIso = ""
+                            dateRangeEndIso = ""
+                        }
+                    )
                     Text("Category", style = MaterialTheme.typography.labelLarge)
                     FilterChip(
                         selected = categoryFilter == "all",
@@ -901,13 +953,21 @@ fun ChurchEventsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { filterDialogOpen = false }) { Text("Done") }
+                TextButton(onClick = {
+                    dateRangeStart?.let {
+                        selectedDate = it
+                        displayedMonth = YearMonth.from(it)
+                    }
+                    filterDialogOpen = false
+                }) { Text("Done") }
             },
             dismissButton = {
                 TextButton(onClick = {
                     filter = "upcoming"
                     search = ""
                     categoryFilter = "all"
+                    dateRangeStartIso = ""
+                    dateRangeEndIso = ""
                 }) { Text("Clear") }
             }
         )
