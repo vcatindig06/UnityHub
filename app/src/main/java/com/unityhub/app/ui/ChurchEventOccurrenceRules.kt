@@ -98,6 +98,23 @@ internal fun expandChurchEventOccurrences(
 }
 
 /**
+ * Finds future occurrences inside a chosen date range. This deliberately
+ * extends beyond the default seven-day Upcoming preview when a member has
+ * supplied a wider range.
+ */
+internal fun churchEventHasUpcomingOccurrenceInDateRange(
+    event: ChurchEventDto,
+    rangeStart: LocalDate,
+    rangeEnd: LocalDate,
+    today: LocalDate,
+    displayZone: ZoneId
+): Boolean {
+    val futureStart = maxOf(rangeStart, today)
+    if (rangeEnd.isBefore(futureStart)) return false
+    return churchEventHasOccurrenceInDateRange(event, futureStart, rangeEnd, displayZone)
+}
+
+/**
  * Returns true when a one-off event or any weekly occurrence overlaps the
  * inclusive local-date range. Recurring wall-clock times are evaluated in the
  * event timezone; invalid intervals and reversed ranges are excluded.
