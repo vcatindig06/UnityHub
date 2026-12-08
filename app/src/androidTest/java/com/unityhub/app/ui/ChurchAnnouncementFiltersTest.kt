@@ -61,16 +61,14 @@ class ChurchAnnouncementFiltersTest {
 
         composeRule.onNodeWithText("Unread").assertIsDisplayed()
         composeRule.onNodeWithText("Read").assertIsDisplayed()
-        composeRule.runOnIdle {
-            assertEquals(
-                0,
-                composeRule.onAllNodesWithText("Drafts").fetchSemanticsNodes().size
-            )
-            assertEquals(
-                0,
-                composeRule.onAllNodesWithText("Archived").fetchSemanticsNodes().size
-            )
-        }
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithText("Drafts").fetchSemanticsNodes().size
+        )
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithText("Archived").fetchSemanticsNodes().size
+        )
     }
 
     @Test
@@ -89,11 +87,9 @@ class ChurchAnnouncementFiltersTest {
         }
 
         composeRule.onNodeWithText("Drafts").assertIsDisplayed()
-        composeRule.runOnIdle {
-            assertEquals(
-                0,
-                composeRule.onAllNodesWithText("Unread").fetchSemanticsNodes().size
-            )
-        }
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithText("Unread").fetchSemanticsNodes().size
+        )
     }
 }
