@@ -136,6 +136,16 @@ fun MyChurchScreen(
     var profile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
     var schedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
     var announcements by remember(organizationId) { mutableStateOf<List<ChurchAnnouncementDto>>(emptyList()) }
+    var readAnnouncementIds by remember(organizationId, userId) {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+    var announcementReadStateAvailable by remember(organizationId, userId) {
+        mutableStateOf(false)
+    }
+    var markingAnnouncementReadIds by remember(organizationId, userId) {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+    var announcementReadError by remember(organizationId, userId) { mutableStateOf("") }
     var contacts by remember(organizationId) { mutableStateOf<List<ChurchContactDto>>(emptyList()) }
     var members by remember(organizationId) { mutableStateOf<List<ServiceMemberOption>>(emptyList()) }
     var ministryPositions by remember(organizationId) { mutableStateOf<List<MinistryPositionDto>>(emptyList()) }
@@ -189,6 +199,12 @@ fun MyChurchScreen(
     var announcementPinned by rememberSaveable { mutableStateOf(false) }
     var announcementExpiryDate by rememberSaveable(organizationId) { mutableStateOf<String?>(null) }
     var announcementAttachmentPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var announcementPublicationFilter by rememberSaveable(organizationId, userId) {
+        mutableStateOf("all")
+    }
+    var announcementReadFilter by rememberSaveable(organizationId, userId) {
+        mutableStateOf("all")
+    }
     var pendingImageTarget by remember { mutableStateOf("") }
     var uploadingMedia by remember { mutableStateOf(false) }
     var logoUrl by remember(organizationId) { mutableStateOf<String?>(null) }
@@ -332,6 +348,13 @@ fun MyChurchScreen(
                 val freshProfile = repository.loadChurchProfile(organizationId)
                 val freshSchedules = repository.loadServiceSchedules(organizationId)
                 val freshAnnouncements = repository.loadAnnouncements(organizationId, includeDrafts = canManage)
+                val freshAnnouncementReadIds = try {
+                    repository.loadReadAnnouncementIds(organizationId, userId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
                 val freshContacts = repository.loadChurchContacts(organizationId)
                 val freshMembers = teamRepository.loadTeamMembers(organizationId)
                 val freshMinistryPositions = managementRepository.loadMinistryPositions(organizationId)
@@ -339,6 +362,14 @@ fun MyChurchScreen(
                 profile = freshProfile
                 schedules = freshSchedules
                 announcements = freshAnnouncements
+                announcementReadStateAvailable = freshAnnouncementReadIds != null
+                if (freshAnnouncementReadIds != null) {
+                    readAnnouncementIds = freshAnnouncementReadIds
+                    announcementReadError = ""
+                } else {
+                    announcementReadFilter = "all"
+                    announcementReadError = "Personal read status is unavailable. Reconnect to refresh it."
+                }
                 contacts = freshContacts
                 members = freshMembers
                 ministryPositions = freshMinistryPositions
@@ -351,6 +382,30 @@ fun MyChurchScreen(
                 )
                 cachedAtMillis = savedAt
                 showingCachedSnapshot = false
+
+                val openedAnnouncement = openAnnouncementId?.let { targetId ->
+                    freshAnnouncements.firstOrNull {
+                        it.id == targetId && it.status == "published"
+                    }
+                }
+                if (
+                    openedAnnouncement != null &&
+                    freshAnnouncementReadIds != null &&
+                    openedAnnouncement.id !in freshAnnouncementReadIds
+                ) {
+                    try {
+                        repository.markAnnouncementRead(
+                            organizationId = organizationId,
+                            announcementId = openedAnnouncement.id,
+                            userId = userId
+                        )
+                        readAnnouncementIds = readAnnouncementIds + openedAnnouncement.id
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        announcementReadError = "This announcement could not be marked as read."
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -406,6 +461,34 @@ fun MyChurchScreen(
         )?.toString()
         announcementAttachmentPath = announcement?.attachmentPath
         announcementDialogOpen = true
+    }
+
+    fun markAnnouncementAsRead(announcement: ChurchAnnouncementDto) {
+        if (
+            !announcementReadStateAvailable ||
+            announcement.status != "published" ||
+            announcement.id in readAnnouncementIds ||
+            announcement.id in markingAnnouncementReadIds
+        ) return
+
+        markingAnnouncementReadIds = markingAnnouncementReadIds + announcement.id
+        scope.launch {
+            try {
+                repository.markAnnouncementRead(
+                    organizationId = organizationId,
+                    announcementId = announcement.id,
+                    userId = userId
+                )
+                readAnnouncementIds = readAnnouncementIds + announcement.id
+                announcementReadError = ""
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                announcementReadError = "Read status could not be saved. Try again."
+            } finally {
+                markingAnnouncementReadIds = markingAnnouncementReadIds - announcement.id
+            }
+        }
     }
 
     suspend fun persistAnnouncementSnapshot(
@@ -1023,38 +1106,98 @@ fun MyChurchScreen(
                         if (canManage && (undoRedo.hasHistory || undoRedo.statusMessage.isNotBlank())) {
                             UnityHubUndoRedoBar(controller = undoRedo)
                         }
-                        val visibleAnnouncements = announcements.filter { announcement ->
+                        val unfilteredAnnouncements = announcements.filter { announcement ->
                             canManage || !ChurchAnnouncementExpiryRules.isExpired(
                                 announcement.expiresAt, java.time.Instant.now()
                             )
                         }
+                        ChurchAnnouncementFilters(
+                            canManage = canManage,
+                            readStateAvailable = announcementReadStateAvailable,
+                            publicationFilter = announcementPublicationFilter,
+                            onPublicationFilterChange = { announcementPublicationFilter = it },
+                            readFilter = announcementReadFilter,
+                            onReadFilterChange = { announcementReadFilter = it }
+                        )
+                        if (announcementReadError.isNotBlank()) {
+                            Text(
+                                announcementReadError,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        val visibleAnnouncements = ChurchAnnouncementListRules.filter(
+                            announcements = unfilteredAnnouncements,
+                            canManage = canManage,
+                            publicationFilter = announcementPublicationFilter,
+                            readFilter = if (announcementReadStateAvailable) announcementReadFilter else "all",
+                            readAnnouncementIds = readAnnouncementIds
+                        )
                         if (visibleAnnouncements.isEmpty() && error.isBlank()) {
+                            val emptyTitle = when {
+                                unfilteredAnnouncements.isEmpty() -> "No current announcements"
+                                announcementReadStateAvailable && announcementReadFilter == "unread" -> "You're all caught up"
+                                announcementReadStateAvailable && announcementReadFilter == "read" -> "No read announcements"
+                                announcementPublicationFilter == "draft" -> "No drafts"
+                                announcementPublicationFilter == "archived" -> "No archived announcements"
+                                announcementPublicationFilter == "published" -> "No published announcements"
+                                else -> "No announcements match these filters"
+                            }
+                            val canCreateFromEmpty = canManage &&
+                                unfilteredAnnouncements.isEmpty() &&
+                                announcementPublicationFilter == "all" &&
+                                announcementReadFilter == "all"
                             UnityHubEmptyState(
-                                title = "No current announcements",
-                                description = if (canManage) {
-                                    "Share an update with church members or leaders."
+                                title = emptyTitle,
+                                description = if (unfilteredAnnouncements.isEmpty()) {
+                                    if (canManage) {
+                                        "Share an update with church members or leaders."
+                                    } else {
+                                        "Published church announcements will appear here."
+                                    }
                                 } else {
-                                    "Published church announcements will appear here."
+                                    "Change the filters to see other announcements."
                                 },
-                                actionLabel = if (canManage) "Create announcement" else null,
+                                actionLabel = if (canCreateFromEmpty) "Create announcement" else null,
                                 centered = false,
-                                onAction = if (canManage) ({ beginAnnouncementEdit() }) else null
+                                onAction = if (canCreateFromEmpty) ({ beginAnnouncementEdit() }) else null
                             )
                         } else {
                             visibleAnnouncements.forEach { announcement ->
+                                val isUnread = announcementReadStateAvailable &&
+                                    announcement.status == "published" &&
+                                    announcement.id !in readAnnouncementIds
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Text(announcement.title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                                        if (announcement.isPinned) UnityHubStatusChip(label = "Pinned", tone = UnityHubFeedbackTone.Warning)
-                                        if (announcement.status == "draft") UnityHubStatusChip(label = "Draft", tone = UnityHubFeedbackTone.Neutral)
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            announcement.title,
+                                            modifier = Modifier.weight(1f),
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        if (isUnread) {
+                                            UnityHubStatusChip(label = "New", tone = UnityHubFeedbackTone.Neutral)
+                                        }
+                                        if (announcement.isPinned) {
+                                            UnityHubStatusChip(label = "Pinned", tone = UnityHubFeedbackTone.Warning)
+                                        }
+                                        when (announcement.status) {
+                                            "draft" -> UnityHubStatusChip(label = "Draft", tone = UnityHubFeedbackTone.Neutral)
+                                            "archived" -> UnityHubStatusChip(label = "Archived", tone = UnityHubFeedbackTone.Neutral)
+                                        }
                                         if (canManage) IconButton(onClick = { beginAnnouncementEdit(announcement) }) {
                                             Icon(Icons.Default.Edit, contentDescription = "Edit announcement")
                                         }
                                     }
                                     Text(announcement.body, style = MaterialTheme.typography.bodySmall)
                                     if (!announcement.attachmentPath.isNullOrBlank()) {
-                                        Text("Attachment included", style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.secondary)
+                                        Text(
+                                            "Attachment included",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
                                     }
                                     val expiryDate = ChurchAnnouncementExpiryRules.dateForExpiry(
                                         announcement.expiresAt, ZoneId.systemDefault()
@@ -1073,11 +1216,31 @@ fun MyChurchScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Text(
-                                        announcement.publishAt ?: announcement.createdAt,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            announcement.publishAt ?: announcement.createdAt,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        if (isUnread) {
+                                            TextButton(
+                                                onClick = { markAnnouncementAsRead(announcement) },
+                                                enabled = announcement.id !in markingAnnouncementReadIds
+                                            ) {
+                                                Text(
+                                                    if (announcement.id in markingAnnouncementReadIds) {
+                                                        "Saving…"
+                                                    } else {
+                                                        "Mark as read"
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
