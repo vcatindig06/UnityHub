@@ -1,10 +1,10 @@
 package com.unityhub.app.ui
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -63,6 +63,6 @@ class ChurchEventDateRangeFilterTest {
 
         composeRule.onNodeWithText("From · Select date").assertIsDisplayed()
         composeRule.onNodeWithText("Through · Select date").assertIsDisplayed()
-        composeRule.onNodeWithText("Clear dates").assertDoesNotExist()
+        assertEquals(0, composeRule.onAllNodesWithText("Clear dates").fetchSemanticsNodes().size)
     }
 }
