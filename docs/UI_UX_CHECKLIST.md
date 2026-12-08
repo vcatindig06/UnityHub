@@ -183,3 +183,6 @@ The unchecked release checks require physical-device or accessibility-service te
 
 
 - [x] Keep selected-day availability coverage aligned with active member/ministry/search filters; count distinct members and clearly separate no-visible-response from Unavailable without inferring private entries (M72).
+
+
+- [x] Add Events From / Through date controls in the filter dialog; apply selected bounds consistently to list, month and agenda views, including recurring occurrences (M73).
