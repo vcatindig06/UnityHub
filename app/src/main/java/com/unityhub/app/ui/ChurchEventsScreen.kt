@@ -612,8 +612,21 @@ fun ChurchEventsScreen(
 
     val today = LocalDate.now(zone)
     val dateRangeStart = dateRangeStartIso.takeIf(String::isNotBlank)?.let { LocalDate.parse(it) }
-    val dateRangeEnd = dateRangeEndIso.takeIf(String::isNotBlank)?.let(LocalDate::parse)
+    val dateRangeEnd = dateRangeEndIso.takeIf(String::isNotBlank)?.let { LocalDate.parse(it) }
     val dateRangeActive = dateRangeStart != null && dateRangeEnd != null
+    // Upcoming and Past remain time-correct when a custom range spans both
+    // sides of today. Drafts and cancelled events use the full chosen range.
+    val dateRangeWindowStart = if (!dateRangeActive) null else when (filter) {
+        "upcoming" -> maxOf(dateRangeStart!!, today)
+        else -> dateRangeStart
+    }
+    val dateRangeWindowEnd = if (!dateRangeActive) null else when (filter) {
+        "past" -> minOf(dateRangeEnd!!, today.minusDays(1))
+        else -> dateRangeEnd
+    }
+    val dateRangeWindowValid = dateRangeWindowStart != null &&
+        dateRangeWindowEnd != null &&
+        !dateRangeWindowEnd.isBefore(dateRangeWindowStart)
     val categories = events.map { it.category }.filter(String::isNotBlank).distinct().sorted()
     val filtered = events.filter { event ->
         val matchesStatus = when (filter) {
@@ -633,7 +646,12 @@ fun ChurchEventsScreen(
             }
         }
         val matchesDateRange = if (dateRangeActive) {
-            churchEventHasOccurrenceInDateRange(event, dateRangeStart!!, dateRangeEnd!!, zone)
+            dateRangeWindowValid && churchEventHasOccurrenceInDateRange(
+                event,
+                dateRangeWindowStart!!,
+                dateRangeWindowEnd!!,
+                zone
+            )
         } else {
             true
         }
@@ -644,8 +662,8 @@ fun ChurchEventsScreen(
             (categoryFilter == "all" || event.category == categoryFilter)
     }
     val calendarDates = remember(displayedMonth) { unityHubMonthGridDates(displayedMonth) }
-    val monthWindowStart = dateRangeStart?.let { maxOf(calendarDates.first(), it) } ?: calendarDates.first()
-    val monthWindowEnd = dateRangeEnd?.let { minOf(calendarDates.last(), it) } ?: calendarDates.last()
+    val monthWindowStart = dateRangeWindowStart?.let { maxOf(calendarDates.first(), it) } ?: calendarDates.first()
+    val monthWindowEnd = dateRangeWindowEnd?.let { minOf(calendarDates.last(), it) } ?: calendarDates.last()
     val monthEvents = if (monthWindowEnd.isBefore(monthWindowStart)) {
         emptyList()
     } else {
@@ -656,15 +674,17 @@ fun ChurchEventsScreen(
             monthEvents.count { event -> churchEventOverlapsLocalDate(event, date, zone) }
         }
     }
-    val agendaWindowStart = dateRangeStart?.let { maxOf(selectedDate, it) } ?: selectedDate
-    val agendaWindowEnd = dateRangeEnd?.let { minOf(selectedDate.plusDays(13), it) } ?: selectedDate.plusDays(13)
+    val agendaWindowStart = dateRangeWindowStart?.let { maxOf(selectedDate, it) } ?: selectedDate
+    val agendaWindowEnd = dateRangeWindowEnd?.let { minOf(selectedDate.plusDays(13), it) } ?: selectedDate.plusDays(13)
     val agendaEvents = if (agendaWindowEnd.isBefore(agendaWindowStart)) {
         emptyList()
     } else {
         expandChurchEventOccurrences(filtered, agendaWindowStart, agendaWindowEnd, zone)
     }
-    val listEvents = if (dateRangeActive) {
-        expandChurchEventOccurrences(filtered, dateRangeStart!!, dateRangeEnd!!, zone)
+    val listEvents = if (dateRangeActive && dateRangeWindowValid) {
+        expandChurchEventOccurrences(filtered, dateRangeWindowStart!!, dateRangeWindowEnd!!, zone)
+    } else if (dateRangeActive) {
+        emptyList()
     } else {
         filtered
     }
