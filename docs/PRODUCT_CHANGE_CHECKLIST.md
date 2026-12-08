@@ -1079,7 +1079,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M69 — My Church full-screen profile editor (2026-12-08)
 
-**Implemented on `feat/my-church-profile-editor-m69`; CI validation pending.**
+**Merged to `main` in PR #134 after Android and Community SQL CI passed (workflow run [48008074552](https://github.com/vcatindig06/UnityHub/actions/runs/48008074552)).**
 
 - [x] Replace the height-limited church profile AlertDialog with the shared full-screen Community editor shell.
 - [x] Group the existing church profile fields into Church identity, Vision and mission, Location and contact, and Online presence sections.
@@ -1087,10 +1087,28 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Preserve the existing organization-scoped `church_profiles` data contract, mutation acknowledgement, cache invalidation, and server-enforced administrator/worship-leader RLS.
 - [x] Keep profile form values in the existing organization-scoped `rememberSaveable` state and show save failures in the editor.
 - [x] Add Compose UI coverage for grouped fields, editing, sticky Save behavior, error visibility, and Close callback.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, updater simulation, and Community SQL/RLS workflow gates (PR #134, workflow run [48008074552](https://github.com/vcatindig06/UnityHub/actions/runs/48008074552)).
 - [ ] Verify keyboard insets, large font scales, TalkBack field order, and phone/tablet behavior on a physical Android device.
 
 **Delivery gate:** Profile editor presentation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
+
+### M70 — Home church summary and next-service accuracy (2026-12-08)
+
+**Implemented on `feat/home-church-summary-next-service-m70`; CI validation pending.**
+
+- [x] Pass the existing organization name into the Home dashboard and display it in the My Church summary.
+- [x] Keep the summary available when optional profile details or service schedules have not yet been configured.
+- [x] Hide blank descriptions and missing service details instead of displaying placeholder copy.
+- [x] Resolve the next active regular service by its actual upcoming instant, comparing each schedule in its own IANA timezone.
+- [x] Skip inactive or malformed legacy schedule rows without preventing the Home screen from rendering.
+- [x] Use one explicit Details action rather than overlapping card and button click targets.
+- [x] Add unit tests for next-service ordering, same-day services, timezone comparisons, exact-start boundaries, and invalid rows.
+- [x] Add Compose tests for organization-name visibility, optional-field suppression, and the Details callback.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates.
+- [ ] Verify the Home church summary and time-zone display with configured/unconfigured profiles on a physical Android device.
+
+**Delivery gate:** Home presentation and next-service projection only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
 
 
 ### M70 — Home church summary and next-service accuracy (2026-12-08)
