@@ -1088,74 +1088,78 @@ fun MyChurchScreen(
     }
 
     if (editOpen) {
-        AlertDialog(
-            onDismissRequest = { if (!saving) editOpen = false },
-            title = { Text("Church profile") },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("Public details that members can see. Keep the short description under 280 characters.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    ChurchEditField("Short description", shortDescription, { shortDescription = it }, 280)
-                    ChurchEditField("About the church", bio, { bio = it }, 3_000, minLines = 3)
-                    ChurchEditField("Vision", vision, { vision = it }, 1_000)
-                    ChurchEditField("Mission", mission, { mission = it }, 1_000)
-                    ChurchEditField("Address", address, { address = it }, 250)
-                    ChurchEditField("City", city, { city = it }, 100)
-                    ChurchEditField("Region", region, { region = it }, 100)
-                    ChurchEditField("Country", country, { country = it }, 80)
-                    ChurchEditField("Public phone", phone, { phone = it }, 40)
-                    ChurchEditField("Public email", email, { email = it }, 160)
-                    ChurchEditField("Website URL", website, { website = it }, 300)
-                    ChurchEditField("Facebook URL", facebook, { facebook = it }, 300)
-                    ChurchEditField("Instagram URL", instagram, { instagram = it }, 300)
-                    ChurchEditField("YouTube URL", youtube, { youtube = it }, 300)
-                }
+        ChurchProfileEditor(
+            form = ChurchProfileForm(
+                shortDescription = shortDescription,
+                bio = bio,
+                vision = vision,
+                mission = mission,
+                address = address,
+                city = city,
+                region = region,
+                country = country,
+                phone = phone,
+                email = email,
+                website = website,
+                facebook = facebook,
+                instagram = instagram,
+                youtube = youtube
+            ),
+            saving = saving,
+            canSave = shortDescription.length <= 280 && bio.length <= 3_000,
+            errorMessage = error,
+            onFormChange = { changed ->
+                shortDescription = changed.shortDescription
+                bio = changed.bio
+                vision = changed.vision
+                mission = changed.mission
+                address = changed.address
+                city = changed.city
+                region = changed.region
+                country = changed.country
+                phone = changed.phone
+                email = changed.email
+                website = changed.website
+                facebook = changed.facebook
+                instagram = changed.instagram
+                youtube = changed.youtube
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        scope.launch {
-                            saving = true
-                            error = ""
-                            try {
-                                repository.saveChurchProfile(
-                                    current = profile,
-                                    organizationId = organizationId,
-                                    userId = userId,
-                                    shortDescription = shortDescription,
-                                    bio = bio,
-                                    vision = vision,
-                                    mission = mission,
-                                    address = address,
-                                    city = city,
-                                    region = region,
-                                    country = country,
-                                    phone = phone,
-                                    email = email,
-                                    website = website,
-                                    facebook = facebook,
-                                    instagram = instagram,
-                                    youtube = youtube
-                                )
-                                editOpen = false
-                                reload()
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (failure: Exception) {
-                                error = failure.message ?: "Church profile could not be saved."
-                            } finally {
-                                saving = false
-                            }
-                        }
-                    },
-                    enabled = !saving && shortDescription.length <= 280 && bio.length <= 3_000
-                ) {
-                    if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save")
+            onDismiss = { editOpen = false },
+            onSave = { submitted ->
+                scope.launch {
+                    saving = true
+                    error = ""
+                    try {
+                        repository.saveChurchProfile(
+                            current = profile,
+                            organizationId = organizationId,
+                            userId = userId,
+                            shortDescription = submitted.shortDescription,
+                            bio = submitted.bio,
+                            vision = submitted.vision,
+                            mission = submitted.mission,
+                            address = submitted.address,
+                            city = submitted.city,
+                            region = submitted.region,
+                            country = submitted.country,
+                            phone = submitted.phone,
+                            email = submitted.email,
+                            website = submitted.website,
+                            facebook = submitted.facebook,
+                            instagram = submitted.instagram,
+                            youtube = submitted.youtube
+                        )
+                        editOpen = false
+                        reload()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "Church profile could not be saved."
+                    } finally {
+                        saving = false
+                    }
                 }
-            },
-            dismissButton = { TextButton(onClick = { editOpen = false }, enabled = !saving) { Text("Cancel") } }
+            }
         )
     }
 

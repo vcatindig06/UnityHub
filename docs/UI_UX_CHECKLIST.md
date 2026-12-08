@@ -167,3 +167,7 @@ The unchecked release checks require physical-device or accessibility-service te
 
 - [x] Restrict service-plan and rehearsal notification deep links to the active organization.
 - [ ] Verify cross-organization service and rehearsal notification behavior on physical devices.
+
+
+- [x] Use a sectioned full-screen My Church profile editor with persistent Save/Close actions; keep all profile fields scrollable and show save errors without dismissing the form.
+- [ ] Verify My Church profile editor keyboard insets, TalkBack order, large font scale, and compact/wide layouts on physical Android devices.
