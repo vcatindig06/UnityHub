@@ -1,5 +1,5 @@
 begin;
-select plan(45);
+select plan(53);
 
 -- Deterministic fixtures are created by the migration owner before switching
 -- to the authenticated role, so the assertions exercise actual RLS policies.
@@ -58,6 +58,12 @@ values
  ('10000000-0000-0000-0000-000000000001','Leaders','Leaders only','leaders','published','00000000-0000-0000-0000-000000000001',null),
  ('10000000-0000-0000-0000-000000000001','Expired','Past announcement','organization','published','00000000-0000-0000-0000-000000000001',now()-interval '1 second');
 
+insert into public.church_announcement_reads (announcement_id, organization_id, user_id)
+select id, organization_id, '00000000-0000-0000-0000-000000000001'
+from public.church_announcements
+where title = 'Public'
+on conflict do nothing;
+
 insert into public.church_contacts
  (organization_id,full_name,role_label,contact_type,contact_value,visibility,created_by,is_active)
 values
@@ -88,6 +94,53 @@ select is((select count(*) from public.church_profiles),1::bigint,'member reads 
 select is((select count(*) from public.member_availability_blocks),2::bigint,'member sees own private block and organization-shared blocks, not leaders/private others');
 select is((select count(*) from public.member_leave_requests),2::bigint,'member sees their own pending request and draft, not another member reason');
 select is((select count(*) from public.church_announcements),1::bigint,'member sees published organization announcements only');
+select is(
+ (select count(*) from public.church_announcement_reads),
+ 0::bigint,
+ 'members cannot read other accounts announcement read receipts'
+);
+select lives_ok(
+ $m71$insert into public.church_announcement_reads (announcement_id,organization_id,user_id)
+   select id,organization_id,'00000000-0000-0000-0000-000000000002'
+   from public.church_announcements where title='Public'$m71$,
+ 'members can mark an audience-visible published announcement as read for themselves'
+);
+select is(
+ (select count(*) from public.church_announcement_reads),
+ 1::bigint,
+ 'members can read back their own announcement read receipt'
+);
+select throws_ok(
+ $m71$insert into public.church_announcement_reads (announcement_id,organization_id,user_id)
+   select id,organization_id,'00000000-0000-0000-0000-000000000001'
+   from public.church_announcements where title='Public'$m71$,
+ '42501', null,
+ 'members cannot create read receipts for another account'
+);
+select throws_ok(
+ $m71$insert into public.church_announcement_reads (announcement_id,organization_id,user_id)
+   select id,'10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002'
+   from public.church_announcements where title='Public'$m71$,
+ '42501', null,
+ 'members cannot attach a read receipt to another organization'
+);
+select throws_ok(
+ $m71$insert into public.church_announcements
+   (organization_id,title,body,audience,status,created_by)
+   values('10000000-0000-0000-0000-000000000001','Member post','Not allowed',
+          'organization','draft','00000000-0000-0000-0000-000000000002')$m71$,
+ '42501', null,
+ 'regular members cannot create or moderate church announcements'
+);
+select lives_ok(
+ $m71$update public.church_announcements set status='archived' where title='Public'$m71$,
+ 'a regular member update attempt is safely filtered by announcement RLS'
+);
+select is(
+ (select status from public.church_announcements where title='Public'),
+ 'published',
+ 'a regular member cannot archive a published church announcement'
+);
 select is(
  (select count(*) from public.church_announcements where title='Expired'),
  0::bigint,

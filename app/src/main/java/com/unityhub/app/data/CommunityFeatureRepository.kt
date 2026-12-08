@@ -1397,6 +1397,22 @@ class CommunityFeatureRepository(
         )
     }
 
+    /**
+     * Returns only the signed-in member's read receipts. RLS on
+     * church_announcement_reads independently restricts rows to auth.uid();
+     * this explicit user filter keeps the client query narrow as well.
+     */
+    suspend fun loadReadAnnouncementIds(
+        organizationId: String,
+        userId: String
+    ): Set<String> = client.from("church_announcement_reads").select {
+        filter {
+            eq("organization_id", organizationId)
+            eq("user_id", userId)
+        }
+    }.decodeList<AnnouncementReadDto>()
+        .mapTo(linkedSetOf()) { it.announcementId }
+
     suspend fun markAnnouncementRead(organizationId: String, announcementId: String, userId: String) {
         val existing = client.from("church_announcement_reads").select {
             filter {
