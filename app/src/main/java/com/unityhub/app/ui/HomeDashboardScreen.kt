@@ -56,7 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.work.WorkInfo
@@ -113,6 +113,7 @@ private data class HomeChurchPageSnapshot(
 @Composable
 fun HomeDashboardScreen(
     organizationId: String,
+    organizationName: String,
     userId: String,
     role: String?,
     memberCount: Int,
@@ -162,6 +163,9 @@ fun HomeDashboardScreen(
     var churchProfile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
     var churchSchedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
     var churchInformationLoading by remember(organizationId) { mutableStateOf(true) }
+    val nextChurchSchedule = remember(churchSchedules) {
+        HomeDashboardRules.nextChurchService(churchSchedules, Instant.now())
+    }
 
     LaunchedEffect(organizationId, userId) {
         val cached = WorkspacePageMemoryCache.read(
@@ -540,36 +544,18 @@ fun HomeDashboardScreen(
             }
         }
 
-        if (!churchInformationLoading && (
-                !churchProfile?.shortDescription.isNullOrBlank() || churchSchedules.isNotEmpty()
-            )
-        ) {
+        if (organizationName.isNotBlank()) {
             item {
-                UnityHubSurfaceCard(
-                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpenChurch() },
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("My Church", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            TextButton(onClick = onOpenChurch) { Text("Details") }
-                        }
-                        churchProfile?.shortDescription?.takeIf(String::isNotBlank)?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall)
-                        }
-                        churchSchedules.firstOrNull()?.let { schedule ->
-                            Text(
-                                homeChurchServiceLabel(schedule),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
+                HomeChurchSummaryCard(
+                    organizationName = organizationName,
+                    shortDescription = if (churchInformationLoading) null else churchProfile?.shortDescription,
+                    upcomingServiceLabel = if (churchInformationLoading) {
+                        null
+                    } else {
+                        nextChurchSchedule?.let(::homeChurchServiceLabel)
+                    },
+                    onOpenChurch = onOpenChurch
+                )
             }
         }
 
@@ -1104,6 +1090,60 @@ private fun dashboardRoleLabel(role: String?): String = when (role) {
     else -> "Team Member"
 }
 
+
+@Composable
+internal fun HomeChurchSummaryCard(
+    organizationName: String,
+    shortDescription: String?,
+    upcomingServiceLabel: String?,
+    onOpenChurch: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val churchName = organizationName.trim()
+    if (churchName.isBlank()) return
+
+    UnityHubSurfaceCard(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        "My Church",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        churchName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                TextButton(onClick = onOpenChurch) { Text("Details") }
+            }
+            shortDescription?.trim()?.takeIf(String::isNotBlank)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall)
+            }
+            upcomingServiceLabel?.trim()?.takeIf(String::isNotBlank)?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
 
 private fun homeChurchServiceLabel(schedule: ChurchServiceScheduleDto): String {
     val weekday = runCatching {
