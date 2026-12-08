@@ -2,7 +2,14 @@ package com.unityhub.app.ui
 
 import com.unityhub.app.data.MyServiceAssignment
 import com.unityhub.app.data.ServicePlanDto
+import com.unityhub.app.data.ChurchServiceScheduleDto
+import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.TemporalAdjusters
 
 internal enum class HomeGettingStartedAction {
     AddSong,
@@ -102,6 +109,46 @@ object HomeDashboardRules {
                 completed = memberCount > 1
             )
         )
+    }
+
+    /**
+     * Returns the next active weekly service by actual instant, not by the
+     * weekday ordering used by the schedule list. Each schedule is evaluated
+     * in its own IANA time zone so services in different zones compare fairly.
+     * Invalid legacy schedule values are ignored rather than breaking Home.
+     */
+    internal fun nextChurchService(
+        schedules: List<ChurchServiceScheduleDto>,
+        now: Instant
+    ): ChurchServiceScheduleDto? {
+        val candidates = schedules.mapNotNull { schedule ->
+            if (!schedule.isActive) {
+                null
+            } else {
+                runCatching {
+                    val zone = ZoneId.of(schedule.timeZone)
+                    val startTime = LocalTime.parse(schedule.startTime)
+                    val weekday = DayOfWeek.of(schedule.dayOfWeek)
+                    val localToday = now.atZone(zone).toLocalDate()
+                    var serviceDate = localToday.with(TemporalAdjusters.nextOrSame(weekday))
+                    var serviceStart = ZonedDateTime.of(serviceDate, startTime, zone)
+
+                    // A service that has already started is no longer the next
+                    // occurrence; move to the next weekly occurrence.
+                    if (!serviceStart.toInstant().isAfter(now)) {
+                        serviceDate = serviceDate.plusWeeks(1)
+                        serviceStart = ZonedDateTime.of(serviceDate, startTime, zone)
+                    }
+                    serviceStart.toInstant() to schedule
+                }.getOrNull()
+            }
+        }
+        return candidates.minWithOrNull(
+            compareBy<Pair<Instant, ChurchServiceScheduleDto>>(
+                { it.first },
+                { it.second.title.lowercase() }
+            )
+        )?.second
     }
 
     fun upcomingPlans(
