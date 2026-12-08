@@ -1065,12 +1065,12 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M68 — Organization-scoped service and rehearsal deep links (2026-12-07)
 
-**Implemented on `fix/organization-scoped-deep-links-m68`; validation pending.**
+**Implemented on `fix/organization-scoped-deep-links-m68`; Android and Community SQL CI passed in PR #133 (workflow run [47773419954](https://github.com/vcatindig06/UnityHub/actions/runs/47773419954)).**
 
 - [x] Require the incoming organization ID to match the active organization before opening service-plan or rehearsal targets.
 - [x] Route missing or mismatched organization identifiers to Notifications instead of attempting to open a potentially foreign target.
 - [x] Add regression tests for cross-organization and missing-organization service/rehearsal payloads.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and repository workflow gates (PR #133, workflow run [47773419954](https://github.com/vcatindig06/UnityHub/actions/runs/47773419954)).
 - [ ] Verify service and rehearsal notifications after switching between two organization accounts on physical Android devices.
 
 **Delivery gate:** Deep-link validation only. No database migration, RLS change, production data, permissions, app version, stable update, or release changes.
