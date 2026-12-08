@@ -551,12 +551,6 @@ fun MyAvailabilityScreen(
         val range = CommunityCalendarRules.inclusiveLocalDateRange(request.startsAt, request.endsAt, requestZone)
         range?.let { selectedDate >= it.first && selectedDate <= it.second } == true
     }
-    val coverageAvailable = allSelectedBlocks.filter { it.status == "available" }.map { it.userId }.distinct().size
-    val coverageBusy = allSelectedBlocks.filter { it.status == "busy" }.map { it.userId }.distinct().size
-    val coverageUnavailable = allSelectedBlocks.filter { it.status == "unavailable" }.map { it.userId }.distinct().size
-    val coverageTentative = allSelectedBlocks.filter { it.status == "tentative" }.map { it.userId }.distinct().size
-    val coverageRecordedMembers = allSelectedBlocks.map { it.userId }.distinct().size
-
     // Coverage uses the same member, ministry, and search scope as the directory,
     // but deliberately ignores the availability-state filter so all states remain comparable.
     val coverageMemberUserIds = remember(
@@ -575,6 +569,17 @@ fun MyAvailabilityScreen(
             }
             .map { it.userId }
             .toSet()
+    }
+    // Use the same member/ministry/search scope as period coverage. The
+    // availability-state filter is intentionally excluded so the summary
+    // always compares every visible state on the selected day.
+    val selectedDayCoverage = remember(blocksByDate, coverageMemberUserIds, selectedDate) {
+        AvailabilityCoverageRules.summarize(
+            blocksByDate = blocksByDate,
+            memberUserIds = coverageMemberUserIds,
+            startDate = selectedDate,
+            endDateExclusive = selectedDate.plusDays(1)
+        ).days.single()
     }
     val coverageRange = remember(
         blocksByDate, coverageMemberUserIds, visibleWindowStart, visibleWindowEndExclusive
@@ -984,14 +989,25 @@ fun MyAvailabilityScreen(
             UnityHubSurfaceCard(contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Availability coverage · selected day", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("$coverageAvailable available", style = MaterialTheme.typography.labelSmall)
-                        Text("$coverageBusy busy", style = MaterialTheme.typography.labelSmall)
-                        Text("$coverageUnavailable unavailable", style = MaterialTheme.typography.labelSmall)
-                        Text("$coverageTentative tentative", style = MaterialTheme.typography.labelSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("${selectedDayCoverage.availableMembers} available", style = MaterialTheme.typography.labelSmall)
+                        Text("${selectedDayCoverage.busyMembers} busy", style = MaterialTheme.typography.labelSmall)
+                        Text("${selectedDayCoverage.unavailableMembers} unavailable", style = MaterialTheme.typography.labelSmall)
+                        Text("${selectedDayCoverage.tentativeMembers} tentative", style = MaterialTheme.typography.labelSmall)
                     }
-                    Text("$coverageRecordedMembers of ${members.size} members have availability recorded on $selectedDate",
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "${selectedDayCoverage.respondedMembers} of ${selectedDayCoverage.totalMembers} members have shared availability on $selectedDate",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "${selectedDayCoverage.noVisibleResponseMembers} with no shared response. This is not an unavailable status; private or otherwise hidden entries are not inferred.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
