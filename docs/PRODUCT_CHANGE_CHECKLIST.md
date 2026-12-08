@@ -36,6 +36,7 @@
 
 ### Church profile and details
 - [ ] Church name, logo/cover image, concise bio, full description, denomination/tradition (optional), and founding year (optional).
+- [x] Use a sectioned full-screen church profile editor with Save/Close actions pinned outside the scroll area; preserve the existing saved form state and show write failures without closing the editor (M69).
 - [ ] Address, city/region, map link, primary phone, email, website, and social links.
 - [ ] Primary service schedule with day, start/end time, timezone, venue, and service type; support multiple service schedules.
 - [ ] Contact persons with name, role, and contact method; expose private contacts only to permitted roles.
@@ -1074,3 +1075,19 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify service and rehearsal notifications after switching between two organization accounts on physical Android devices.
 
 **Delivery gate:** Deep-link validation only. No database migration, RLS change, production data, permissions, app version, stable update, or release changes.
+
+
+### M69 — My Church full-screen profile editor (2026-12-08)
+
+**Implemented on `feat/my-church-profile-editor-m69`; CI validation pending.**
+
+- [x] Replace the height-limited church profile AlertDialog with the shared full-screen Community editor shell.
+- [x] Group the existing church profile fields into Church identity, Vision and mission, Location and contact, and Online presence sections.
+- [x] Keep Save and Close actions visible while the profile fields scroll; keep dismissal disabled during writes.
+- [x] Preserve the existing organization-scoped `church_profiles` data contract, mutation acknowledgement, cache invalidation, and server-enforced administrator/worship-leader RLS.
+- [x] Keep profile form values in the existing organization-scoped `rememberSaveable` state and show save failures in the editor.
+- [x] Add Compose UI coverage for grouped fields, editing, sticky Save behavior, error visibility, and Close callback.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates.
+- [ ] Verify keyboard insets, large font scales, TalkBack field order, and phone/tablet behavior on a physical Android device.
+
+**Delivery gate:** Profile editor presentation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
