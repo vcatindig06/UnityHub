@@ -1151,7 +1151,7 @@ private fun homeChurchServiceLabel(schedule: ChurchServiceScheduleDto): String {
     }.getOrDefault("Weekly")
     val time = runCatching {
         LocalTime.parse(schedule.startTime)
-            .format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
+            .format(DateTimeFormatter.ofPattern("hh:mm a", Locale.US))
     }.getOrDefault(schedule.startTime)
     return "Next regular service · " + weekday + " · " + time + " · " + schedule.timeZone
 }
