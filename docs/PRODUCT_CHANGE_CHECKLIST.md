@@ -30,8 +30,8 @@
 
 ### Entry points and visibility
 - [ ] Add **My Church** as a Community destination without consuming a core bottom-navigation slot.
-- [ ] Show a concise church summary on Home: church name, short description, next service day/time, and one primary open-details action.
-- [ ] Keep the Home summary compact and hide fields that are not configured; do not show placeholder values.
+- [x] Show a concise church summary on Home: church name, short description, next upcoming regular service day/time, and one primary Details action (M70).
+- [x] Keep the Home summary compact and hide fields that are not configured; show the organization name even before optional church profile fields are added (M70).
 - [ ] Allow members to view church details while restricting edits to authorized church administrators/leaders.
 
 ### Church profile and details
@@ -1091,3 +1091,21 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify keyboard insets, large font scales, TalkBack field order, and phone/tablet behavior on a physical Android device.
 
 **Delivery gate:** Profile editor presentation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
+
+### M70 — Home church summary and next-service accuracy (2026-12-08)
+
+**Implemented on `feat/home-church-summary-next-service-m70`; CI validation pending.**
+
+- [x] Pass the existing organization name into the Home dashboard and display it in the My Church summary.
+- [x] Keep the summary available when optional profile details or service schedules have not yet been configured.
+- [x] Hide blank descriptions and missing service details instead of displaying placeholder copy.
+- [x] Resolve the next active regular service by its actual upcoming instant, comparing each schedule in its own IANA timezone.
+- [x] Skip inactive or malformed legacy schedule rows without preventing the Home screen from rendering.
+- [x] Use one explicit Details action rather than overlapping card and button click targets.
+- [x] Add unit tests for next-service ordering, same-day services, timezone comparisons, exact-start boundaries, and invalid rows.
+- [x] Add Compose tests for organization-name visibility, optional-field suppression, and the Details callback.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates.
+- [ ] Verify the Home church summary and time-zone display with configured/unconfigured profiles on a physical Android device.
+
+**Delivery gate:** Home presentation and next-service projection only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
