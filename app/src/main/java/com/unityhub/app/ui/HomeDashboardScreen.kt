@@ -163,9 +163,7 @@ fun HomeDashboardScreen(
     var churchProfile by remember(organizationId) { mutableStateOf<ChurchProfileDto?>(null) }
     var churchSchedules by remember(organizationId) { mutableStateOf<List<ChurchServiceScheduleDto>>(emptyList()) }
     var churchInformationLoading by remember(organizationId) { mutableStateOf(true) }
-    val nextChurchSchedule = remember(churchSchedules) {
-        HomeDashboardRules.nextChurchService(churchSchedules, Instant.now())
-    }
+    val nextChurchSchedule = HomeDashboardRules.nextChurchService(churchSchedules, Instant.now())
 
     LaunchedEffect(organizationId, userId) {
         val cached = WorkspacePageMemoryCache.read(
@@ -1055,7 +1053,7 @@ private fun dashboardDateTimeLabel(dateValue: String?, timeValue: String?, today
     }
     val timeLabel = timeValue?.let {
         runCatching {
-            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("hh-mm a", Locale.US))
+            LocalTime.parse(it).format(DateTimeFormatter.ofPattern("hh:mm a", Locale.US))
         }.getOrNull()
     }
     return if (timeLabel.isNullOrBlank()) dateLabel else "$dateLabel · $timeLabel"
