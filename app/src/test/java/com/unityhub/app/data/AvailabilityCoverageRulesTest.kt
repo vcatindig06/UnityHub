@@ -96,6 +96,52 @@ class AvailabilityCoverageRulesTest {
     }
 
     @Test
+    fun selectedDayCoverageCountsMembersNotBlocksAndSeparatesNoVisibleResponse() {
+        val date = LocalDate.parse("2026-12-12")
+        val summary = AvailabilityCoverageRules.summarize(
+            blocksByDate = mapOf(
+                date to listOf(
+                    block("a1", "member-a", "available"),
+                    block("a2", "member-a", "busy"),
+                    block("b1", "member-b", "busy"),
+                    block("c1", "member-c", "tentative")
+                )
+            ),
+            memberUserIds = listOf("member-a", "member-a", "member-b", "member-c", "member-d"),
+            startDate = date,
+            endDateExclusive = date.plusDays(1)
+        ).days.single()
+
+        assertEquals(4, summary.totalMembers)
+        assertEquals(3, summary.respondedMembers)
+        assertEquals(1, summary.noVisibleResponseMembers)
+        assertEquals(1, summary.availableMembers)
+        assertEquals(2, summary.busyMembers)
+        assertEquals(0, summary.unavailableMembers)
+        assertEquals(1, summary.tentativeMembers)
+    }
+
+    @Test
+    fun hiddenOrUnsharedAvailabilityIsNeverCountedAsUnavailable() {
+        val date = LocalDate.parse("2026-12-13")
+        val summary = AvailabilityCoverageRules.summarize(
+            blocksByDate = mapOf(
+                date to listOf(
+                    block("a", "member-a", "available"),
+                    block("b", "member-b", "unavailable")
+                )
+            ),
+            memberUserIds = listOf("member-a", "member-b", "member-c", "member-d"),
+            startDate = date,
+            endDateExclusive = date.plusDays(1)
+        ).days.single()
+
+        assertEquals(2, summary.respondedMembers)
+        assertEquals(2, summary.noVisibleResponseMembers)
+        assertEquals(1, summary.unavailableMembers)
+    }
+
+    @Test
     fun invalidWindowsAreRejectedBeforeBuildingCoverage() {
         val date = LocalDate.parse("2026-12-11")
         val failure = runCatching {
