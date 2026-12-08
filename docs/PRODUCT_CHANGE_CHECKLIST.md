@@ -98,7 +98,7 @@
 
 ### Event discovery and lifecycle
 - [ ] Add **Events** as a Community destination.
-- [ ] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters.
+- [x] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters; date-range results include overlapping one-off events and recurring occurrences (M73).
 - [ ] Add month calendar and agenda/list views; keep list as the default entry view.
 - [ ] Event details: title, summary, full description, banner/thumbnail, category, start/end date and time, timezone, venue/address, map link, online meeting URL, organizer, audience, and capacity.
 - [ ] Support RSVP states: Going, Maybe, Not going, and Not responded.
@@ -1124,3 +1124,21 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify filtered coverage and private availability behavior with administrator, worship leader, and member accounts on physical Android devices.
 
 **Delivery gate:** Availability projection and presentation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
+
+### M73 — Events date-range filtering (2026-12-08)
+
+**Implemented on `feat/events-date-range-filter-m73`; Android CI validation pending.**
+
+- [x] Add organization-scoped, saveable From / Through date controls to the existing Events filter dialog.
+- [x] Keep range selection valid by defaulting the other boundary to the chosen date and adjusting the opposite boundary when dates are selected out of order.
+- [x] Filter by local-date interval overlap for one-off and multi-day events.
+- [x] Include weekly recurring occurrences in the selected range using the event's timezone and existing recurrence expansion rules.
+- [x] Apply the same range to list, month, and agenda projections; constrain displayed occurrences to the selected bounds.
+- [x] When Upcoming is combined with a date range, look for future occurrences anywhere within that range instead of only the default seven-day preview.
+- [x] Add unit coverage for one-off overlap, recurring occurrences, recurrence end dates, future-only Upcoming behavior, and reversed ranges.
+- [x] Add Compose tests for date-range controls and clearing the selected range.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates.
+- [ ] Verify date selection, timezone boundaries, recurring events and filter reset with administrator and member accounts on physical Android devices.
+
+**Delivery gate:** Event discovery filters and local projections only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
