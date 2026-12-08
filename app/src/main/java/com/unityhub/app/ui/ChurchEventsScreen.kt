@@ -611,7 +611,7 @@ fun ChurchEventsScreen(
     }
 
     val today = LocalDate.now(zone)
-    val dateRangeStart = dateRangeStartIso.takeIf(String::isNotBlank)?.let(LocalDate::parse)
+    val dateRangeStart = dateRangeStartIso.takeIf(String::isNotBlank)?.let { LocalDate.parse(it) }
     val dateRangeEnd = dateRangeEndIso.takeIf(String::isNotBlank)?.let(LocalDate::parse)
     val dateRangeActive = dateRangeStart != null && dateRangeEnd != null
     val categories = events.map { it.category }.filter(String::isNotBlank).distinct().sorted()
