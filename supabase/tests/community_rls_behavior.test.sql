@@ -133,7 +133,7 @@ select throws_ok(
  'regular members cannot create or moderate church announcements'
 );
 select lives_ok(
- $update public.church_announcements set status='archived' where title='Public'$,
+ $m71$update public.church_announcements set status='archived' where title='Public'$m71$,
  'a regular member update attempt is safely filtered by announcement RLS'
 );
 select is(
