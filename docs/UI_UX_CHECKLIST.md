@@ -177,3 +177,6 @@ The unchecked release checks require physical-device or accessibility-service te
 - [x] Display only configured church details and select the true next weekly service across schedule time zones.
 - [x] Keep a single explicit Details action on the Home church summary; verify the action and blank-field behavior with Compose tests.
 - [ ] Manually verify the Home summary with unconfigured and configured church profiles, multiple time zones, and large text on a physical Android device.
+
+
+- [x] Keep selected-day availability coverage aligned with active member/ministry/search filters; count distinct members and clearly separate no-visible-response from Unavailable without inferring private entries (M72).
