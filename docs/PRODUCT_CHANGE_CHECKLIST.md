@@ -88,7 +88,7 @@
 - [ ] Never automatically decline service assignments or remove a member from a rehearsal without an explicit, authorized workflow.
 
 ### Availability insights
-- [~] Show unique-member availability totals for the selected day; broader period response-coverage dashboards remain open.
+- [x] Show selected-day unique-member coverage with a no-visible-response count; align totals to the active member/ministry/search scope and never infer private or unshared entries as unavailable (M72).
 - [ ] Help leaders identify unfilled roles and conflicts without exposing private reasons.
 - [ ] Keep private leave reasons visible only to the member and authorized reviewers.
 
@@ -1095,7 +1095,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M70 — Home church summary and next-service accuracy (2026-12-08)
 
-**Implemented on `feat/home-church-summary-next-service-m70`; CI validation pending.**
+**Merged to `main` in PR #135 after Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation passed (workflow run [48013606677](https://github.com/vcatindig06/UnityHub/actions/runs/48013606677)).**
 
 - [x] Pass the existing organization name into the Home dashboard and display it in the My Church summary.
 - [x] Keep the summary available when optional profile details or service schedules have not yet been configured.
@@ -1105,7 +1105,22 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Use one explicit Details action rather than overlapping card and button click targets.
 - [x] Add unit tests for next-service ordering, same-day services, timezone comparisons, exact-start boundaries, and invalid rows.
 - [x] Add Compose tests for organization-name visibility, optional-field suppression, and the Details callback.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates (PR #135, workflow run [48013606677](https://github.com/vcatindig06/UnityHub/actions/runs/48013606677)).
 - [ ] Verify the Home church summary and time-zone display with configured/unconfigured profiles on a physical Android device.
 
 **Delivery gate:** Home presentation and next-service projection only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
+
+### M72 — My Availability selected-day coverage clarity (2026-12-08)
+
+**Implemented on `feat/availability-day-coverage-clarity-m72`; Android CI validation pending.**
+
+- [x] Reuse the privacy-aware availability coverage projection for the selected day instead of separately counting raw availability blocks.
+- [x] Align selected-day totals to the active member, ministry, and search scope while deliberately ignoring the state filter so the summary continues to show every visible state.
+- [x] Count distinct members per state and separately show members with no visible response.
+- [x] Explain that no visible response is not an unavailable status; private or otherwise hidden entries are not inferred.
+- [x] Add unit tests for duplicate blocks, duplicate member IDs, all visible states, and members with no visible response.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates.
+- [ ] Verify filtered coverage and private availability behavior with administrator, worship leader, and member accounts on physical Android devices.
+
+**Delivery gate:** Availability projection and presentation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
