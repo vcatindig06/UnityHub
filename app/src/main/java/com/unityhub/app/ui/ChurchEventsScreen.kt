@@ -877,8 +877,15 @@ fun ChurchEventsScreen(
                             )
                         }
                         Text(
-                            formatEventDate(event.startsAt, zone, event.timeZone),
+                            formatChurchEventDateRange(event.startsAt, event.endsAt, event.timeZone),
                             style = MaterialTheme.typography.bodySmall
+                        )
+                        val organizerName = eventMembers.firstOrNull { it.userId == event.organizerId }?.displayName
+                        Text(
+                            "Organized by " + organizerName?.takeIf(String::isNotBlank).orEmpty()
+                                .ifBlank { "Not available" },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (event.venue.isNotBlank()) Text(event.venue, style = MaterialTheme.typography.bodySmall)
                         if (event.address.isNotBlank()) Text(event.address, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1033,7 +1040,17 @@ fun ChurchEventsScreen(
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                 )
             }
-            Text(formatEventDate(selected.startsAt, zone, selected.timeZone), style = MaterialTheme.typography.bodySmall)
+            Text(
+                formatChurchEventDateRange(selected.startsAt, selected.endsAt, selected.timeZone),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            val detailOrganizerName = eventMembers.firstOrNull { it.userId == selected.organizerId }?.displayName
+            Text(
+                "Organized by " + detailOrganizerName?.takeIf(String::isNotBlank).orEmpty()
+                    .ifBlank { "Not available" },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (selected.venue.isNotBlank()) Text(selected.venue, style = MaterialTheme.typography.bodySmall)
             if (selected.address.isNotBlank()) Text(selected.address, style = MaterialTheme.typography.bodySmall)
             if (selected.summary.isNotBlank()) Text(selected.summary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -1429,9 +1446,4 @@ private fun EventEditorSection(title: String) {
     }
 }
 
-private fun formatEventDate(value: String, zone: ZoneId, displayTimeZone: String): String =
-    runCatching {
-        java.time.Instant.parse(value).atZone(zone)
-            .format(DateTimeFormatter.ofPattern("MM-dd-yyyy · hh-mm a", Locale.US)) +
-            " · " + displayTimeZone
-    }.getOrDefault(value)
+private 
