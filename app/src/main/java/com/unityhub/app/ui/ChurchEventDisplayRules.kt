@@ -97,7 +97,17 @@ internal fun churchEventEditorInstant(
         // when the member has not changed this boundary's wall-clock value.
         return original.toInstant().toString()
     }
-    return date.atTime(LocalTime.parse(time)).atZone(eventZone).toInstant().toString()
+
+    val localDateTime = date.atTime(LocalTime.parse(time))
+    val validOffsets = eventZone.rules.getValidOffsets(localDateTime)
+    require(validOffsets.isNotEmpty()) {
+        "That local time does not exist in ${formatChurchEventTimeZoneLabel(timeZone)} because of a daylight-saving transition. Choose another time."
+    }
+    // In a repeated autumn hour, retain the event's prior offset when it is
+    // still valid. For new schedules use the first (earlier) valid offset.
+    val preferredOffset = original?.offset?.takeIf { it in validOffsets }
+    val selectedOffset = preferredOffset ?: validOffsets.first()
+    return localDateTime.atOffset(selectedOffset).toInstant().toString()
 }
 
 /** Uses the same safe timezone label for event display and the event editor. */
