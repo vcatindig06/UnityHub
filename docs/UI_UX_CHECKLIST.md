@@ -188,3 +188,6 @@ The unchecked release checks require physical-device or accessibility-service te
 
 
 - [x] Add Events From / Through date controls in the filter dialog; apply selected bounds consistently to list, month and agenda views, including recurring occurrences (M73).
+
+ 
+- [x] Preserve the event's saved IANA timezone when editing and saving its local schedule; use the same normalized timezone label in the editor and event details (M76).
