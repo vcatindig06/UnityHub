@@ -1164,7 +1164,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M74 — Full-screen Event details (2026-12-09)
 
-**Implemented on `feat/events-full-screen-details-m74`; Android CI validation pending.**
+**Merged to `main` in PR #139 after Android unit tests, debug APK assembly, full Compose emulator tests, and Community SQL/RLS validation passed (workflow run [48258712650](https://github.com/vcatindig06/UnityHub/actions/runs/48258712650)).**
 
 - [x] Replace the fixed-height Event details AlertDialog with the shared full-screen Community surface.
 - [x] Keep the event title and Close action pinned while event information, participation responses, attendee/check-in controls, waitlist state, and reminders share one scrollable content area.
@@ -1172,7 +1172,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Disable dismissal and management actions while an RSVP/reminder/check-in operation is in progress.
 - [x] Preserve the existing organization-scoped repository calls, audience visibility checks, RSVP/waitlist state, reminder scheduling, and check-in authorization boundaries.
 - [x] Add Compose coverage for long-content scrolling, pinned actions, role-gated Edit visibility, and saving-state dismissal protection.
-- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and Community SQL/RLS workflow gates.
+- [x] Run Android unit tests, debug APK assembly, full Compose emulator tests, and Community SQL/RLS workflow gates (PR #139, workflow run [48258712650](https://github.com/vcatindig06/UnityHub/actions/runs/48258712650)).
 - [ ] Verify full-screen layout, system Back, large font scales, TalkBack order, RSVP, waitlist, and check-in on a physical Android device.
 
 **Delivery gate:** Event detail presentation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
@@ -1180,7 +1180,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M75 — Event schedule and organizer clarity (2026-12-09)
 
-**Implemented on `feat/event-schedule-display-m75`, stacked on M74; Android CI validation pending.**
+**Merged to `main` in PR #140 after Android unit tests, debug APK assembly, full Compose emulator tests, updater validation, and Community SQL/RLS validation passed (workflow run [48260355162](https://github.com/vcatindig06/UnityHub/actions/runs/48260355162); isolated test-channel publication passed and stable publication was skipped).**
 
 - [x] Show both start and end timestamps on event cards and full-screen details.
 - [x] Format event wall-clock times in the event's saved IANA timezone, not the viewing device timezone.
@@ -1188,7 +1188,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Show the organizer's member display name on event cards and details, with a neutral fallback if the member label is unavailable.
 - [x] Handle events that cross a local midnight by showing both local dates.
 - [x] Add unit tests for same-day, cross-midnight, malformed/reversed schedule data, and invalid legacy timezone fallback.
-- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and Community SQL/RLS workflow gates.
+- [x] Run Android unit tests, debug APK assembly, full Compose emulator tests, updater validation, and Community SQL/RLS workflow gates (PR #140, workflow run [48260355162](https://github.com/vcatindig06/UnityHub/actions/runs/48260355162)).
 - [ ] Verify event time displays across two device timezones, date rollover, organizer fallback, and large text on physical Android devices.
 
 **Delivery gate:** Display and formatting only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
@@ -1196,15 +1196,16 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M76 — Timezone-safe event editing (2026-12-09)
 
-**Implemented on `feat/event-editor-timezone-preservation-m76`, stacked on M74/M75; Android CI validation pending.**
+**Implemented on `feat/event-editor-timezone-preservation-m76`, refreshed on merged M75; latest-head Android CI validation pending.**
 
 - [x] Resolve existing event start and end instants in the event's stored IANA timezone when populating the editor, rather than the viewing device timezone.
 - [x] Preserve the stored event timezone when converting edited local date/time values back to instants and when updating the event row.
 - [x] Keep new events defaulted to the device timezone while resetting the editor's timezone state between create/edit sessions.
 - [x] Use one normalized timezone label for the event display and editor; unknown legacy timezone identifiers fall back to UTC consistently.
 - [x] Reject malformed or reversed legacy schedules instead of opening an editor that could save fabricated values.
-- [x] Add tests for timezone-safe round-tripping, cross-midnight local dates, unknown-timezone UTC fallback, malformed/reversed ranges, retaining an event's existing offset during a DST overlap, and rejecting nonexistent spring-forward times.
-- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and Community SQL/RLS workflow gates.
+- [x] Preserve the original valid UTC offset during autumn DST overlap edits and reject nonexistent spring-forward wall-clock times.
+- [x] Add unit tests for timezone-safe round-tripping, cross-midnight local dates, unknown-timezone UTC fallback, malformed/reversed ranges, and daylight-saving edge cases.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, updater validation, and Community SQL/RLS workflow gates on the refreshed head.
 - [ ] Verify editing from a device in a different timezone, overnight events, DST transitions, and invalid legacy timezone fallback on physical Android devices.
 
 **Delivery gate:** Event editor timezone correctness only. No database migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
