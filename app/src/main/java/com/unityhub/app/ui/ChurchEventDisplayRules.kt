@@ -1,6 +1,8 @@
 package com.unityhub.app.ui
 
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -40,4 +42,48 @@ internal fun formatChurchEventDateRange(
         val zoneLabel = if (eventZone == ZoneOffset.UTC) "UTC" else eventZone.id
         "$range · $zoneLabel"
     }.getOrDefault("Schedule unavailable")
+}
+
+
+/**
+ * Local date/time fields used by the event editor, resolved in the event's
+ * persisted timezone rather than the viewing device timezone.
+ */
+internal data class ChurchEventEditorSchedule(
+    val startDate: LocalDate,
+    val endDate: LocalDate,
+    val startTime: String,
+    val endTime: String,
+    val timeZoneId: String
+)
+
+internal fun churchEventEditorSchedule(
+    startsAt: String,
+    endsAt: String,
+    timeZone: String
+): ChurchEventEditorSchedule? {
+    val eventZone = runCatching { ZoneId.of(timeZone) }.getOrDefault(ZoneOffset.UTC)
+    return runCatching {
+        val start = Instant.parse(startsAt).atZone(eventZone)
+        val end = Instant.parse(endsAt).atZone(eventZone)
+        require(end.isAfter(start)) { "Event end must be after its start." }
+        val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+        ChurchEventEditorSchedule(
+            startDate = start.toLocalDate(),
+            endDate = end.toLocalDate(),
+            startTime = start.toLocalTime().format(timeFormatter),
+            endTime = end.toLocalTime().format(timeFormatter),
+            timeZoneId = eventZone.id
+        )
+    }.getOrNull()
+}
+
+/** Convert the editor's local wall-clock value back to an instant in its event timezone. */
+internal fun churchEventEditorInstant(
+    date: LocalDate,
+    time: String,
+    timeZone: String
+): String {
+    val eventZone = runCatching { ZoneId.of(timeZone) }.getOrDefault(ZoneOffset.UTC)
+    return date.atTime(LocalTime.parse(time)).atZone(eventZone).toInstant().toString()
 }
