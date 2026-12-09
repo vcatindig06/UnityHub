@@ -35,6 +35,7 @@ internal fun formatChurchEventDateRange(
         } else {
             "$startDate · $startTime – $endDate · $endTime"
         }
-        "$range · ${eventZone.id}"
+        val zoneLabel = if (eventZone == ZoneOffset.UTC) "UTC" else eventZone.id
+        "$range · $zoneLabel"
     }.getOrDefault("Schedule unavailable")
 }
