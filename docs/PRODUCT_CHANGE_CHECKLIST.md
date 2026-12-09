@@ -1146,7 +1146,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M73 — Events date-range filtering (2026-12-08)
 
-**Implemented on `feat/events-date-range-filter-m73`; Android CI validation pending.**
+**Merged to `main` in PR #138 after Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation passed (workflow run [48017656782](https://github.com/vcatindig06/UnityHub/actions/runs/48017656782)).**
 
 - [x] Add organization-scoped, saveable From / Through date controls to the existing Events filter dialog.
 - [x] Keep range selection valid by defaulting the other boundary to the chosen date and adjusting the opposite boundary when dates are selected out of order.
@@ -1156,7 +1156,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] When Upcoming is combined with a date range, look for future occurrences anywhere within that range instead of only the default seven-day preview.
 - [x] Add unit coverage for one-off overlap, recurring occurrences, recurrence end dates, future-only Upcoming behavior, and reversed ranges.
 - [x] Add Compose tests for date-range controls and clearing the selected range.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates (PR #138, workflow run [48017656782](https://github.com/vcatindig06/UnityHub/actions/runs/48017656782)).
 - [ ] Verify date selection, timezone boundaries, recurring events and filter reset with administrator and member accounts on physical Android devices.
 
 **Delivery gate:** Event discovery filters and local projections only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
@@ -1192,3 +1192,19 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify event time displays across two device timezones, date rollover, organizer fallback, and large text on physical Android devices.
 
 **Delivery gate:** Display and formatting only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
+
+### M76 — Timezone-safe event editing (2026-12-09)
+
+**Implemented on `feat/event-editor-timezone-preservation-m76`, stacked on M74/M75; Android CI validation pending.**
+
+- [x] Resolve existing event start and end instants in the event's stored IANA timezone when populating the editor, rather than the viewing device timezone.
+- [x] Preserve the stored event timezone when converting edited local date/time values back to instants and when updating the event row.
+- [x] Keep new events defaulted to the device timezone while resetting the editor's timezone state between create/edit sessions.
+- [x] Use one normalized timezone label for the event display and editor; unknown legacy timezone identifiers fall back to UTC consistently.
+- [x] Reject malformed or reversed legacy schedules instead of opening an editor that could save fabricated values.
+- [x] Add tests for timezone-safe round-tripping, cross-midnight local dates, unknown-timezone UTC fallback, and malformed/reversed ranges.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and Community SQL/RLS workflow gates.
+- [ ] Verify editing from a device in a different timezone, overnight events, DST transitions, and invalid legacy timezone fallback on physical Android devices.
+
+**Delivery gate:** Event editor timezone correctness only. No database migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
