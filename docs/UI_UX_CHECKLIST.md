@@ -191,3 +191,6 @@ The unchecked release checks require physical-device or accessibility-service te
 
 
 - [x] Preserve event local date/time in the saved IANA timezone when editing; retain valid DST offsets and reject nonexistent spring-forward wall times (M76).
+
+
+- [x] Use the shared full-screen Community editor for My Church contact and service schedule forms; keep Save/Close pinned, show write errors inline, and disable dismissal while saving (M77).
