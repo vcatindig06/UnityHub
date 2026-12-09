@@ -47,6 +47,7 @@ internal fun CommunityFullScreenEditor(
     dismissEnabled: Boolean,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    confirmVisible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Dialog(
@@ -122,11 +123,13 @@ internal fun CommunityFullScreenEditor(
                     ) {
                         Text("Close")
                     }
-                    Button(
-                        onClick = onConfirm,
-                        enabled = confirmEnabled
-                    ) {
-                        Text(confirmLabel)
+                    if (confirmVisible) {
+                        Button(
+                            onClick = onConfirm,
+                            enabled = confirmEnabled
+                        ) {
+                            Text(confirmLabel)
+                        }
                     }
                 }
             }
