@@ -51,4 +51,86 @@ class ChurchEventDisplayRulesTest {
 
         assertEquals("Dec 9, 2026 · 10:30 AM – 12:00 PM · UTC", label)
     }
+    
+    @Test
+    fun editorReadsAndWritesWallClockTimeInTheSavedEventTimezone() {
+        val editor = churchEventEditorSchedule(
+            startsAt = "2026-12-09T10:30:00Z",
+            endsAt = "2026-12-09T12:00:00Z",
+            timeZone = "Asia/Manila"
+        )
+
+        requireNotNull(editor)
+        assertEquals(java.time.LocalDate.parse("2026-12-09"), editor.startDate)
+        assertEquals(java.time.LocalDate.parse("2026-12-09"), editor.endDate)
+        assertEquals("18:30", editor.startTime)
+        assertEquals("20:00", editor.endTime)
+        assertEquals("Asia/Manila", editor.timeZoneId)
+        assertEquals(
+            "2026-12-09T10:30:00Z",
+            churchEventEditorInstant(editor.startDate, editor.startTime, editor.timeZoneId)
+        )
+        assertEquals(
+            "2026-12-09T12:00:00Z",
+            churchEventEditorInstant(editor.endDate, editor.endTime, editor.timeZoneId)
+        )
+    }
+
+    @Test
+    fun editorPreservesOvernightLocalDatesInTheSavedTimezone() {
+        val editor = churchEventEditorSchedule(
+            startsAt = "2026-12-09T07:30:00Z",
+            endsAt = "2026-12-09T10:00:00Z",
+            timeZone = "America/Los_Angeles"
+        )
+
+        requireNotNull(editor)
+        assertEquals(java.time.LocalDate.parse("2026-12-08"), editor.startDate)
+        assertEquals(java.time.LocalDate.parse("2026-12-09"), editor.endDate)
+        assertEquals("23:30", editor.startTime)
+        assertEquals("02:00", editor.endTime)
+        assertEquals("America/Los_Angeles", editor.timeZoneId)
+        assertEquals(
+            "2026-12-09T07:30:00Z",
+            churchEventEditorInstant(editor.startDate, editor.startTime, editor.timeZoneId)
+        )
+    }
+
+    @Test
+    fun editorUsesUtcForUnknownLegacyTimezoneConsistentWithEventDisplay() {
+        val editor = churchEventEditorSchedule(
+            startsAt = "2026-12-09T10:30:00Z",
+            endsAt = "2026-12-09T12:00:00Z",
+            timeZone = "Legacy/Unknown"
+        )
+
+        requireNotNull(editor)
+        assertEquals("10:30", editor.startTime)
+        assertEquals("12:00", editor.endTime)
+        assertEquals("Z", editor.timeZoneId)
+        assertEquals(
+            "2026-12-09T10:30:00Z",
+            churchEventEditorInstant(editor.startDate, editor.startTime, editor.timeZoneId)
+        )
+    }
+
+    @Test
+    fun editorRejectsMalformedOrReversedSchedulesInsteadOfChangingThem() {
+        assertEquals(
+            null,
+            churchEventEditorSchedule(
+                startsAt = "not-a-timestamp",
+                endsAt = "2026-12-09T12:00:00Z",
+                timeZone = "Asia/Manila"
+            )
+        )
+        assertEquals(
+            null,
+            churchEventEditorSchedule(
+                startsAt = "2026-12-09T12:00:00Z",
+                endsAt = "2026-12-09T10:00:00Z",
+                timeZone = "Asia/Manila"
+            )
+        )
+    }
 }
