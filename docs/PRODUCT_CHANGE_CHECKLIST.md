@@ -1203,7 +1203,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Keep new events defaulted to the device timezone while resetting the editor's timezone state between create/edit sessions.
 - [x] Use one normalized timezone label for the event display and editor; unknown legacy timezone identifiers fall back to UTC consistently.
 - [x] Reject malformed or reversed legacy schedules instead of opening an editor that could save fabricated values.
-- [x] Add tests for timezone-safe round-tripping, cross-midnight local dates, unknown-timezone UTC fallback, and malformed/reversed ranges.
+- [x] Add tests for timezone-safe round-tripping, cross-midnight local dates, unknown-timezone UTC fallback, malformed/reversed ranges, retaining an event's existing offset during a DST overlap, and rejecting nonexistent spring-forward times.
 - [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and Community SQL/RLS workflow gates.
 - [ ] Verify editing from a device in a different timezone, overnight events, DST transitions, and invalid legacy timezone fallback on physical Android devices.
 
