@@ -49,6 +49,6 @@ class ChurchEventDisplayRulesTest {
             timeZone = "Legacy/Unknown"
         )
 
-        assertEquals("Dec 9, 2026 · 10:30 AM – 12:00 PM · Z", label)
+        assertEquals("Dec 9, 2026 · 10:30 AM – 12:00 PM · UTC", label)
     }
 }
