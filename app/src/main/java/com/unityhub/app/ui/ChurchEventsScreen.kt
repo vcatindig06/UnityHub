@@ -1016,163 +1016,175 @@ fun ChurchEventsScreen(
                 runCatching { Instant.parse(it).isAfter(Instant.now()) }.getOrDefault(false)
             } == true
         val isFull = selected.capacity != null && goingCount >= selected.capacity
-        AlertDialog(
-            onDismissRequest = { eventDetail = null },
-            title = { Text(selected.title) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+        ChurchEventDetailsEditor(
+            title = selected.title,
+            subtitle = "${selected.category.ifBlank { "Church event" }} · ${selected.status.replace("_", " ").replaceFirstChar(Char::uppercase)}",
+            canEdit = canManage,
+            saving = saving,
+            onClose = { eventDetail = null },
+            onEdit = { editEvent(selected) }
+        ) {
+            Text("Event information", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            if (bannerUrl != null) {
+                AsyncImage(
+                    model = bannerUrl,
+                    contentDescription = "Event banner",
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+            }
+            Text(formatEventDate(selected.startsAt, zone, selected.timeZone), style = MaterialTheme.typography.bodySmall)
+            if (selected.venue.isNotBlank()) Text(selected.venue, style = MaterialTheme.typography.bodySmall)
+            if (selected.address.isNotBlank()) Text(selected.address, style = MaterialTheme.typography.bodySmall)
+            if (selected.summary.isNotBlank()) Text(selected.summary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            if (selected.description.isNotBlank()) Text(selected.description, style = MaterialTheme.typography.bodyMedium)
+            if (selected.meetingUrl.isNotBlank()) Text("Meeting: " + selected.meetingUrl, style = MaterialTheme.typography.labelSmall)
+            selected.linkedServicePlanId?.let { id ->
+                servicePlans.firstOrNull { it.id == id }?.let { Text("Linked service · ${it.title}", style = MaterialTheme.typography.labelSmall) }
+            }
+            selected.linkedRehearsalId?.let { id ->
+                rehearsals.firstOrNull { it.id == id }?.let { Text("Linked rehearsal · ${it.title}", style = MaterialTheme.typography.labelSmall) }
+            }
+            selected.ministryPositionId?.let {
+                Text("Linked ministry position · $it", style = MaterialTheme.typography.labelSmall)
+            }
+            selected.linkedSharedFileId?.let {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Shared resource linked", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                    TextButton(onClick = onOpenSharedFiles) { Text("Open files") }
+                }
+            }
+            Divider()
+            if (detailLoading) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    if (bannerUrl != null) {
-                        AsyncImage(
-                            model = bannerUrl,
-                            contentDescription = "Event banner",
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    CircularProgressIndicator(Modifier.size(20.dp))
+                    Text("Loading responses and attendance", style = MaterialTheme.typography.bodySmall)
+                }
+            } else {
+                Text("Responses", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("$goingCount going", style = MaterialTheme.typography.labelMedium)
+                    Text("$maybeCount maybe", style = MaterialTheme.typography.labelMedium)
+                    Text("${detailRsvps.size} total", style = MaterialTheme.typography.labelMedium)
+                }
+                if (selected.status == "published" && canRespond) {
+                    Text("Your response", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("going", "maybe", "not_going").forEach { response ->
+                            val canChoose = response != "going" || !isFull ||
+                                myRsvps[selected.id] == "going" || activeWaitlistOffer
+                            FilterChip(
+                                selected = myRsvps[selected.id] == response,
+                                onClick = { saveRsvp(selected, response) },
+                                enabled = !saving && canChoose,
+                                label = { Text(response.replace("_", " ").replaceFirstChar(Char::uppercase)) }
+                            )
+                        }
+                    }
+                    if (isFull && myRsvps[selected.id] != "going" && !activeWaitlistOffer) {
+                        Text(
+                            "This event is full. You can still change to Maybe or Not going, or join the waitlist.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text(formatEventDate(selected.startsAt, zone, selected.timeZone), style = MaterialTheme.typography.bodySmall)
-                    if (selected.venue.isNotBlank()) Text(selected.venue, style = MaterialTheme.typography.bodySmall)
-                    if (selected.address.isNotBlank()) Text(selected.address, style = MaterialTheme.typography.bodySmall)
-                    if (selected.summary.isNotBlank()) Text(selected.summary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                    if (selected.description.isNotBlank()) Text(selected.description, style = MaterialTheme.typography.bodySmall)
-                    if (selected.meetingUrl.isNotBlank()) Text("Meeting: " + selected.meetingUrl, style = MaterialTheme.typography.labelSmall)
-                    selected.linkedServicePlanId?.let { id ->
-                        servicePlans.firstOrNull { it.id == id }?.let { Text("Linked service · ${it.title}", style = MaterialTheme.typography.labelSmall) }
+                }
+                if (selected.capacity != null) {
+                    Text(
+                        "Capacity · $goingCount / ${selected.capacity}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isFull) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (canManage || selected.audience == "organization") {
+                    Text("Attendees", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    if (detailRsvps.isEmpty()) {
+                        Text("No responses yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    selected.linkedRehearsalId?.let { id ->
-                        rehearsals.firstOrNull { it.id == id }?.let { Text("Linked rehearsal · ${it.title}", style = MaterialTheme.typography.labelSmall) }
-                    }
-                    selected.ministryPositionId?.let {
-                        Text("Linked ministry position · $it", style = MaterialTheme.typography.labelSmall)
-                    }
-                    selected.linkedSharedFileId?.let {
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text("Shared resource linked", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
-                            TextButton(onClick = onOpenSharedFiles) { Text("Open files") }
-                        }
-                    }
-                    if (detailLoading) {
-                        CircularProgressIndicator(Modifier.size(20.dp))
-                    } else {
-                        Text("Responses", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("$goingCount going", style = MaterialTheme.typography.labelMedium)
-                            Text("$maybeCount maybe", style = MaterialTheme.typography.labelMedium)
-                            Text("${detailRsvps.size} total", style = MaterialTheme.typography.labelMedium)
-                        }
-                        if (selected.status == "published" && canRespond) {
-                            Text("Your response", style = MaterialTheme.typography.labelMedium)
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                listOf("going", "maybe", "not_going").forEach { response ->
-                                    val canChoose = response != "going" || !isFull ||
-                                        myRsvps[selected.id] == "going" || activeWaitlistOffer
-                                    FilterChip(
-                                        selected = myRsvps[selected.id] == response,
-                                        onClick = { saveRsvp(selected, response) },
-                                        enabled = !saving && canChoose,
-                                        label = { Text(response.replace("_", " ").replaceFirstChar(Char::uppercase)) }
-                                    )
-                                }
-                            }
-                            if (isFull && myRsvps[selected.id] != "going" && !activeWaitlistOffer) {
-                                Text("This event is full. You can still change to Maybe or Not going, or join the waitlist.",
+                    detailRsvps.forEach { rsvp ->
+                        val member = eventMembers.firstOrNull { it.userId == rsvp.userId }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(member?.displayName ?: if (rsvp.userId == userId) "You" else "Member",
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text(rsvp.response.replace("_", " ").replaceFirstChar(Char::uppercase),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        }
-                        if (selected.capacity != null) {
-                            Text("Capacity · $goingCount / ${selected.capacity}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isFull) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (canManage || selected.audience == "organization") {
-                            detailRsvps.forEach { rsvp ->
-                                val member = eventMembers.firstOrNull { it.userId == rsvp.userId }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(member?.displayName ?: if (rsvp.userId == userId) "You" else "Member",
-                                            style = MaterialTheme.typography.bodySmall)
-                                        Text(rsvp.response.replace("_", " ").replaceFirstChar(Char::uppercase),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    if (canManage && rsvp.response == "going") {
-                                        if (rsvp.userId in checkedInUsers) {
-                                            TextButton(onClick = { undoCheckIn(selected, rsvp.userId) }, enabled = !saving) { Text("Undo check-in") }
-                                        } else {
-                                            TextButton(onClick = { checkInAttendee(selected, rsvp.userId) }, enabled = !saving) { Text("Check in") }
-                                        }
-                                    } else if (rsvp.userId in checkedInUsers) {
-                                        UnityHubStatusChip(label = "Checked in", tone = UnityHubFeedbackTone.Success)
-                                    }
+                            if (canManage && rsvp.response == "going") {
+                                if (rsvp.userId in checkedInUsers) {
+                                    TextButton(onClick = { undoCheckIn(selected, rsvp.userId) }, enabled = !saving) { Text("Undo check-in") }
+                                } else {
+                                    TextButton(onClick = { checkInAttendee(selected, rsvp.userId) }, enabled = !saving) { Text("Check in") }
                                 }
+                            } else if (rsvp.userId in checkedInUsers) {
+                                UnityHubStatusChip(label = "Checked in", tone = UnityHubFeedbackTone.Success)
                             }
                         }
-                        if (detailWaitlist.isNotEmpty()) {
-                            Divider()
-                            Text("Waitlist · ${detailWaitlist.count { it.status == "waiting" }} waiting",
-                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            detailWaitlist.forEach { row ->
-                                val member = eventMembers.firstOrNull { it.userId == row.userId }
-                                Text((member?.displayName ?: if (row.userId == userId) "You" else "Member") +
-                                    " · " + row.status.replaceFirstChar(Char::uppercase),
-                                    style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        if (selected.status == "published" && canRespond && selected.waitlistEnabled) {
-                            if (activeWaitlistOffer) {
-                                Text("A place is being held for you until ${myWaitlistEntry?.offerExpiresAt}.",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                                Button(
-                                    onClick = { saveRsvp(selected, "going") },
-                                    enabled = !saving
-                                ) { Text("Accept place") }
-                                TextButton(onClick = { leaveWaitlist(selected) }, enabled = !saving) { Text("Decline offer") }
-                            } else if (isFull && myWaitlistEntry == null) {
-                                Button(onClick = { joinWaitlist(selected) }, enabled = !saving) { Text("Join waitlist") }
-                            } else if (myWaitlistEntry != null) {
-                                Text(
-                                    if (myWaitlistEntry.status == "offered") "Your waitlist offer has expired."
-                                    else "You are on the waitlist.",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                TextButton(onClick = { leaveWaitlist(selected) }, enabled = !saving) { Text("Leave waitlist") }
-                            }
-                        }
-                        if (selected.status == "published" && canRespond) {
-                            Divider()
-                            Text("Reminder", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                listOf(15, 60, 1440).forEach { minutes ->
-                                    FilterChip(
-                                        selected = minutes in detailReminders,
-                                        onClick = { setReminder(minutes) },
-                                        enabled = !saving,
-                                        label = { Text(ChurchEventReminderScheduler.labelFor(minutes)) }
-                                    )
-                                }
-                            }
-                            if (detailReminders.isNotEmpty()) {
-                                TextButton(onClick = ::clearReminder, enabled = !saving) { Text("Remove reminder") }
-                            }
-                        }
-                        Text("${detailAttendance.size} attendee check-ins recorded.",
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (canManage) TextButton(onClick = { editEvent(selected) }) { Text("Edit event") }
-                    TextButton(onClick = { eventDetail = null }) { Text("Close") }
+                if (detailWaitlist.isNotEmpty()) {
+                    Divider()
+                    Text("Waitlist · ${detailWaitlist.count { it.status == "waiting" }} waiting",
+                        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    detailWaitlist.forEach { row ->
+                        val member = eventMembers.firstOrNull { it.userId == row.userId }
+                        Text((member?.displayName ?: if (row.userId == userId) "You" else "Member") +
+                            " · " + row.status.replaceFirstChar(Char::uppercase),
+                            style = MaterialTheme.typography.labelSmall)
+                    }
                 }
+                if (selected.status == "published" && canRespond && selected.waitlistEnabled) {
+                    if (activeWaitlistOffer) {
+                        Text("A place is being held for you until ${myWaitlistEntry?.offerExpiresAt}.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                        Button(
+                            onClick = { saveRsvp(selected, "going") },
+                            enabled = !saving
+                        ) { Text("Accept place") }
+                        TextButton(onClick = { leaveWaitlist(selected) }, enabled = !saving) { Text("Decline offer") }
+                    } else if (isFull && myWaitlistEntry == null) {
+                        Button(onClick = { joinWaitlist(selected) }, enabled = !saving) { Text("Join waitlist") }
+                    } else if (myWaitlistEntry != null) {
+                        Text(
+                            if (myWaitlistEntry.status == "offered") "Your waitlist offer has expired."
+                            else "You are on the waitlist.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        TextButton(onClick = { leaveWaitlist(selected) }, enabled = !saving) { Text("Leave waitlist") }
+                    }
+                }
+                if (selected.status == "published" && canRespond) {
+                    Divider()
+                    Text("Reminder", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf(15, 60, 1440).forEach { minutes ->
+                            FilterChip(
+                                selected = minutes in detailReminders,
+                                onClick = { setReminder(minutes) },
+                                enabled = !saving,
+                                label = { Text(ChurchEventReminderScheduler.labelFor(minutes)) }
+                            )
+                        }
+                    }
+                    if (detailReminders.isNotEmpty()) {
+                        TextButton(onClick = ::clearReminder, enabled = !saving) { Text("Remove reminder") }
+                    }
+                }
+                Text(
+                    "${detailAttendance.size} attendee check-ins recorded.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-        )
+        }
     }
 
     if (createDialogOpen) {
