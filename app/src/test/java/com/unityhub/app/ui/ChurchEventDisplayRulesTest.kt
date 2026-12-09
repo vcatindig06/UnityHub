@@ -66,6 +66,7 @@ class ChurchEventDisplayRulesTest {
         assertEquals("18:30", editor.startTime)
         assertEquals("20:00", editor.endTime)
         assertEquals("Asia/Manila", editor.timeZoneId)
+        assertEquals("Asia/Manila", formatChurchEventTimeZoneLabel(editor.timeZoneId))
         assertEquals(
             "2026-12-09T10:30:00Z",
             churchEventEditorInstant(editor.startDate, editor.startTime, editor.timeZoneId)
@@ -108,6 +109,7 @@ class ChurchEventDisplayRulesTest {
         assertEquals("10:30", editor.startTime)
         assertEquals("12:00", editor.endTime)
         assertEquals("Z", editor.timeZoneId)
+        assertEquals("UTC", formatChurchEventTimeZoneLabel(editor.timeZoneId))
         assertEquals(
             "2026-12-09T10:30:00Z",
             churchEventEditorInstant(editor.startDate, editor.startTime, editor.timeZoneId)
