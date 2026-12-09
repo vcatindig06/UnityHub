@@ -98,7 +98,7 @@
 
 ### Event discovery and lifecycle
 - [ ] Add **Events** as a Community destination.
-- [ ] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters.
+- [x] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters; date-range results include overlapping one-off events and recurring occurrences (M73).
 - [ ] Add month calendar and agenda/list views; keep list as the default entry view.
 - [ ] Event details: title, summary, full description, banner/thumbnail, category, start/end date and time, timezone, venue/address, map link, online meeting URL, organizer, audience, and capacity.
 - [ ] Support RSVP states: Going, Maybe, Not going, and Not responded.
@@ -1111,16 +1111,50 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 **Delivery gate:** Home presentation and next-service projection only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
 
 
+### M71 — My Church announcement read-state and lifecycle filters (2026-12-08)
+
+**Merged to `main` in PR #136 after Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation passed (workflow run [48015753947](https://github.com/vcatindig06/UnityHub/actions/runs/48015753947)).**
+
+- [x] Load read receipts by active organization and signed-in account; never use another member's read state for the current user's filter.
+- [x] Provide leader-only All / Published / Drafts / Archived filters and member-scoped All posts / Unread / Read filters.
+- [x] Allow an explicit mark-as-read action and acknowledge published announcement notification deep links.
+- [x] Keep members restricted to published announcements in the local projection while relying on server RLS as the authorization boundary.
+- [x] Add unit and Compose tests for role-aware filters, read-state filtering, and unavailable read-receipt behavior.
+- [x] Add multi-identity SQL/RLS coverage for owner-only read receipts and member announcement write denial.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates (PR #136, workflow run [48015753947](https://github.com/vcatindig06/UnityHub/actions/runs/48015753947)).
+- [ ] Verify announcement read/unread sync, notification taps, and leader/member role behavior on physical Android devices with two accounts.
+
+**Delivery gate:** Uses the existing announcement/read-receipt schema and RLS. No schema migration, production data change, app-role change, app version bump, stable update publication, or release.
+
+
 ### M72 — My Availability selected-day coverage clarity (2026-12-08)
 
-**Implemented on `feat/availability-day-coverage-clarity-m72`; Android CI validation pending.**
+**Merged to `main` in PR #137 after Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS validation passed (workflow run [48015541176](https://github.com/vcatindig06/UnityHub/actions/runs/48015541176)).**
 
 - [x] Reuse the privacy-aware availability coverage projection for the selected day instead of separately counting raw availability blocks.
 - [x] Align selected-day totals to the active member, ministry, and search scope while deliberately ignoring the state filter so the summary continues to show every visible state.
 - [x] Count distinct members per state and separately show members with no visible response.
 - [x] Explain that no visible response is not an unavailable status; private or otherwise hidden entries are not inferred.
 - [x] Add unit tests for duplicate blocks, duplicate member IDs, all visible states, and members with no visible response.
-- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates (PR #137, workflow run [48015541176](https://github.com/vcatindig06/UnityHub/actions/runs/48015541176)).
 - [ ] Verify filtered coverage and private availability behavior with administrator, worship leader, and member accounts on physical Android devices.
 
 **Delivery gate:** Availability projection and presentation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
+
+### M73 — Events date-range filtering (2026-12-08)
+
+**Implemented on `feat/events-date-range-filter-m73`; Android CI validation pending.**
+
+- [x] Add organization-scoped, saveable From / Through date controls to the existing Events filter dialog.
+- [x] Keep range selection valid by defaulting the other boundary to the chosen date and adjusting the opposite boundary when dates are selected out of order.
+- [x] Filter by local-date interval overlap for one-off and multi-day events.
+- [x] Include weekly recurring occurrences in the selected range using the event's timezone and existing recurrence expansion rules.
+- [x] Apply the same range to list, month, and agenda projections; constrain displayed occurrences to the selected bounds.
+- [x] When Upcoming is combined with a date range, look for future occurrences anywhere within that range instead of only the default seven-day preview.
+- [x] Add unit coverage for one-off overlap, recurring occurrences, recurrence end dates, future-only Upcoming behavior, and reversed ranges.
+- [x] Add Compose tests for date-range controls and clearing the selected range.
+- [ ] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates.
+- [ ] Verify date selection, timezone boundaries, recurring events and filter reset with administrator and member accounts on physical Android devices.
+
+**Delivery gate:** Event discovery filters and local projections only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
