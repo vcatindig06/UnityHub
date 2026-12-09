@@ -81,9 +81,22 @@ internal fun churchEventEditorSchedule(
 internal fun churchEventEditorInstant(
     date: LocalDate,
     time: String,
-    timeZone: String
+    timeZone: String,
+    originalInstant: String? = null
 ): String {
     val eventZone = runCatching { ZoneId.of(timeZone) }.getOrDefault(ZoneOffset.UTC)
+    val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+    val original = originalInstant?.let { value ->
+        runCatching { Instant.parse(value).atZone(eventZone) }.getOrNull()
+    }
+    if (original != null &&
+        original.toLocalDate() == date &&
+        original.toLocalTime().format(timeFormatter) == time
+    ) {
+        // Keep the original offset during a DST overlap (and retain seconds)
+        // when the member has not changed this boundary's wall-clock value.
+        return original.toInstant().toString()
+    }
     return date.atTime(LocalTime.parse(time)).atZone(eventZone).toInstant().toString()
 }
 
