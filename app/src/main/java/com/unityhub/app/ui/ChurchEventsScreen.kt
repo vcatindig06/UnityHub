@@ -312,8 +312,8 @@ fun ChurchEventsScreen(
         ).show()
     }
 
-    fun toInstant(date: LocalDate, time: String): String =
-        churchEventEditorInstant(date, time, eventEditorTimeZoneId)
+    fun toInstant(date: LocalDate, time: String, originalInstant: String? = null): String =
+        churchEventEditorInstant(date, time, eventEditorTimeZoneId, originalInstant)
 
     fun resetEventEditor() {
         editingEventId = null
@@ -426,9 +426,11 @@ fun ChurchEventsScreen(
                         linkedSharedFileId = linkedSharedFileId.ifBlank { null }
                     )
                 } else {
+                    val existingEvent = events.firstOrNull { it.id == existingId }
                     repository.updateEvent(
                         organizationId, existingId, title, summary, description, category,
-                        toInstant(startDate, startTime), toInstant(endDate, endTime), eventEditorTimeZoneId,
+                        toInstant(startDate, startTime, existingEvent?.startsAt),
+                        toInstant(endDate, endTime, existingEvent?.endsAt), eventEditorTimeZoneId,
                         venue, address, meetingUrl, audience, capacity, waitlistEnabled,
                         recurrence, bannerPath, linkedServicePlanId.ifBlank { null },
                         linkedRehearsalId.ifBlank { null }, linkedMinistryPositionId.ifBlank { null },
