@@ -11,6 +11,8 @@ import java.util.Locale
  *
  * The event timezone is the source of truth; device timezone must not be used
  * for the wall-clock display because members can be in different locales.
+ * Unknown legacy timezone identifiers fall back to UTC; malformed or reversed
+ * timestamps are shown as unavailable rather than displaying misleading data.
  */
 internal fun formatChurchEventDateRange(
     startsAt: String,
