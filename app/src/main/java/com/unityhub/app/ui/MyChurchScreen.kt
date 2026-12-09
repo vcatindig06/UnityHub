@@ -428,6 +428,7 @@ fun MyChurchScreen(
     }
 
     fun beginContactEdit(contact: ChurchContactDto? = null) {
+        error = ""
         editingContact = contact
         contactName = contact?.fullName.orEmpty()
         contactRole = contact?.roleLabel.orEmpty()
@@ -438,6 +439,7 @@ fun MyChurchScreen(
     }
 
     fun beginScheduleEdit(schedule: ChurchServiceScheduleDto? = null) {
+        error = ""
         editingSchedule = schedule
         scheduleTitle = schedule?.title ?: "Sunday Worship"
         scheduleType = schedule?.serviceType ?: "Sunday service"
@@ -536,14 +538,15 @@ fun MyChurchScreen(
         }.show()
     }
 
-    fun saveContact() {
+    fun saveContact(form: ChurchContactEditorForm) {
+        if (saving) return
         scope.launch {
             saving = true
             error = ""
             try {
                 repository.saveChurchContact(
-                    organizationId, userId, editingContact?.id, contactName, contactRole,
-                    contactType, contactValue, contactVisibility
+                    organizationId, userId, editingContact?.id, form.fullName, form.roleLabel,
+                    form.contactType, form.contactValue, form.visibility
                 )
                 contactDialogOpen = false
                 reload()
@@ -557,15 +560,16 @@ fun MyChurchScreen(
         }
     }
 
-    fun saveSchedule() {
+    fun saveSchedule(form: ChurchServiceScheduleEditorForm) {
+        if (saving) return
         scope.launch {
             saving = true
             error = ""
             try {
                 repository.saveServiceSchedule(
-                    organizationId, userId, editingSchedule?.id, scheduleTitle, scheduleType,
-                    scheduleDay.toIntOrNull() ?: 0, scheduleStart,
-                    scheduleEnd.takeIf(String::isNotBlank), scheduleZone, scheduleVenue
+                    organizationId, userId, editingSchedule?.id, form.title, form.serviceType,
+                    form.dayOfWeek, form.startTime, form.endTime.takeIf(String::isNotBlank),
+                    form.timeZone, form.venue
                 )
                 scheduleDialogOpen = false
                 reload()
@@ -1327,70 +1331,54 @@ fun MyChurchScreen(
     }
 
     if (contactDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { if (!saving) contactDialogOpen = false },
-            title = { Text(if (editingContact == null) "Add church contact" else "Edit church contact") },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ChurchEditField("Full name", contactName, { contactName = it }, 120)
-                    ChurchEditField("Role or ministry", contactRole, { contactRole = it }, 100)
-                    ChurchEditField("Email, phone or website", contactValue, { contactValue = it }, 320)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = contactType == "email", onClick = { contactType = "email" }, label = { Text("Email") })
-                        FilterChip(selected = contactType == "phone", onClick = { contactType = "phone" }, label = { Text("Phone") })
-                        FilterChip(selected = contactType == "website", onClick = { contactType = "website" }, label = { Text("Website") })
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = contactVisibility == "members", onClick = { contactVisibility = "members" }, label = { Text("All members") })
-                        FilterChip(selected = contactVisibility == "leaders", onClick = { contactVisibility = "leaders" }, label = { Text("Leaders only") })
-                    }
-                    Text("Private contact details are protected by organization roles.", style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        ChurchContactEditor(
+            form = ChurchContactEditorForm(
+                fullName = contactName,
+                roleLabel = contactRole,
+                contactType = contactType,
+                contactValue = contactValue,
+                visibility = contactVisibility
+            ),
+            editing = editingContact != null,
+            saving = saving,
+            errorMessage = error,
+            onFormChange = { changed ->
+                contactName = changed.fullName
+                contactRole = changed.roleLabel
+                contactType = changed.contactType
+                contactValue = changed.contactValue
+                contactVisibility = changed.visibility
             },
-            confirmButton = {
-                Button(onClick = ::saveContact, enabled = !saving && contactName.trim().length >= 2 && contactValue.isNotBlank()) {
-                    if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save contact")
-                }
-            },
-            dismissButton = { TextButton(onClick = { contactDialogOpen = false }, enabled = !saving) { Text("Cancel") } }
+            onDismiss = { if (!saving) contactDialogOpen = false },
+            onSave = ::saveContact
         )
     }
 
     if (scheduleDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { if (!saving) scheduleDialogOpen = false },
-            title = { Text(if (editingSchedule == null) "Add service schedule" else "Edit service schedule") },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ChurchEditField("Service name", scheduleTitle, { scheduleTitle = it }, 120)
-                    ChurchEditField("Service type", scheduleType, { scheduleType = it }, 60)
-                    ChurchEditField("Day of week · 1 Monday – 7 Sunday", scheduleDay, { scheduleDay = it.filter(Char::isDigit).take(1) }, 1)
-                    ChurchEditField("Start time · HH:mm", scheduleStart, { scheduleStart = it }, 5)
-                    ChurchEditField("End time · HH:mm (optional)", scheduleEnd, { scheduleEnd = it }, 5)
-                    ChurchEditField("Time zone", scheduleZone, { scheduleZone = it }, 80)
-                    ChurchEditField("Venue", scheduleVenue, { scheduleVenue = it }, 160)
-                    Text("Use the church's local time zone, such as Asia/Manila.", style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        ChurchServiceScheduleEditor(
+            form = ChurchServiceScheduleEditorForm(
+                title = scheduleTitle,
+                serviceType = scheduleType,
+                dayOfWeek = scheduleDay.toIntOrNull() ?: 0,
+                startTime = scheduleStart,
+                endTime = scheduleEnd,
+                timeZone = scheduleZone,
+                venue = scheduleVenue
+            ),
+            editing = editingSchedule != null,
+            saving = saving,
+            errorMessage = error,
+            onFormChange = { changed ->
+                scheduleTitle = changed.title
+                scheduleType = changed.serviceType
+                scheduleDay = changed.dayOfWeek.toString()
+                scheduleStart = changed.startTime
+                scheduleEnd = changed.endTime
+                scheduleZone = changed.timeZone
+                scheduleVenue = changed.venue
             },
-            confirmButton = {
-                Button(
-                    onClick = ::saveSchedule,
-                    enabled = !saving && scheduleTitle.trim().length >= 2 &&
-                        scheduleDay.toIntOrNull() in 1..7 && scheduleStart.matches(Regex("\\d{2}:\\d{2}")) &&
-                        (scheduleEnd.isBlank() || scheduleEnd.matches(Regex("\\d{2}:\\d{2}")))
-                ) {
-                    if (saving) CircularProgressIndicator(Modifier.height(18.dp)) else Text("Save schedule")
-                }
-            },
-            dismissButton = { TextButton(onClick = { scheduleDialogOpen = false }, enabled = !saving) { Text("Cancel") } }
+            onDismiss = { if (!saving) scheduleDialogOpen = false },
+            onSave = ::saveSchedule
         )
     }
 
