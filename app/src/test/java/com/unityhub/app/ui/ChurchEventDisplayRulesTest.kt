@@ -1,6 +1,7 @@
 package com.unityhub.app.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ChurchEventDisplayRulesTest {
@@ -159,6 +160,34 @@ class ChurchEventDisplayRulesTest {
         assertEquals(
             "2026-11-01T05:30:00Z",
             churchEventEditorInstant(editor.startDate, editor.startTime, editor.timeZoneId)
+        )
+    }
+
+    @Test
+    fun editedWallClockTimeKeepsTheOriginalOffsetDuringDstOverlap() {
+        val edited = churchEventEditorInstant(
+            date = java.time.LocalDate.parse("2026-11-01"),
+            time = "01:15",
+            timeZone = "America/New_York",
+            originalInstant = "2026-11-01T06:30:00Z"
+        )
+
+        assertEquals("2026-11-01T06:15:00Z", edited)
+    }
+
+    @Test
+    fun editorRejectsNonexistentLocalTimeDuringDstSpringGap() {
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            churchEventEditorInstant(
+                date = java.time.LocalDate.parse("2026-03-08"),
+                time = "02:30",
+                timeZone = "America/New_York"
+            )
+        }
+
+        assertEquals(
+            "That local time does not exist in America/New_York because of a daylight-saving transition. Choose another time.",
+            error.message
         )
     }
 
