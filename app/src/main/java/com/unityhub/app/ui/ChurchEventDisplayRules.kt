@@ -39,8 +39,7 @@ internal fun formatChurchEventDateRange(
         } else {
             "$startDate · $startTime – $endDate · $endTime"
         }
-        val zoneLabel = if (eventZone == ZoneOffset.UTC) "UTC" else eventZone.id
-        "$range · $zoneLabel"
+        "$range · ${formatChurchEventTimeZoneLabel(timeZone)}"
     }.getOrDefault("Schedule unavailable")
 }
 
@@ -86,4 +85,10 @@ internal fun churchEventEditorInstant(
 ): String {
     val eventZone = runCatching { ZoneId.of(timeZone) }.getOrDefault(ZoneOffset.UTC)
     return date.atTime(LocalTime.parse(time)).atZone(eventZone).toInstant().toString()
+}
+
+/** Uses the same safe timezone label for event display and the event editor. */
+internal fun formatChurchEventTimeZoneLabel(timeZone: String): String {
+    val eventZone = runCatching { ZoneId.of(timeZone) }.getOrDefault(ZoneOffset.UTC)
+    return if (eventZone == ZoneOffset.UTC) "UTC" else eventZone.id
 }
