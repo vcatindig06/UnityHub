@@ -101,6 +101,7 @@
 - [x] Provide Upcoming, Past, Draft, and Cancelled filters with search, date range, and category filters; date-range results include overlapping one-off events and recurring occurrences (M73).
 - [ ] Add month calendar and agenda/list views; keep list as the default entry view.
 - [ ] Event details: title, summary, full description, banner/thumbnail, category, start/end date and time, timezone, venue/address, map link, online meeting URL, organizer, audience, and capacity.
+- [x] Present Event details in a full-screen Community surface with scrollable event information, RSVP, attendee/check-in, waitlist, and reminder sections; keep Close and role-gated Edit actions pinned (M74).
 - [ ] Support RSVP states: Going, Maybe, Not going, and Not responded.
 - [ ] Show attendee list/count according to event visibility; include waitlist/capacity behavior if capacity is enabled.
 - [ ] Add reminders and in-app/push notification deep links.
@@ -1158,3 +1159,19 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify date selection, timezone boundaries, recurring events and filter reset with administrator and member accounts on physical Android devices.
 
 **Delivery gate:** Event discovery filters and local projections only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
+
+### M74 — Full-screen Event details (2026-12-09)
+
+**Implemented on `feat/events-full-screen-details-m74`; Android CI validation pending.**
+
+- [x] Replace the fixed-height Event details AlertDialog with the shared full-screen Community surface.
+- [x] Keep the event title and Close action pinned while event information, participation responses, attendee/check-in controls, waitlist state, and reminders share one scrollable content area.
+- [x] Keep Edit event visible only to authorized event managers; hide the primary management action for members.
+- [x] Disable dismissal and management actions while an RSVP/reminder/check-in operation is in progress.
+- [x] Preserve the existing organization-scoped repository calls, audience visibility checks, RSVP/waitlist state, reminder scheduling, and check-in authorization boundaries.
+- [x] Add Compose coverage for long-content scrolling, pinned actions, role-gated Edit visibility, and saving-state dismissal protection.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, and Community SQL/RLS workflow gates.
+- [ ] Verify full-screen layout, system Back, large font scales, TalkBack order, RSVP, waitlist, and check-in on a physical Android device.
+
+**Delivery gate:** Event detail presentation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
