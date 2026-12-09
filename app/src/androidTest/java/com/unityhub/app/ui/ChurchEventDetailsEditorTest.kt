@@ -2,7 +2,7 @@ package com.unityhub.app.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -78,7 +78,7 @@ class ChurchEventDetailsEditorTest {
 
         composeRule.onNodeWithText("Member event").assertIsDisplayed()
         composeRule.onNodeWithText("Close").assertIsDisplayed()
-        composeRule.onNodeWithText("Edit event").assertDoesNotExist()
+        assertEquals(0, composeRule.onAllNodesWithText("Edit event").fetchSemanticsNodes().size)
     }
 
     @Test
