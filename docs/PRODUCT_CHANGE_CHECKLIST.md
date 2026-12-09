@@ -1209,3 +1209,21 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify editing from a device in a different timezone, overnight events, DST transitions, and invalid legacy timezone fallback on physical Android devices.
 
 **Delivery gate:** Event editor timezone correctness only. No database migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
+
+### M77 — Full-screen My Church contact and service schedule editors (2026-12-09)
+
+**Implemented on `feat/my-church-full-screen-editors-m77`, stacked on M76; Android CI validation pending.**
+
+- [x] Replace the height-limited Church contacts AlertDialog with the shared full-screen Community editor.
+- [x] Replace the height-limited service schedule AlertDialog with the shared full-screen Community editor.
+- [x] Keep Close and Save actions pinned while form fields scroll; disable dismissal and saving actions while a write is in progress.
+- [x] Keep contact visibility choices explicit (All members / Leaders only) and preserve the existing server-enforced role policies.
+- [x] Replace numeric weekday entry with accessible weekday selection chips while retaining the existing 1–7 database representation.
+- [x] Validate contact bounds, service day, strict HH:mm values, end-after-start, and IANA timezone before enabling Save; keep repository validation and acknowledged writes as the final boundary.
+- [x] Keep save failures visible inside the open editor and preserve current form values for retry.
+- [x] Add four Compose tests and three pure unit tests for scrolling, sticky actions, visibility/day selection, saving-state dismissal, write errors, and form validation.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, updater validation, and Community SQL/RLS workflow gates on the cumulative M76 + M77 head.
+- [ ] Verify contact privacy with member/leader accounts and schedule entry at compact phone size, large font scale, and different device timezones on physical Android devices.
+
+**Delivery gate:** My Church editor presentation and client-side validation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
