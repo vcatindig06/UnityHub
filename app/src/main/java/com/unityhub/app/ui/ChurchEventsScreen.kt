@@ -1312,7 +1312,7 @@ fun ChurchEventsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                "Time zone · " + eventEditorTimeZoneId,
+                "Time zone · " + formatChurchEventTimeZoneLabel(eventEditorTimeZoneId),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
