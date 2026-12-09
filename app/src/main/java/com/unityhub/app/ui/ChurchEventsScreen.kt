@@ -174,6 +174,7 @@ fun ChurchEventsScreen(
     var waitlistEnabled by rememberSaveable { mutableStateOf(false) }
     var recurrenceWeekly by rememberSaveable { mutableStateOf(false) }
     var recurrenceUntil by rememberSaveable { mutableStateOf(LocalDate.now().plusMonths(3)) }
+    var eventEditorTimeZoneId by rememberSaveable(organizationId) { mutableStateOf(zone.id) }
     var bannerPath by rememberSaveable { mutableStateOf<String?>(null) }
     var linkedServicePlanId by rememberSaveable { mutableStateOf("") }
     var linkedRehearsalId by rememberSaveable { mutableStateOf("") }
@@ -311,10 +312,8 @@ fun ChurchEventsScreen(
         ).show()
     }
 
-    fun toInstant(date: LocalDate, time: String): String {
-        val parsed = LocalTime.parse(time)
-        return date.atTime(parsed).atZone(zone).toInstant().toString()
-    }
+    fun toInstant(date: LocalDate, time: String): String =
+        churchEventEditorInstant(date, time, eventEditorTimeZoneId)
 
     fun resetEventEditor() {
         editingEventId = null
@@ -334,6 +333,7 @@ fun ChurchEventsScreen(
         waitlistEnabled = false
         recurrenceWeekly = false
         recurrenceUntil = LocalDate.now().plusMonths(3)
+        eventEditorTimeZoneId = zone.id
         bannerPath = null
         linkedServicePlanId = ""
         linkedRehearsalId = ""
@@ -342,15 +342,21 @@ fun ChurchEventsScreen(
     }
 
     fun editEvent(event: ChurchEventDto) {
+        val schedule = churchEventEditorSchedule(event.startsAt, event.endsAt, event.timeZone)
+        if (schedule == null) {
+            error = "This event has an invalid schedule and cannot be edited safely."
+            return
+        }
         editingEventId = event.id
+        eventEditorTimeZoneId = schedule.timeZoneId
         title = event.title
         summary = event.summary
         description = event.description
         category = event.category
-        startDate = Instant.parse(event.startsAt).atZone(zone).toLocalDate()
-        endDate = Instant.parse(event.endsAt).atZone(zone).toLocalDate()
-        startTime = Instant.parse(event.startsAt).atZone(zone).toLocalTime().toString().take(5)
-        endTime = Instant.parse(event.endsAt).atZone(zone).toLocalTime().toString().take(5)
+        startDate = schedule.startDate
+        endDate = schedule.endDate
+        startTime = schedule.startTime
+        endTime = schedule.endTime
         venue = event.venue
         address = event.address
         meetingUrl = event.meetingUrl
@@ -405,7 +411,7 @@ fun ChurchEventsScreen(
                         category = category,
                         startsAt = toInstant(startDate, startTime),
                         endsAt = toInstant(endDate, endTime),
-                        timeZone = zone.id,
+                        timeZone = eventEditorTimeZoneId,
                         venue = venue,
                         address = address,
                         meetingUrl = meetingUrl,
@@ -422,7 +428,7 @@ fun ChurchEventsScreen(
                 } else {
                     repository.updateEvent(
                         organizationId, existingId, title, summary, description, category,
-                        toInstant(startDate, startTime), toInstant(endDate, endTime), zone.id,
+                        toInstant(startDate, startTime), toInstant(endDate, endTime), eventEditorTimeZoneId,
                         venue, address, meetingUrl, audience, capacity, waitlistEnabled,
                         recurrence, bannerPath, linkedServicePlanId.ifBlank { null },
                         linkedRehearsalId.ifBlank { null }, linkedMinistryPositionId.ifBlank { null },
@@ -1306,7 +1312,7 @@ fun ChurchEventsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                "Time zone · " + zone.id,
+                "Time zone · " + eventEditorTimeZoneId,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
