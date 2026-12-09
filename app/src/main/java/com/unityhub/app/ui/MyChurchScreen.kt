@@ -569,7 +569,7 @@ fun MyChurchScreen(
                 repository.saveServiceSchedule(
                     organizationId, userId, editingSchedule?.id, form.title, form.serviceType,
                     form.dayOfWeek, form.startTime, form.endTime.takeIf(String::isNotBlank),
-                    form.timeZone, form.venue
+                    form.timeZone.trim(), form.venue
                 )
                 scheduleDialogOpen = false
                 reload()
