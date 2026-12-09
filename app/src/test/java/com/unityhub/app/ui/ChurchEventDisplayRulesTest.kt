@@ -135,4 +135,31 @@ class ChurchEventDisplayRulesTest {
             )
         )
     }
+    @Test
+    fun editorPreservesTheOriginalOffsetWhenAClockTimeOccursTwiceAtDstEnd() {
+        val originalStart = "2026-11-01T06:30:00Z"
+        val editor = churchEventEditorSchedule(
+            startsAt = originalStart,
+            endsAt = "2026-11-01T07:30:00Z",
+            timeZone = "America/New_York"
+        )
+
+        requireNotNull(editor)
+        assertEquals("2026-11-01", editor.startDate.toString())
+        assertEquals("01:30", editor.startTime)
+        assertEquals(
+            originalStart,
+            churchEventEditorInstant(
+                editor.startDate,
+                editor.startTime,
+                editor.timeZoneId,
+                originalInstant = originalStart
+            )
+        )
+        assertEquals(
+            "2026-11-01T05:30:00Z",
+            churchEventEditorInstant(editor.startDate, editor.startTime, editor.timeZoneId)
+        )
+    }
+
 }
