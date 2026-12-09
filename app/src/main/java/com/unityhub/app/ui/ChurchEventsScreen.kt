@@ -1432,6 +1432,7 @@ fun ChurchEventsScreen(
     }
 }
 
+}
 
 @Composable
 private fun EventEditorSection(title: String) {
