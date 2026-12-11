@@ -194,3 +194,7 @@ The unchecked release checks require physical-device or accessibility-service te
 
 
 - [x] Use the shared full-screen Community editor for My Church contact and service schedule forms; keep Save/Close pinned, show write errors inline, and disable dismissal while saving (M77).
+
+
+- [x] Make configured My Church address/contact/social details actionable with accessible, permission-free map, dialer, mail and browser handoffs; invalid values remain visible without being launched (M78).
+- [ ] Manually verify external app handoff, TalkBack action labels, and large-font/compact layouts for My Church details on a physical Android device.
