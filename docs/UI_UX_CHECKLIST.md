@@ -194,3 +194,9 @@ The unchecked release checks require physical-device or accessibility-service te
 
 
 - [x] Use the shared full-screen Community editor for My Church contact and service schedule forms; keep Save/Close pinned, show write errors inline, and disable dismissal while saving (M77).
+
+
+- [x] Replace the GitHub auth option with Facebook; keep Google and Facebook sign-in actions visually balanced with recognizable provider marks (M79).
+- [x] Show field-level red borders only for invalid email/password input or a confirmed invalid-credentials response; keep neutral focus styling forest green (M79).
+- [x] Use “Create an account” and “Team Role” copy; remove the long signup role explanation below the selector (M79).
+- [ ] Verify Google/Facebook provider credentials, OAuth handoff/deep-link return, account sign-in after Supabase service restoration, and accessibility on a physical Android device (M79).
