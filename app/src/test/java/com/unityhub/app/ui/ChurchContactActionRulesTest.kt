@@ -18,6 +18,9 @@ class ChurchContactActionRulesTest {
     @Test
     fun phoneTargetRejectsUnsupportedCharactersAndShortValues() {
         assertNull(ChurchContactActionRules.phoneTarget("123"))
+        assertNull(ChurchContactActionRules.phoneTarget("123456"))
+        assertEquals("tel:1234567", ChurchContactActionRules.phoneTarget("1234567")?.uri)
+        assertNull(ChurchContactActionRules.phoneTarget("1234567890123456"))
         assertNull(ChurchContactActionRules.phoneTarget("123;456"))
         assertNull(ChurchContactActionRules.phoneTarget("++639175550123"))
     }
