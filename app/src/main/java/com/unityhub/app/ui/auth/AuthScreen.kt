@@ -2,6 +2,7 @@ package com.unityhub.app.ui.auth
 
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,9 +55,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +75,6 @@ import com.unityhub.app.data.TeamAccessRules
 import com.unityhub.app.ui.components.UnityHubLogoMark
 import com.unityhub.app.ui.components.UnityHubWordmark
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.providers.Github
 import io.github.jan.supabase.auth.providers.OAuthProvider
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.launch
@@ -101,6 +105,10 @@ private val GoogleOAuthProvider = object : OAuthProvider() {
     override val name: String = "google"
 }
 
+private val FacebookOAuthProvider = object : OAuthProvider() {
+    override val name: String = "facebook"
+}
+
 @Composable
 fun AuthScreen(onAuthenticated: () -> Unit) {
     var displayNameInput by rememberSaveable { mutableStateOf("") }
@@ -113,6 +121,9 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
     var confirmValidationTriggered by rememberSaveable { mutableStateOf(false) }
+    var emailValidationAttempted by rememberSaveable { mutableStateOf(false) }
+    var passwordValidationAttempted by rememberSaveable { mutableStateOf(false) }
+    var credentialsRejected by rememberSaveable { mutableStateOf(false) }
     var notice by rememberSaveable { mutableStateOf("") }
     var noticeIsError by rememberSaveable { mutableStateOf(false) }
     var loading by rememberSaveable { mutableStateOf(false) }
@@ -130,6 +141,9 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         passwordVisible = false
         confirmPasswordVisible = false
         confirmValidationTriggered = false
+        emailValidationAttempted = false
+        passwordValidationAttempted = false
+        credentialsRejected = false
         requestedRole = "team_member"
         rolePickerExpanded = false
     }
@@ -141,6 +155,14 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
 
     fun validEmail(): Boolean =
         android.util.Patterns.EMAIL_ADDRESS.matcher(emailInput.trim()).matches()
+
+    val fieldErrors = authInputErrors(
+        emailIsValid = validEmail(),
+        passwordIsValid = if (creating) isValidUnityHubPassword(passwordInput) else passwordInput.isNotBlank(),
+        emailValidationAttempted = emailValidationAttempted,
+        passwordValidationAttempted = passwordValidationAttempted,
+        credentialsRejected = credentialsRejected
+    )
 
     fun startOAuth(provider: OAuthProvider, providerLabel: String) {
         if (!SupabaseClientProvider.isConfigured) {
@@ -154,10 +176,17 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                 SupabaseClientProvider.client.auth.signInWith(
                     provider,
                     redirectUrl = "unityhub://auth"
-                )
-            } catch (_: Exception) {
+                ) {
+                    scopes.add("email")
+                    if (providerLabel == "Facebook") scopes.add("public_profile")
+                }
+            } catch (exception: Exception) {
                 showNotice(
-                    "$providerLabel sign-in could not start. Check that this provider is enabled in the UnityHub Supabase project.",
+                    authFailureMessage(
+                        errorMessage = authExceptionText(exception),
+                        creatingAccount = false,
+                        providerLabel = providerLabel
+                    ),
                     true
                 )
             } finally {
@@ -233,15 +262,17 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 SocialAuthButton(
                                     label = "Google",
+                                    brandMark = { GoogleBrandMark() },
                                     modifier = Modifier.weight(1f),
                                     enabled = !loading,
                                     onClick = { startOAuth(GoogleOAuthProvider, "Google") }
                                 )
                                 SocialAuthButton(
-                                    label = "GitHub",
+                                    label = "Facebook",
+                                    brandMark = { FacebookBrandMark() },
                                     modifier = Modifier.weight(1f),
                                     enabled = !loading,
-                                    onClick = { startOAuth(Github, "GitHub") }
+                                    onClick = { startOAuth(FacebookOAuthProvider, "Facebook") }
                                 )
                             }
 
@@ -270,9 +301,17 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         AuthField(
                             label = "Email address",
                             value = emailInput,
-                            onValueChange = { emailInput = it },
+                            onValueChange = {
+                                emailInput = it
+                                credentialsRejected = false
+                                if (noticeIsError && notice.contains("email or password is incorrect", ignoreCase = true)) {
+                                    notice = ""
+                                    noticeIsError = false
+                                }
+                            },
                             placeholder = "you@example.com",
-                                            keyboardOptions = KeyboardOptions(
+                            isError = fieldErrors.email,
+                            keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Email,
                                 imeAction = ImeAction.Next
                             ),
@@ -283,9 +322,17 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         AuthField(
                             label = "Password",
                             value = passwordInput,
-                            onValueChange = { passwordInput = it },
+                            onValueChange = {
+                                passwordInput = it
+                                credentialsRejected = false
+                                if (noticeIsError && notice.contains("email or password is incorrect", ignoreCase = true)) {
+                                    notice = ""
+                                    noticeIsError = false
+                                }
+                            },
                             placeholder = "Enter your password",
-                                            keyboardOptions = KeyboardOptions(
+                            isError = fieldErrors.password,
+                            keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Password,
                                 imeAction = if (creating) ImeAction.Next else ImeAction.Done
                             ),
@@ -364,7 +411,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         if (creating) {
                             Spacer(Modifier.height(18.dp))
                             Text(
-                                "Your intended team role",
+                                "Team Role",
                                 color = Slate700,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -419,12 +466,6 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                     }
                                 }
                             }
-                            Text(
-                                "This is your requested role, not an automatic permission grant. A church administrator confirms your access. The person who creates a new workspace becomes its Administrator.",
-                                color = Slate500,
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp
-                            )
                         }
 
                         if (!creating) {
@@ -438,6 +479,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                 TextButton(
                                     onClick = {
                                         notice = ""
+                                        emailValidationAttempted = true
                                         when {
                                             !SupabaseClientProvider.isConfigured ->
                                                 showNotice("UnityHub sign-in is not configured yet.", true)
@@ -501,6 +543,10 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             enabled = !loading
                         ) {
                             notice = ""
+                            noticeIsError = false
+                            credentialsRejected = false
+                            emailValidationAttempted = true
+                            passwordValidationAttempted = true
                             if (creating) confirmValidationTriggered = true
                             when {
                                 !SupabaseClientProvider.isConfigured ->
@@ -553,9 +599,10 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                             onAuthenticated()
                                         }
                                     } catch (exception: Exception) {
+                                        credentialsRejected = !creating && isInvalidCredentialsFailure(exception)
                                         showNotice(
                                             authFailureMessage(
-                                                errorMessage = exception.message.orEmpty(),
+                                                errorMessage = authExceptionText(exception),
                                                 creatingAccount = creating
                                             ),
                                             true
@@ -588,12 +635,15 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                     passwordVisible = false
                                     confirmPasswordVisible = false
                                     confirmValidationTriggered = false
+                                    emailValidationAttempted = false
+                                    passwordValidationAttempted = false
+                                    credentialsRejected = false
                                 },
                                 enabled = !loading,
                                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    if (creating) "Sign in" else "Sign up free",
+                                    if (creating) "Sign in" else "Create an account",
                                     color = ForestGreen,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
@@ -630,6 +680,7 @@ private fun UnityHubMark(modifier: Modifier = Modifier) {
 @Composable
 private fun SocialAuthButton(
     label: String,
+    brandMark: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean,
     onClick: () -> Unit
@@ -647,7 +698,92 @@ private fun SocialAuthButton(
         ),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
     ) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            brandMark()
+            Spacer(Modifier.width(7.dp))
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun GoogleBrandMark() {
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .background(Color.White, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.size(18.dp)) {
+            val strokeWidth = 3.8.dp.toPx()
+            val inset = strokeWidth / 2f
+            val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+            val arcTopLeft = Offset(inset, inset)
+            drawArc(
+                color = Color(0xFFEA4335),
+                startAngle = -135f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth)
+            )
+            drawArc(
+                color = Color(0xFF4285F4),
+                startAngle = -45f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth)
+            )
+            drawArc(
+                color = Color(0xFF34A853),
+                startAngle = 45f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth)
+            )
+            drawArc(
+                color = Color(0xFFFBBC05),
+                startAngle = 135f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth)
+            )
+            drawLine(
+                color = Color(0xFF4285F4),
+                start = Offset(size.width / 2f, size.height / 2f),
+                end = Offset(size.width - inset, size.height / 2f),
+                strokeWidth = strokeWidth
+            )
+        }
+    }
+}
+
+@Composable
+private fun FacebookBrandMark() {
+    Box(
+        modifier = Modifier
+            .size(23.dp)
+            .background(Color(0xFF0866FF), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "f",
+            color = Color.White,
+            fontSize = 20.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.offset(y = 1.dp)
+        )
     }
 }
 
@@ -702,7 +838,7 @@ private fun AuthField(
                 .then(
                     if (focused && !isError) Modifier.border(
                         4.dp,
-                        TerracottaSoft.copy(alpha = 0.12f),
+                        ForestGreen.copy(alpha = 0.12f),
                         shape
                     ) else Modifier
                 )
@@ -710,7 +846,7 @@ private fun AuthField(
                 .background(if (focused) ButterCreamLight else Slate50.copy(alpha = 0.78f))
                 .border(
                     width = 1.dp,
-                    color = if (isError) MaterialTheme.colorScheme.error else if (focused) TerracottaSoft else Slate200,
+                    color = if (isError) MaterialTheme.colorScheme.error else if (focused) ForestGreen else Slate200,
                     shape = shape
                 )
                 .padding(horizontal = 14.dp, vertical = 14.dp),
@@ -731,7 +867,7 @@ private fun AuthField(
                     fontSize = 14.sp,
                     fontFamily = FontFamily.SansSerif
                 ),
-                cursorBrush = SolidColor(Terracotta),
+                cursorBrush = SolidColor(ForestGreen),
                 keyboardOptions = keyboardOptions,
                 visualTransformation = visualTransformation,
                 interactionSource = interactionSource,
