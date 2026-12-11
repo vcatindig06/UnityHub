@@ -1213,7 +1213,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M77 — Full-screen My Church contact and service schedule editors (2026-12-09)
 
-**Implemented on `feat/my-church-full-screen-editors-m77`, stacked on merged M76; current-head Android CI validation pending.**
+**Merged to `main` in PR #142 after Android unit tests, debug APK assembly, full Compose emulator tests, updater validation / isolated PR test-channel publishing, and Community SQL/RLS checks passed (workflow run [48265087864](https://github.com/vcatindig06/UnityHub/actions/runs/48265087864)). Stable publication was skipped.**
 
 - [x] Replace the height-limited Church contacts AlertDialog with the shared full-screen Community editor.
 - [x] Replace the height-limited service schedule AlertDialog with the shared full-screen Community editor.
@@ -1223,8 +1223,24 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Validate contact bounds, service day, strict HH:mm values, end-after-start, and IANA timezone before enabling Save; keep repository validation and acknowledged writes as the final boundary.
 - [x] Keep save failures visible inside the open editor and preserve current form values for retry.
 - [x] Add four Compose tests and three pure unit tests for scrolling, sticky actions, visibility/day selection, saving-state dismissal, write errors, and form validation.
-- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, updater validation, and Community SQL/RLS workflow gates on the cumulative M76 + M77 head.
+- [x] Run Android unit tests, debug APK assembly, full Compose emulator tests, updater validation / isolated PR test-channel publishing, and Community SQL/RLS workflow gates on the cumulative M76 + M77 head (PR #142, workflow run [48265087864](https://github.com/vcatindig06/UnityHub/actions/runs/48265087864)).
 - [ ] Verify contact privacy with member/leader accounts and schedule entry at compact phone size, large font scale, and different device timezones on physical Android devices.
 
 **Delivery gate:** My Church editor presentation and client-side validation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
 
+
+
+### M78 — Actionable My Church contact and location details (2026-12-11)
+
+**Implemented on `feat/my-church-actionable-details-m78`; automated validation pending.**
+
+- [x] Make the saved church address open a map search using a safely encoded `geo:` URI without storing a fabricated map URL or requesting location permission.
+- [x] Make valid public phone numbers open the Android dialer only; do not request or use direct-call permission.
+- [x] Make valid public email addresses open a mail handler and allow only safe HTTP(S) website/social destinations to open in a browser.
+- [x] Display configured Facebook, Instagram, and YouTube links as named actions; retain invalid or unsupported saved values as non-clickable text.
+- [x] Apply the same safe, type-aware actions to church contact-person values while preserving leaders-only visibility and existing management controls.
+- [x] Add pure unit coverage for URI validation/normalization and Compose coverage for the accessible action-row interaction.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, updater validation / isolated PR test-channel publishing, and Community SQL/RLS workflow gates.
+- [ ] Verify dialer, mail, browser, map handoff, screen-reader action labels, and compact/large-font behavior on physical Android devices.
+
+**Delivery gate:** Client-side navigation to external system handlers only. No location permission, direct-call permission, database migration, RLS/policy change, production data change, app-role change, app version bump, stable update publication, or release.
