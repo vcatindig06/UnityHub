@@ -83,7 +83,7 @@ internal object ChurchContactActionRules {
 
     fun mapTarget(address: String): ChurchExternalAction? {
         val trimmed = address.trim()
-        if (trimmed.isBlank() || trimmed.length > 512 || trimmed.any(Char::isISOControl)) return null
+        if (trimmed.isBlank() || trimmed.length > 512 || trimmed.any { Character.isISOControl(it) }) return null
         val encoded = runCatching { URLEncoder.encode(trimmed, "UTF-8").replace("+", "%20") }
             .getOrNull() ?: return null
         return ChurchExternalAction(ACTION_VIEW, "geo:0,0?q=$encoded", "Directions")
