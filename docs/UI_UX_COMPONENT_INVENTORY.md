@@ -46,6 +46,7 @@ The shared components live in `app/src/main/java/com/unityhub/app/ui/components/
 | `UnityHubAvatar` | Circular member/profile identity with photo, initials or person-icon fallback |
 | `UnityHubListItem` | Consistent one/two-line list row with optional leading and trailing slots |
 | `UnityHubActionRow` | Touch-friendly icon-and-label secondary or destructive action |
+| `ChurchExternalActionRow` | Accessible, full-row external action with a visible value and concise action label; omit click semantics for invalid destinations |
 | `UnityHubSelectableCard` | Theme-aware selectable surface with explicit selected border; used for conversation selection |
 | `UnityHubExpandableCard` | Controlled expandable card with accessible expand/collapse action and optional leading slot |
 | `UnityHubProgressIndicator` | Labeled, bounded progress display for onboarding and team coverage |
