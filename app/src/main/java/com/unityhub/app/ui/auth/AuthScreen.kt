@@ -123,7 +123,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
     var confirmValidationTriggered by rememberSaveable { mutableStateOf(false) }
     var emailValidationAttempted by rememberSaveable { mutableStateOf(false) }
     var passwordValidationAttempted by rememberSaveable { mutableStateOf(false) }
-    var credentialsRejected by rememberSaveable { mutableStateOf(false) }
+    var emailCredentialsRejected by rememberSaveable { mutableStateOf(false) }
+    var passwordCredentialsRejected by rememberSaveable { mutableStateOf(false) }
     var notice by rememberSaveable { mutableStateOf("") }
     var noticeIsError by rememberSaveable { mutableStateOf(false) }
     var loading by rememberSaveable { mutableStateOf(false) }
@@ -143,7 +144,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         confirmValidationTriggered = false
         emailValidationAttempted = false
         passwordValidationAttempted = false
-        credentialsRejected = false
+        emailCredentialsRejected = false
+        passwordCredentialsRejected = false
         requestedRole = "team_member"
         rolePickerExpanded = false
     }
@@ -161,7 +163,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
         passwordIsValid = if (creating) isValidUnityHubPassword(passwordInput) else passwordInput.isNotBlank(),
         emailValidationAttempted = emailValidationAttempted,
         passwordValidationAttempted = passwordValidationAttempted,
-        credentialsRejected = credentialsRejected
+        emailCredentialsRejected = emailCredentialsRejected,
+        passwordCredentialsRejected = passwordCredentialsRejected
     )
 
     fun startOAuth(provider: OAuthProvider, providerLabel: String) {
@@ -303,7 +306,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             value = emailInput,
                             onValueChange = {
                                 emailInput = it
-                                credentialsRejected = false
+                                emailCredentialsRejected = false
                                 if (noticeIsError && notice.contains("email or password is incorrect", ignoreCase = true)) {
                                     notice = ""
                                     noticeIsError = false
@@ -324,7 +327,7 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             value = passwordInput,
                             onValueChange = {
                                 passwordInput = it
-                                credentialsRejected = false
+                                passwordCredentialsRejected = false
                                 if (noticeIsError && notice.contains("email or password is incorrect", ignoreCase = true)) {
                                     notice = ""
                                     noticeIsError = false
@@ -544,7 +547,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                         ) {
                             notice = ""
                             noticeIsError = false
-                            credentialsRejected = false
+                            emailCredentialsRejected = false
+                            passwordCredentialsRejected = false
                             emailValidationAttempted = true
                             passwordValidationAttempted = true
                             if (creating) confirmValidationTriggered = true
@@ -582,6 +586,11 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                                 }
                                             }
                                             creating = false
+                                            emailValidationAttempted = false
+                                            passwordValidationAttempted = false
+                                            emailCredentialsRejected = false
+                                            passwordCredentialsRejected = false
+                                            confirmValidationTriggered = false
                                             displayNameInput = ""
                                             passwordInput = ""
                                             confirmInput = ""
@@ -599,7 +608,9 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                             onAuthenticated()
                                         }
                                     } catch (exception: Exception) {
-                                        credentialsRejected = !creating && isInvalidCredentialsFailure(exception)
+                                        val invalidCredentials = !creating && isInvalidCredentialsFailure(exception)
+                                        emailCredentialsRejected = invalidCredentials
+                                        passwordCredentialsRejected = invalidCredentials
                                         showNotice(
                                             authFailureMessage(
                                                 errorMessage = authExceptionText(exception),
@@ -637,7 +648,8 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                                     confirmValidationTriggered = false
                                     emailValidationAttempted = false
                                     passwordValidationAttempted = false
-                                    credentialsRejected = false
+                                    emailCredentialsRejected = false
+                                    passwordCredentialsRejected = false
                                 },
                                 enabled = !loading,
                                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)
