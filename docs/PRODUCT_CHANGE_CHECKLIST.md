@@ -1228,3 +1228,22 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 **Delivery gate:** My Church editor presentation and client-side validation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
 
+
+
+### M79 — Auth page provider, validation, and copy fixes (2026-12-11)
+
+**Implemented on `feat/auth-screen-oauth-fixes-m79`; provider credentials and live auth verification remain externally blocked.**
+
+- [x] Replace the GitHub button with Facebook and wire Google/Facebook through Supabase PKCE OAuth with the existing `unityhub://auth` deep-link callback.
+- [x] Add Google multicolor G and Facebook blue-circle mark beside equal-weight social sign-in buttons; use explicit “Continue with …” action text.
+- [x] Distinguish invalid login credentials, disabled OAuth providers, network/rate-limit failures, and Supabase project quota restrictions in auth feedback.
+- [x] Mark email/password red only after local validation detects invalid input or Supabase specifically rejects the credentials; keep focus styling forest green.
+- [x] Change “Sign up free” to “Create an account”.
+- [x] Rename the signup field heading to “Team Role” and remove the extra explanatory paragraph below the selector while keeping descriptions inside the role menu.
+- [x] Add unit tests for input error states and failure classification, plus Compose coverage for provider buttons and signup copy.
+- [ ] Project owner must create/configure Google Web OAuth client credentials and Facebook App ID/Secret in Supabase Auth → Providers; follow `docs/AUTH_PROVIDER_SETUP.md`. Secrets must not be committed or shared in chat.
+- [ ] Restore the Supabase project service after its storage-quota restriction (HTTP 402), then verify an existing account can sign in and both OAuth callbacks complete.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator suite, updater validation / isolated test-channel publishing, and Community SQL/RLS workflow gates on the M79 head. The isolated publisher is currently affected by the same Supabase project restriction.
+- [ ] Physically verify provider handoff, callback return, TalkBack labels, field error colors, compact phone width and large-font layouts.
+
+**Delivery gate:** Android auth UI and client-side OAuth initiation only. No database migration, RLS/policy change, production data mutation, Storage object deletion, app-role change, app version bump, stable update publication, or release.
