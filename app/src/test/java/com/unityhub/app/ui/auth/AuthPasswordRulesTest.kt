@@ -61,8 +61,8 @@ class AuthPasswordRulesTest {
     }
 
     @Test
-    fun keepsBackendCredentialErrorsOnEachFieldUntilThatFieldChanges() {
-        val afterEmailChanged = authInputErrors(
+    fun retainsOnlyTheUneditedBackendRejectedField() {
+        val errors = authInputErrors(
             emailIsValid = true,
             passwordIsValid = true,
             emailValidationAttempted = true,
@@ -71,13 +71,14 @@ class AuthPasswordRulesTest {
             passwordCredentialsRejected = true
         )
 
-        assertFalse(afterEmailChanged.email)
-        assertTrue(afterEmailChanged.password)
+        assertFalse(errors.email)
+        assertTrue(errors.password)
     }
 
     @Test
     fun givesClearFeedbackForInvalidEmailOrPassword() {
         val message = authFailureMessage("Invalid login credentials", creatingAccount = false)
+
         assertTrue(message.contains("email or password is incorrect", ignoreCase = true))
         assertTrue(isInvalidCredentialsFailure(IllegalStateException("Invalid login credentials")))
     }
