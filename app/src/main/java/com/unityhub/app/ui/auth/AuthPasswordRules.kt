@@ -50,7 +50,7 @@ internal fun authFailureMessage(
             error.contains("payment required") ||
             error.contains("http 402") ||
             error.contains("status code 402") ||
-            Regex("""\\b402\\b""").containsMatchIn(error) ->
+            error.contains("402") ->
             "UnityHub authentication is temporarily unavailable because the connected Supabase project has reached a storage limit. Please contact the project administrator to restore the service. Your email and password have not been changed."
 
         error.contains("provider is not enabled") ||
