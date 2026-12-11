@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -704,9 +705,9 @@ private fun SocialAuthButton(
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, Slate200),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = ButterCreamLight,
-            contentColor = Slate700,
-            disabledContainerColor = Slate50
+            containerColor = Color.White,
+            contentColor = Color(0xFF1F1F1F),
+            disabledContainerColor = Color.White.copy(alpha = 0.72f)
         ),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
     ) {
@@ -735,36 +736,18 @@ private fun GoogleBrandMark() {
             val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
             val arcTopLeft = Offset(inset, inset)
             drawArc(
-                color = Color(0xFFEA4335),
-                startAngle = -135f,
-                sweepAngle = 90f,
-                useCenter = false,
-                topLeft = arcTopLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth)
-            )
-            drawArc(
-                color = Color(0xFF4285F4),
-                startAngle = -45f,
-                sweepAngle = 90f,
-                useCenter = false,
-                topLeft = arcTopLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth)
-            )
-            drawArc(
-                color = Color(0xFF34A853),
-                startAngle = 45f,
-                sweepAngle = 90f,
-                useCenter = false,
-                topLeft = arcTopLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth)
-            )
-            drawArc(
-                color = Color(0xFFFBBC05),
-                startAngle = 135f,
-                sweepAngle = 90f,
+                brush = Brush.sweepGradient(
+                    colors = listOf(
+                        Color(0xFF4285F4),
+                        Color(0xFF34A853),
+                        Color(0xFFFBBC05),
+                        Color(0xFFEA4335),
+                        Color(0xFF4285F4)
+                    ),
+                    center = Offset(size.width / 2f, size.height / 2f)
+                ),
+                startAngle = 0f,
+                sweepAngle = 360f,
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,
