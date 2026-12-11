@@ -46,7 +46,7 @@ internal object ChurchContactActionRules {
         if (trimmed.isBlank() || !phonePattern.matches(trimmed)) return null
         if (trimmed.count { it == '+' } > 1 || ('+' in trimmed && !trimmed.startsWith('+'))) return null
         val digits = trimmed.filter(Char::isDigit)
-        if (digits.length !in 3..20) return null
+        if (digits.length !in 7..15) return null
         val normalized = (if (trimmed.startsWith('+')) "+" else "") + digits
         return ChurchExternalAction(ACTION_DIAL, "tel:$normalized", "Call")
     }
