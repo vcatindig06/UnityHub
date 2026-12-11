@@ -25,7 +25,7 @@ internal fun authExceptionText(exception: Throwable): String =
         .take(8)
         .mapNotNull { it.message?.takeIf(String::isNotBlank) }
         .joinToString(" | ")
-        .ifBlank { exception::class.simpleName.orEmpty() }
+        .ifBlank { exception.javaClass.simpleName }
 
 internal fun isInvalidCredentialsFailure(exception: Throwable): Boolean {
     val error = authExceptionText(exception).lowercase()
