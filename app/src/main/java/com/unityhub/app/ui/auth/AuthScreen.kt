@@ -264,14 +264,14 @@ fun AuthScreen(onAuthenticated: () -> Unit) {
                             Spacer(Modifier.height(26.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 SocialAuthButton(
-                                    label = "Google",
+                                    label = "Continue with Google",
                                     brandMark = { GoogleBrandMark() },
                                     modifier = Modifier.weight(1f),
                                     enabled = !loading,
                                     onClick = { startOAuth(GoogleOAuthProvider, "Google") }
                                 )
                                 SocialAuthButton(
-                                    label = "Facebook",
+                                    label = "Continue with Facebook",
                                     brandMark = { FacebookBrandMark() },
                                     modifier = Modifier.weight(1f),
                                     enabled = !loading,
@@ -716,7 +716,7 @@ private fun SocialAuthButton(
         ) {
             brandMark()
             Spacer(Modifier.width(7.dp))
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -725,11 +725,11 @@ private fun SocialAuthButton(
 private fun GoogleBrandMark() {
     Box(
         modifier = Modifier
-            .size(24.dp)
+            .size(20.dp)
             .background(Color.White, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(18.dp)) {
+        Canvas(Modifier.size(16.dp)) {
             val strokeWidth = 3.8.dp.toPx()
             val inset = strokeWidth / 2f
             val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
@@ -784,15 +784,15 @@ private fun GoogleBrandMark() {
 private fun FacebookBrandMark() {
     Box(
         modifier = Modifier
-            .size(23.dp)
+            .size(20.dp)
             .background(Color(0xFF0866FF), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "f",
             color = Color.White,
-            fontSize = 20.sp,
-            lineHeight = 20.sp,
+            fontSize = 18.sp,
+            lineHeight = 18.sp,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.offset(y = 1.dp)
         )
