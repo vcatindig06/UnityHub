@@ -38,8 +38,8 @@
 - [ ] Church name, logo/cover image, concise bio, full description, denomination/tradition (optional), and founding year (optional).
 - [x] Use a sectioned full-screen church profile editor with Save/Close actions pinned outside the scroll area; preserve the existing saved form state and show write failures without closing the editor (M69).
 - [ ] Address, city/region, map link, primary phone, email, website, and social links.
-- [ ] Primary service schedule with day, start/end time, timezone, venue, and service type; support multiple service schedules.
-- [ ] Contact persons with name, role, and contact method; expose private contacts only to permitted roles.
+- [x] Manage one or more church service schedules with day, start/end time, timezone, venue, and service type; contact and schedule editors use the shared full-screen form pattern (M77).
+- [x] Manage contact persons with name, role, and contact method; preserve member/leader visibility choices and server-enforced role policies (M77).
 - [ ] Church vision/mission, pastoral/team leadership, ministry groups, and membership guidelines where configured.
 - [ ] Link church events, upcoming services, announcements, members, and shared resources from one details screen.
 - [ ] Add edit/create form validation, image/file limits, preview, upload progress, retry, and destructive confirmation.
@@ -1196,7 +1196,7 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M76 — Timezone-safe event editing (2026-12-09)
 
-**Implemented on `feat/event-editor-timezone-preservation-m76`, refreshed on merged M75; latest-head Android CI validation pending.**
+**Merged to `main` in PR #141; Android unit tests, debug APK, full Compose emulator suite and isolated updater validation passed in run [48259827134](https://github.com/vcatindig06/UnityHub/actions/runs/48259827134), and refreshed-head Community SQL/RLS passed in run [48264021296](https://github.com/vcatindig06/UnityHub/actions/runs/48264021296). Stable publication was skipped.**
 
 - [x] Resolve existing event start and end instants in the event's stored IANA timezone when populating the editor, rather than the viewing device timezone.
 - [x] Preserve the stored event timezone when converting edited local date/time values back to instants and when updating the event row.
@@ -1205,7 +1205,26 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [x] Reject malformed or reversed legacy schedules instead of opening an editor that could save fabricated values.
 - [x] Preserve the original valid UTC offset during autumn DST overlap edits and reject nonexistent spring-forward wall-clock times.
 - [x] Add unit tests for timezone-safe round-tripping, cross-midnight local dates, unknown-timezone UTC fallback, malformed/reversed ranges, and daylight-saving edge cases.
-- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, updater validation, and Community SQL/RLS workflow gates on the refreshed head.
+- [x] Run Android unit tests, debug APK assembly, full Compose emulator tests, updater validation, and Community SQL/RLS workflow gates (PR #141; Android/updater run [48259827134](https://github.com/vcatindig06/UnityHub/actions/runs/48259827134), refreshed SQL/RLS run [48264021296](https://github.com/vcatindig06/UnityHub/actions/runs/48264021296)).
 - [ ] Verify editing from a device in a different timezone, overnight events, DST transitions, and invalid legacy timezone fallback on physical Android devices.
 
 **Delivery gate:** Event editor timezone correctness only. No database migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
+
+### M77 — Full-screen My Church contact and service schedule editors (2026-12-09)
+
+**Implemented on `feat/my-church-full-screen-editors-m77`, stacked on merged M76; current-head Android CI validation pending.**
+
+- [x] Replace the height-limited Church contacts AlertDialog with the shared full-screen Community editor.
+- [x] Replace the height-limited service schedule AlertDialog with the shared full-screen Community editor.
+- [x] Keep Close and Save actions pinned while form fields scroll; disable dismissal and saving actions while a write is in progress.
+- [x] Keep contact visibility choices explicit (All members / Leaders only) and preserve the existing server-enforced role policies.
+- [x] Replace numeric weekday entry with accessible weekday selection chips while retaining the existing 1–7 database representation.
+- [x] Validate contact bounds, service day, strict HH:mm values, end-after-start, and IANA timezone before enabling Save; keep repository validation and acknowledged writes as the final boundary.
+- [x] Keep save failures visible inside the open editor and preserve current form values for retry.
+- [x] Add four Compose tests and three pure unit tests for scrolling, sticky actions, visibility/day selection, saving-state dismissal, write errors, and form validation.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, updater validation, and Community SQL/RLS workflow gates on the cumulative M76 + M77 head.
+- [ ] Verify contact privacy with member/leader accounts and schedule entry at compact phone size, large font scale, and different device timezones on physical Android devices.
+
+**Delivery gate:** My Church editor presentation and client-side validation only. No schema migration, RLS policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
