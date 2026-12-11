@@ -63,7 +63,7 @@ internal object ChurchContactActionRules {
         if (
             trimmed.isBlank() ||
             trimmed.length > 2_048 ||
-            trimmed.any { it.isWhitespace() || it.isISOControl() } ||
+            trimmed.any { it.isWhitespace() || Character.isISOControl(it) } ||
             trimmed.startsWith("//")
         ) return null
 
