@@ -8,11 +8,12 @@ internal data class AuthInputErrors(
 internal fun authInputErrors(
     emailIsValid: Boolean,
     passwordIsValid: Boolean,
-    validationAttempted: Boolean,
+    emailValidationAttempted: Boolean,
+    passwordValidationAttempted: Boolean,
     credentialsRejected: Boolean
 ): AuthInputErrors = AuthInputErrors(
-    email = credentialsRejected || (validationAttempted && !emailIsValid),
-    password = credentialsRejected || (validationAttempted && !passwordIsValid)
+    email = credentialsRejected || (emailValidationAttempted && !emailIsValid),
+    password = credentialsRejected || (passwordValidationAttempted && !passwordIsValid)
 )
 
 internal fun isValidUnityHubPassword(password: String): Boolean =
