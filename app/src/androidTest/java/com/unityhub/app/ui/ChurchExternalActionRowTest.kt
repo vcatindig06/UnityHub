@@ -1,12 +1,13 @@
 package com.unityhub.app.ui
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +53,6 @@ class ChurchExternalActionRowTest {
         }
 
         composeRule.onNodeWithText("not-a-valid-link").assertIsDisplayed()
-        composeRule.onNodeWithText("Open link").assertDoesNotExist()
+        assertTrue(composeRule.onAllNodesWithText("Open link").fetchSemanticsNodes().isEmpty())
     }
 }
