@@ -38,6 +38,8 @@
 
 ## 2. Navigation
 
+**UnityHub implementation:** `UnityHubSegmentedControl` is the shared, mutually exclusive section selector used by Worship (Songs & setlists / Services) and Studio (Chord charts / Files). Keep selected-state semantics, the 48 dp minimum option target, existing selection state, and section-specific routing. Do not use separate adjacent filter chips to represent two sibling destinations.
+
 **Primary Android destinations:** Home, Worship, Studio, and Community. Community contains My Church, My Availability, Events, Team management, Team Chat, and the member's Profile. Studio contains Chord charts and Shared files. Worship contains Songs & setlists and Services.
 
 **Primary controls:** four-item bottom navigation with the prominent centered 72 dp action. Its action is contextual: Song on Home, Studio, and Community; Setlist on Worship / Songs & setlists; Service on Worship / Services. Keep the existing action routing and request IDs intact.
