@@ -77,6 +77,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.unityhub.app.ui.components.UnityHubLoadingScreen
 import com.unityhub.app.ui.components.UnityHubLogoMark
+import com.unityhub.app.ui.components.UnityHubWordmark
+import com.unityhub.app.ui.components.UnityHubSegmentedControl
 import com.unityhub.app.data.OfflineWorkspaceCache
 import com.unityhub.app.data.OfflineWorkspaceSnapshot
 import com.unityhub.app.data.OrganizationDirectoryDto
@@ -1134,33 +1136,39 @@ private fun WorkspaceDashboard(
                         ) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
                         }
+                        Spacer(Modifier.size(10.dp))
+                        Text(
+                            when {
+                                communityFeature == "church" -> "My Church"
+                                communityFeature == "availability" -> "My Availability"
+                                communityFeature == "events" -> "Events"
+                                showNotifications -> "Notifications"
+                                showSettings -> "Settings"
+                                showPersonalProfile -> "Profile"
+                                showTeamManagement -> "Team"
+                                showTeamChat -> "Team Chat"
+                                showSharedFiles -> "Shared files"
+                                showCommunityHub -> "Community"
+                                selectedTab == WORSHIP_TAB_INDEX -> "Worship"
+                                selectedTab == STUDIO_TAB_INDEX -> "Studio"
+                                else -> "Home"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
                     } else {
                         UnityHubLogoMark(
                             modifier = Modifier.padding(start = 4.dp).size(30.dp),
                             contentDescription = null
                         )
+                        Spacer(Modifier.size(10.dp))
+                        UnityHubWordmark(
+                            baseColor = MaterialTheme.colorScheme.primary,
+                            fontSize = MaterialTheme.typography.titleLarge.fontSize,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-                    Spacer(Modifier.size(10.dp))
-                    Text(
-                        when {
-                            communityFeature == "church" -> "My Church"
-                            communityFeature == "availability" -> "My Availability"
-                            communityFeature == "events" -> "Events"
-                            showNotifications -> "Notifications"
-                            showSettings -> "Settings"
-                            showPersonalProfile -> "Profile"
-                            showTeamManagement -> "Team"
-                            showTeamChat -> "Team Chat"
-                            showSharedFiles -> "Shared files"
-                            showCommunityHub -> "Community"
-                            selectedTab == WORSHIP_TAB_INDEX -> "Worship"
-                            selectedTab == STUDIO_TAB_INDEX -> "Studio"
-                            else -> "Home"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
                     Spacer(Modifier.weight(1f))
                     if (WorkspaceNavigationChromeRules.showTopActions(
                         communityFeature = communityFeature,
@@ -1531,21 +1539,16 @@ private fun WorkspaceDashboard(
                 WORSHIP_TAB_INDEX -> Column(
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = worshipSection == "songs",
-                            onClick = { worshipSection = "songs" },
-                            label = { Text("Songs & setlists") }
-                        )
-                        FilterChip(
-                            selected = worshipSection == "services",
-                            onClick = { worshipSection = "services" },
-                            label = { Text("Services") }
-                        )
-                    }
+                    UnityHubSegmentedControl(
+                        options = listOf("Songs & setlists", "Services"),
+                        selectedOption = if (worshipSection == "services") "Services" else "Songs & setlists",
+                        onOptionSelected = { option ->
+                            worshipSection = if (option == "Services") "services" else "songs"
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
                     if (worshipSection == "services") {
                         ServicePlanningScreen(
                             organizationId = organization.id,
