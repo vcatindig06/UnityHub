@@ -16,6 +16,15 @@
 
 ---
 
+## UnityHub Figma design source
+
+- **Figma file:** [UnityHub — Android UI/UX Design System](https://www.figma.com/design/49JaP12fhiYc373ncwj5jD).
+- **Pages:** 00 — Overview; 01 — Design System; 02 — App Screens & Flows. The three-page structure is intentional and accommodates the current Starter workspace limit.
+- **Android implementation baseline:** Kotlin, Jetpack Compose, Material 3, Roboto, existing light/dark color schemes, and the official `unityhub_mark` drawable. Figma must refine the existing product—not replace its visual identity, navigation, feature behavior, or security model.
+- **Core screen references:** Home; Worship — Songs & Setlists; Worship — Services; Studio — Chord charts; Community. Sample names, dates, counts, and assignments inside the frames are illustrative layout content, not live workspace records.
+- **Token mapping:** Figma `palette/*` values preserve the existing UnityHub brand colors; `light/*` and `dark/*` semantic variables map to the existing Kotlin theme roles; `spacing/*`, `radius/*`, and `size/*` correspond to dp-based layout values. Do not add a second competing color system in Compose.
+- **Shared components:** Button style/state variants, semantic status chips, Search Field, and the accessible `UnityHubSegmentedControl` are reusable patterns. Keep component implementation in the shared UI package and use theme values rather than hard-coded screen colors.
+
 ## 1. App structure and layout
 
 - Screen/page; main container; safe area; status bar; navigation bar.
@@ -29,11 +38,15 @@
 
 ## 2. Navigation
 
-**Primary:** bottom navigation, navigation drawer, top/bottom tabs, FAB navigation, sidebar, dashboard navigation.
+**UnityHub implementation:** `UnityHubSegmentedControl` is the shared, mutually exclusive section selector used by Worship (Songs & setlists / Services) and Studio (Chord charts / Files). Keep selected-state semantics, the 48 dp minimum option target, existing selection state, and section-specific routing. Do not use separate adjacent filter chips to represent two sibling destinations.
 
-**Secondary:** back, close, breadcrumbs, nested navigation, tab switching, dropdown navigation, navigation menu, contextual navigation, pagination, previous/next.
+**Primary Android destinations:** Home, Worship, Studio, and Community. Community contains My Church, My Availability, Events, Team management, Team Chat, and the member's Profile. Studio contains Chord charts and Shared files. Worship contains Songs & setlists and Services.
 
-**Behavior and transitions:** swipe navigation; swipe between tabs; swipe back; Android system back; iOS edge-swipe; deep links/app links; navigation transitions; shared-element transitions; return-to-previous-screen; preserve scroll position; restore prior screen state.
+**Primary controls:** four-item bottom navigation with the prominent centered 72 dp action. Its action is contextual: Song on Home, Studio, and Community; Setlist on Worship / Songs & setlists; Service on Worship / Services. Keep the existing action routing and request IDs intact.
+
+**Secondary:** back, close, breadcrumbs, nested navigation, segmented section selection, dropdown navigation, contextual navigation, pagination, previous/next.
+
+**Behavior and transitions:** preserve Android system back; notification and push deep links; tab history; per-destination scroll/filter/form state; navigation transitions; return-to-previous-screen. Nested destinations replace root navigation chrome where the existing navigation rules require it.
 
 ## 3. Buttons and actions
 
