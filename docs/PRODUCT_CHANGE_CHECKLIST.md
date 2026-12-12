@@ -9,6 +9,17 @@
 - [x] Complete and validated
 - [!] Blocked or needs a decision
 
+## Figma design and Android UI integration
+
+- [x] Create a new UnityHub Figma file because no Figma UI implementation existed in the project: [UnityHub — Android UI/UX Design System](https://www.figma.com/design/49JaP12fhiYc373ncwj5jD).
+- [x] Establish the three-page structure: Overview, Design System, and App Screens & Flows.
+- [x] Define the existing UnityHub brand palette, semantic light/dark theme roles, Roboto type styles, spacing, shape, and touch-size tokens.
+- [x] Design Home, Worship / Songs & Setlists, Worship / Services, Studio / Chord charts, and Community screen references using the current feature/navigation model.
+- [x] Correct the Studio frame to represent the chord builder, Community frame to represent the current quick-access/metrics/coverage hierarchy, and center action to match the 72 dp FAB.
+- [~] Integrate the Figma section-selection pattern into Worship and Studio, and align root app-bar branding with the official UnityHub wordmark.
+- [ ] Validate Compose UI and regression tests, debug APK assembly, navigation and accessibility on Android.
+- [ ] Confirm remaining screen-level details against physical-device behavior; Figma frames are reference layouts and sample content is not live data.
+
 ## Product-wide implementation rules
 
 ## Navigation shell
