@@ -94,6 +94,120 @@ if [[ -z "$BASE_RELEASE" ]]; then
 fi
 CHANGES="$(jq -c '.changes' <<< "$BASE_RELEASE")"
 
+
+# Keep the isolated PR channel bounded. The public manifest's current APK and the
+# five newest release APKs are retained; only older objects in this test bucket
+# are removed. Stable update storage is never listed or modified here.
+BUCKET_EXISTS='false'
+PRUNED_COUNT=0
+ALL_OBJECTS='[]'
+LIST_CURSOR=''
+LIST_PAGE=0
+LIST_RESPONSE="$RUNNER_TEMP/test-bucket-list.json"
+
+LIST_BODY="$(jq -nc '{prefix:"releases/",limit:1000}')"
+LIST_STATUS="$(curl -sS -o "$LIST_RESPONSE" -w '%{http_code}' -X POST "$STORAGE_BASE/object/list-v2/$BUCKET" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$LIST_BODY")"
+if [[ "$LIST_STATUS" == '404' ]]; then
+  echo "The isolated test bucket does not exist yet; no historical test objects need pruning."
+elif [[ "$LIST_STATUS" == '200' ]]; then
+  BUCKET_EXISTS='true'
+  while :; do
+    if ! jq -e 'type == "object" and (.objects | type == "array") and (.hasNext | type == "boolean")' "$LIST_RESPONSE" > /dev/null; then
+      cat "$LIST_RESPONSE"
+      echo '::error::The Storage list-v2 response was incomplete; refusing to prune test objects.'
+      exit 1
+    fi
+
+    PAGE_OBJECTS="$(jq -c '.objects' "$LIST_RESPONSE")"
+    if ! jq -e 'all(.[]; (.name | type == "string") and (.name | test("^releases/[0-9]+/UnityHub-[^/]+\\.apk$")))' <<< "$PAGE_OBJECTS" > /dev/null; then
+      echo '::error::The test bucket contains an unexpected object path; refusing to prune it.'
+      exit 1
+    fi
+    ALL_OBJECTS="$(jq -cn --argjson current "$ALL_OBJECTS" --argjson page "$PAGE_OBJECTS" '$current + $page')"
+
+    HAS_NEXT="$(jq -r '.hasNext' "$LIST_RESPONSE")"
+    if [[ "$HAS_NEXT" != 'true' ]]; then
+      break
+    fi
+
+    NEXT_CURSOR="$(jq -er '.nextCursor | select(type == "string" and length > 0)' "$LIST_RESPONSE")"
+    if [[ "$NEXT_CURSOR" == "$LIST_CURSOR" ]]; then
+      echo '::error::Storage list-v2 returned a repeated cursor; refusing to prune a partial listing.'
+      exit 1
+    fi
+    LIST_CURSOR="$NEXT_CURSOR"
+    LIST_PAGE=$((LIST_PAGE + 1))
+    if (( LIST_PAGE > 1000 )); then
+      echo '::error::Storage list-v2 exceeded the safe pagination limit.'
+      exit 1
+    fi
+
+    LIST_BODY="$(jq -nc --arg cursor "$LIST_CURSOR" '{prefix:"releases/",limit:1000,cursor:$cursor}')"
+    LIST_STATUS="$(curl -sS -o "$LIST_RESPONSE" -w '%{http_code}' -X POST "$STORAGE_BASE/object/list-v2/$BUCKET" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$LIST_BODY")"
+    if [[ "$LIST_STATUS" != '200' ]]; then
+      cat "$LIST_RESPONSE"
+      echo '::error::Could not finish listing the isolated test bucket; no objects were pruned.'
+      exit 1
+    fi
+  done
+else
+  cat "$LIST_RESPONSE"
+  echo '::error::Could not list the isolated test bucket before publishing.'
+  exit 1
+fi
+
+if [[ "$BUCKET_EXISTS" == 'true' && "$(jq 'length' <<< "$ALL_OBJECTS")" -gt 0 ]]; then
+  CURRENT_MANIFEST_STATUS="$(curl -sS -o "$RUNNER_TEMP/current-test-manifest.json" -w '%{http_code}' "$STORAGE_BASE/object/public/$BUCKET/manifest.json")"
+  ACTIVE_TEST_APK=''
+  if [[ "$CURRENT_MANIFEST_STATUS" == '200' ]]; then
+    if ! jq -e '.schemaVersion == 1 and (.releases | type == "array" and length > 0)' "$RUNNER_TEMP/current-test-manifest.json" > /dev/null; then
+      echo '::error::The existing test manifest is malformed; refusing to prune its referenced APK.'
+      exit 1
+    fi
+    ACTIVE_TEST_APK="$(jq -er '.releases[0].downloadPath | select(type == "string" and test("^releases/[0-9]+/UnityHub-[^/]+\\.apk$"))' "$RUNNER_TEMP/current-test-manifest.json")"
+    if ! jq -e --arg active "$ACTIVE_TEST_APK" 'any(.[]; .name == $active)' <<< "$ALL_OBJECTS" > /dev/null; then
+      echo '::error::The existing test manifest references an APK absent from the Storage listing; refusing to prune.'
+      exit 1
+    fi
+  elif [[ "$CURRENT_MANIFEST_STATUS" != '404' ]]; then
+    cat "$RUNNER_TEMP/current-test-manifest.json"
+    echo '::error::Could not read the existing test manifest; refusing to prune test objects.'
+    exit 1
+  fi
+
+  KEEP_PATHS="$(jq -cn --arg active "$ACTIVE_TEST_APK" --argjson objects "$ALL_OBJECTS" '([ $objects | sort_by(.created_at // .updated_at // "") | reverse | .[:5] | map(.name) ] + (if $active == "" then [] else [$active] end)) | unique')"
+  STALE_PATHS="$(jq -cn --argjson objects "$ALL_OBJECTS" --argjson keep "$KEEP_PATHS" '[ $objects[].name as $name | select(($keep | index($name)) == null) | $name ]')"
+  PRUNED_COUNT="$(jq 'length' <<< "$STALE_PATHS")"
+
+  if (( PRUNED_COUNT > 1000 )); then
+    echo '::error::The test bucket has more than 1,000 stale APKs; refusing an oversized delete request.'
+    exit 1
+  fi
+
+  if (( PRUNED_COUNT > 0 )); then
+    DELETE_BODY="$(jq -nc --argjson paths "$STALE_PATHS" '{prefixes:$paths}')"
+    DELETE_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-prune.json" -w '%{http_code}' -X DELETE "$STORAGE_BASE/object/$BUCKET" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$DELETE_BODY")"
+    if [[ "$DELETE_STATUS" != '200' ]]; then
+      cat "$RUNNER_TEMP/test-prune.json"
+      echo '::error::The Storage API could not prune old APKs from the isolated test bucket.'
+      exit 1
+    fi
+
+    VERIFY_BODY="$(jq -nc '{prefix:"releases/",limit:1000}')"
+    VERIFY_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-prune-verify.json" -w '%{http_code}' -X POST "$STORAGE_BASE/object/list-v2/$BUCKET" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$VERIFY_BODY")"
+    if [[ "$VERIFY_STATUS" != '200' ]] || ! jq -e --argjson stale "$STALE_PATHS" --arg active "$ACTIVE_TEST_APK" '
+      . as $listing |
+      ($listing.hasNext == false) and
+      (all($stale[]; . as $path | ([$listing.objects[].name] | index($path)) == null)) and
+      (if $active == "" then true else any($listing.objects[]; .name == $active) end)
+    ' "$RUNNER_TEMP/test-prune-verify.json" > /dev/null; then
+      cat "$RUNNER_TEMP/test-prune-verify.json"
+      echo '::error::The test bucket cleanup could not be verified; refusing to publish a new manifest.'
+      exit 1
+    fi
+  fi
+fi
+
 BUCKET_BODY="$(jq -nc --arg id "$BUCKET" '{id:$id,name:$id,public:true,allowed_mime_types:["application/vnd.android.package-archive","application/json"]}')"
 BUCKET_UPDATE_BODY="$(jq -nc '{public:true,file_size_limit:null,allowed_mime_types:["application/vnd.android.package-archive","application/json"]}')"
 BUCKET_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-bucket.json" -w '%{http_code}' -X POST "$STORAGE_BASE/bucket" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$BUCKET_BODY")"

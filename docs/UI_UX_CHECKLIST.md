@@ -198,3 +198,8 @@ The unchecked release checks require physical-device or accessibility-service te
 
 - [~] Make configured My Church address/contact/social details actionable with accessible, permission-free map, dialer, mail and browser handoffs; invalid values remain visible without being launched (M78).
 - [ ] Manually verify external app handoff, TalkBack action labels, and large-font/compact layouts for My Church details on a physical Android device.
+
+- [x] Replace the GitHub auth option with Facebook; keep Google and Facebook sign-in actions visually balanced with recognizable provider marks (M79).
+- [x] Show field-level red borders only for invalid email/password input or a confirmed invalid-credentials response; keep neutral focus styling forest green (M79).
+- [x] Use “Create an account” and “Team Role” copy; remove the long signup role explanation below the selector (M79).
+- [ ] Verify Google/Facebook provider credentials, OAuth handoff/deep-link return, account sign-in after Supabase service restoration, and accessibility on a physical Android device (M79).

@@ -1244,3 +1244,33 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 - [ ] Verify dialer, mail, browser, map handoff, screen-reader action labels, and compact/large-font behavior on physical Android devices.
 
 **Delivery gate:** Client-side navigation to external system handlers only. No location permission, direct-call permission, database migration, RLS/policy change, production data change, app-role change, app version bump, stable update publication, or release.
+
+### M79 — Auth page provider, validation, and copy fixes (2026-12-11)
+
+**Implemented on `feat/auth-screen-oauth-fixes-m79`; provider credentials and live auth verification remain externally blocked.**
+
+- [x] Replace the GitHub button with Facebook and wire Google/Facebook through Supabase PKCE OAuth with the existing `unityhub://auth` deep-link callback.
+- [x] Add Google multicolor G and Facebook blue-circle mark beside equal-weight social sign-in buttons; use explicit “Continue with …” action text.
+- [x] Distinguish invalid login credentials, disabled OAuth providers, network/rate-limit failures, and Supabase project quota restrictions in auth feedback.
+- [x] Mark email/password red only after local validation detects invalid input or Supabase specifically rejects the credentials; keep focus styling forest green.
+- [x] Change “Sign up free” to “Create an account”.
+- [x] Rename the signup field heading to “Team Role” and remove the extra explanatory paragraph below the selector while keeping descriptions inside the role menu.
+- [x] Add unit tests for input error states and failure classification, plus Compose coverage for provider buttons and signup copy.
+- [ ] Project owner must create/configure Google Web OAuth client credentials and Facebook App ID/Secret in Supabase Auth → Providers; follow `docs/AUTH_PROVIDER_SETUP.md`. Secrets must not be committed or shared in chat.
+- [ ] Restore the Supabase project service after its storage-quota restriction (HTTP 402), then verify an existing account can sign in and both OAuth callbacks complete.
+- [ ] Run Android unit tests, debug APK assembly, full Compose emulator suite, updater validation / isolated test-channel publishing, and Community SQL/RLS workflow gates on the M79 head. The isolated publisher is currently affected by the same Supabase project restriction.
+- [ ] Physically verify provider handoff, callback return, TalkBack labels, field error colors, compact phone width and large-font layouts.
+
+**Delivery gate:** Android auth UI and client-side OAuth initiation only. No database migration, RLS/policy change, production data mutation, Storage object deletion, app-role change, app version bump, stable update publication, or release.
+
+### CI maintenance — Isolated test-channel storage retention (2026-12-15)
+
+**In progress on the M79 authentication PR branch; production release storage is out of scope.**
+
+- [x] Trace the Supabase storage quota block to the dedicated `unityhub-updates-test` bucket; distinguish it from the stable `unityhub-updates` bucket and user-content buckets.
+- [x] Add test-channel-only retention: preserve the APK referenced by the current test manifest and the five newest test APKs; delete older test APKs through the Supabase Storage API, never by deleting `storage.objects` rows with SQL.
+- [x] Verify the post-prune listing before publishing a replacement test manifest.
+- [x] Extend the offline publisher harness to assert that only stale test APKs are removed and the current manifest target and recent APKs remain.
+- [ ] Validate the offline harness and live isolated-channel cleanup/publish on the current PR head; confirm project storage usage has fallen and repeat Android sign-in verification after Supabase restores service.
+
+**Safety boundary:** The cleanup is restricted to objects under `unityhub-updates-test/releases/`. The stable update bucket, production manifest, community assets, church/profile media, chat attachments, song artwork, and reference audio are not modified. No SQL deletion, schema migration, RLS change, stable publication, or app version bump is included.
