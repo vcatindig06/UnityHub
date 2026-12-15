@@ -72,6 +72,8 @@ This checklist records the app-wide design baseline introduced in UnityHub 0.21.
 
 ## Navigation and refresh
 
+- [~] Apply the Figma-root app-bar wordmark and shared 48 dp segmented control to Worship and Studio without changing destination routing or contextual add-action behavior.
+
 - [x] Keep four core bottom destinations: Home, Worship, Studio, and Community.
 - [x] Emphasize the center Song / Setlist action and change its action based on the selected destination.
 - [x] Keep Notifications in the top-right app-bar action with an unread badge.

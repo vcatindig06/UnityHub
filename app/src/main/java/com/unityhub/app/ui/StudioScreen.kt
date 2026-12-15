@@ -1,5 +1,7 @@
 package com.unityhub.app.ui
 
+import com.unityhub.app.ui.components.UnityHubSegmentedControl
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -139,22 +141,16 @@ fun StudioScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = selectedDestination == "chords",
-                onClick = { selectedDestination = "chords" },
-                label = { Text("Chord charts") }
-            )
-            FilterChip(
-                selected = selectedDestination == "files",
-                onClick = { selectedDestination = "files" },
-                label = { Text("Files") }
-            )
-        }
+        UnityHubSegmentedControl(
+            options = listOf("Chord charts", "Files"),
+            selectedOption = if (selectedDestination == "files") "Files" else "Chord charts",
+            onOptionSelected = { option ->
+                selectedDestination = if (option == "Files") "files" else "chords"
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        )
         when (selectedDestination) {
             "files" -> SharedFilesScreen(
                 organizationId = organizationId,
