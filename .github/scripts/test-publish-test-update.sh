@@ -124,6 +124,7 @@ case "$method $url" in
     cp "$MOCK_CURRENT_MANIFEST" "$output_file"
     ;;
   "POST https://"*"/storage/v1/object/list-v2/unityhub-updates-test")
+    readback='true'
     if [[ -f "$MOCK_PRUNED_MARKER" ]]; then
       cp "$MOCK_OBJECTS_AFTER" "$output_file"
     else
