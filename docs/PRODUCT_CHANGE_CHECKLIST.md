@@ -1232,15 +1232,15 @@ The Android workflow run cited above validates the earlier head only. The zero-c
 
 ### M78 — Actionable My Church contact and location details (2026-12-11)
 
-**Implemented on `feat/my-church-actionable-details-m78`; automated validation pending.**
+**Merged to `main` in PR #143 on 2026-12-15. Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS checks passed (workflow run [48690251980](https://github.com/vcatindig06/UnityHub/actions/runs/48690251980)); isolated update publication was blocked by the Supabase storage-quota restriction.**
 
-- [~] Make the saved church address open a map search using a safely encoded `geo:` URI without storing a fabricated map URL or requesting location permission.
-- [~] Make valid public phone numbers open the Android dialer only; do not request or use direct-call permission.
-- [~] Make valid public email addresses open a mail handler and allow only safe HTTP(S) website/social destinations to open in a browser.
-- [~] Display configured Facebook, Instagram, and YouTube links as named actions; retain invalid or unsupported saved values as non-clickable text.
-- [~] Apply the same safe, type-aware actions to church contact-person values while preserving leaders-only visibility and existing management controls.
-- [~] Add pure unit coverage for URI validation/normalization and Compose coverage for the accessible action-row interaction.
-- [ ] Run Android unit tests, debug APK assembly, full Compose emulator tests, updater validation / isolated PR test-channel publishing, and Community SQL/RLS workflow gates.
+- [x] Make the saved church address open a map search using a safely encoded `geo:` URI without storing a fabricated map URL or requesting location permission.
+- [x] Make valid public phone numbers open the Android dialer only; do not request or use direct-call permission.
+- [x] Make valid public email addresses open a mail handler and allow only safe HTTP(S) website/social destinations to open in a browser.
+- [x] Display configured Facebook, Instagram, and YouTube links as named actions; retain invalid or unsupported saved values as non-clickable text.
+- [x] Apply the same safe, type-aware actions to church contact-person values while preserving leaders-only visibility and existing management controls.
+- [x] Add pure unit coverage for URI validation/normalization and Compose coverage for the accessible action-row interaction.
+- [x] Run Android unit tests, debug APK assembly, Compose emulator tests, and Community SQL/RLS workflow gates (PR #143, workflow run [48690251980](https://github.com/vcatindig06/UnityHub/actions/runs/48690251980)).
 - [ ] Verify dialer, mail, browser, map handoff, screen-reader action labels, and compact/large-font behavior on physical Android devices.
 
 **Delivery gate:** Client-side navigation to external system handlers only. No location permission, direct-call permission, database migration, RLS/policy change, production data change, app-role change, app version bump, stable update publication, or release.
