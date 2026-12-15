@@ -106,7 +106,7 @@ LIST_PAGE=0
 LIST_RESPONSE="$RUNNER_TEMP/test-bucket-list.json"
 
 LIST_BODY="$(jq -nc '{prefix:"releases/",limit:1000}')"
-LIST_STATUS="$(curl -sS -o "$LIST_RESPONSE" -w '%{http_code}' -X POST "$STORAGE_BASE/object/list-v2/$BUCKET" "\${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$LIST_BODY")"
+LIST_STATUS="$(curl -sS -o "$LIST_RESPONSE" -w '%{http_code}' -X POST "$STORAGE_BASE/object/list-v2/$BUCKET" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$LIST_BODY")"
 if [[ "$LIST_STATUS" == '404' ]]; then
   echo "The isolated test bucket does not exist yet; no historical test objects need pruning."
 elif [[ "$LIST_STATUS" == '200' ]]; then
@@ -143,7 +143,7 @@ elif [[ "$LIST_STATUS" == '200' ]]; then
     fi
 
     LIST_BODY="$(jq -nc --arg cursor "$LIST_CURSOR" '{prefix:"releases/",limit:1000,cursor:$cursor}')"
-    LIST_STATUS="$(curl -sS -o "$LIST_RESPONSE" -w '%{http_code}' -X POST "$STORAGE_BASE/object/list-v2/$BUCKET" "\${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$LIST_BODY")"
+    LIST_STATUS="$(curl -sS -o "$LIST_RESPONSE" -w '%{http_code}' -X POST "$STORAGE_BASE/object/list-v2/$BUCKET" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$LIST_BODY")"
     if [[ "$LIST_STATUS" != '200' ]]; then
       cat "$LIST_RESPONSE"
       echo '::error::Could not finish listing the isolated test bucket; no objects were pruned.'
@@ -186,7 +186,7 @@ if [[ "$BUCKET_EXISTS" == 'true' && "$(jq 'length' <<< "$ALL_OBJECTS")" -gt 0 ]]
 
   if (( PRUNED_COUNT > 0 )); then
     DELETE_BODY="$(jq -nc --argjson paths "$STALE_PATHS" '{prefixes:$paths}')"
-    DELETE_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-prune.json" -w '%{http_code}' -X DELETE "$STORAGE_BASE/object/$BUCKET" "\${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$DELETE_BODY")"
+    DELETE_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-prune.json" -w '%{http_code}' -X DELETE "$STORAGE_BASE/object/$BUCKET" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$DELETE_BODY")"
     if [[ "$DELETE_STATUS" != '200' ]]; then
       cat "$RUNNER_TEMP/test-prune.json"
       echo '::error::The Storage API could not prune old APKs from the isolated test bucket.'
@@ -194,11 +194,12 @@ if [[ "$BUCKET_EXISTS" == 'true' && "$(jq 'length' <<< "$ALL_OBJECTS")" -gt 0 ]]
     fi
 
     VERIFY_BODY="$(jq -nc '{prefix:"releases/",limit:1000}')"
-    VERIFY_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-prune-verify.json" -w '%{http_code}' -X POST "$STORAGE_BASE/object/list-v2/$BUCKET" "\${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$VERIFY_BODY")"
+    VERIFY_STATUS="$(curl -sS -o "$RUNNER_TEMP/test-prune-verify.json" -w '%{http_code}' -X POST "$STORAGE_BASE/object/list-v2/$BUCKET" "${SUPABASE_AUTH_HEADERS[@]}" -H 'Content-Type: application/json' --data "$VERIFY_BODY")"
     if [[ "$VERIFY_STATUS" != '200' ]] || ! jq -e --argjson stale "$STALE_PATHS" --arg active "$ACTIVE_TEST_APK" '
-      (.hasNext == false) and
-      (all($stale[]; . as $path | ([.objects[].name] | index($path)) == null)) and
-      (if $active == "" then true else any(.objects[]; .name == $active) end)
+      . as $listing |
+      ($listing.hasNext == false) and
+      (all($stale[]; . as $path | ([$listing.objects[].name] | index($path)) == null)) and
+      (if $active == "" then true else any($listing.objects[]; .name == $active) end)
     ' "$RUNNER_TEMP/test-prune-verify.json" > /dev/null; then
       cat "$RUNNER_TEMP/test-prune-verify.json"
       echo '::error::The test bucket cleanup could not be verified; refusing to publish a new manifest.'
