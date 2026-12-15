@@ -175,7 +175,7 @@ if [[ "$BUCKET_EXISTS" == 'true' && "$(jq 'length' <<< "$ALL_OBJECTS")" -gt 0 ]]
     exit 1
   fi
 
-  KEEP_PATHS="$(jq -cn --arg active "$ACTIVE_TEST_APK" --argjson objects "$ALL_OBJECTS" '([ $objects | sort_by(.created_at // .updated_at // "") | reverse | .[:5] | map(.name) ] + (if $active == "" then [] else [$active] end)) | unique')"
+  KEEP_PATHS="$(jq -cn --arg active "$ACTIVE_TEST_APK" --argjson objects "$ALL_OBJECTS" '($objects | sort_by(.created_at // .updated_at // "") | reverse | .[:5] | map(.name)) + (if $active == "" then [] else [$active] end) | unique')"
   STALE_PATHS="$(jq -cn --argjson objects "$ALL_OBJECTS" --argjson keep "$KEEP_PATHS" '[ $objects[].name as $name | select(($keep | index($name)) == null) | $name ]')"
   PRUNED_COUNT="$(jq 'length' <<< "$STALE_PATHS")"
 
