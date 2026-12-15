@@ -3,6 +3,8 @@ package com.unityhub.app.ui
 import com.unityhub.app.ui.components.unityHubSmoothFlingBehavior
 
 import android.app.DatePickerDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -153,6 +155,16 @@ fun MyChurchScreen(
     var loading by remember(organizationId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+
+    fun launchChurchAction(target: ChurchExternalAction) {
+        try {
+            context.startActivity(Intent(target.intentAction, Uri.parse(target.uri)))
+        } catch (_: ActivityNotFoundException) {
+            error = "No app is available to " + target.label.lowercase() + " this church detail."
+        } catch (_: Exception) {
+            error = "Could not open this church detail. Check the saved value and try again."
+        }
+    }
     var showingCachedSnapshot by remember(organizationId, userId) { mutableStateOf(false) }
     var cachedAtMillis by remember(organizationId, userId) { mutableStateOf<Long?>(null) }
     var editOpen by rememberSaveable(organizationId) { mutableStateOf(false) }
@@ -790,28 +802,67 @@ fun MyChurchScreen(
                             .mapNotNull { it?.trim()?.takeIf(String::isNotBlank) }
                             .joinToString(", ")
                         if (location.isNotBlank()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                androidx.compose.material3.Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text(location, style = MaterialTheme.typography.bodySmall)
-                            }
+                            val directions = ChurchContactActionRules.mapTarget(location)
+                            ChurchExternalActionRow(
+                                value = location,
+                                actionLabel = directions?.label,
+                                icon = Icons.Default.LocationOn,
+                                onClick = directions?.let { target -> { launchChurchAction(target) } }
+                            )
                         }
-                        profile?.phone?.takeIf(String::isNotBlank)?.let {
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                androidx.compose.material3.Icon(Icons.Default.Phone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text(it, style = MaterialTheme.typography.bodySmall)
-                            }
+                        profile?.phone?.takeIf(String::isNotBlank)?.let { value ->
+                            val action = ChurchContactActionRules.phoneTarget(value)
+                            ChurchExternalActionRow(
+                                value = value,
+                                actionLabel = action?.label,
+                                icon = Icons.Default.Phone,
+                                onClick = action?.let { target -> { launchChurchAction(target) } }
+                            )
                         }
-                        profile?.publicEmail?.takeIf(String::isNotBlank)?.let {
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                androidx.compose.material3.Icon(Icons.Default.MailOutline, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text(it, style = MaterialTheme.typography.bodySmall)
-                            }
+                        profile?.publicEmail?.takeIf(String::isNotBlank)?.let { value ->
+                            val action = ChurchContactActionRules.emailTarget(value)
+                            ChurchExternalActionRow(
+                                value = value,
+                                actionLabel = action?.label,
+                                icon = Icons.Default.MailOutline,
+                                onClick = action?.let { target -> { launchChurchAction(target) } }
+                            )
                         }
-                        profile?.websiteUrl?.takeIf(String::isNotBlank)?.let {
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                androidx.compose.material3.Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text(it, style = MaterialTheme.typography.bodySmall)
-                            }
+                        profile?.websiteUrl?.takeIf(String::isNotBlank)?.let { value ->
+                            val action = ChurchContactActionRules.websiteTarget(value)
+                            ChurchExternalActionRow(
+                                value = value,
+                                actionLabel = action?.label,
+                                icon = Icons.Default.Language,
+                                onClick = action?.let { target -> { launchChurchAction(target) } }
+                            )
+                        }
+                        profile?.facebookUrl?.takeIf(String::isNotBlank)?.let { value ->
+                            val action = ChurchContactActionRules.websiteTarget(value)
+                            ChurchExternalActionRow(
+                                value = "Facebook",
+                                actionLabel = action?.label,
+                                icon = Icons.Default.Language,
+                                onClick = action?.let { target -> { launchChurchAction(target) } }
+                            )
+                        }
+                        profile?.instagramUrl?.takeIf(String::isNotBlank)?.let { value ->
+                            val action = ChurchContactActionRules.websiteTarget(value)
+                            ChurchExternalActionRow(
+                                value = "Instagram",
+                                actionLabel = action?.label,
+                                icon = Icons.Default.Language,
+                                onClick = action?.let { target -> { launchChurchAction(target) } }
+                            )
+                        }
+                        profile?.youtubeUrl?.takeIf(String::isNotBlank)?.let { value ->
+                            val action = ChurchContactActionRules.websiteTarget(value)
+                            ChurchExternalActionRow(
+                                value = "YouTube",
+                                actionLabel = action?.label,
+                                icon = Icons.Default.Language,
+                                onClick = action?.let { target -> { launchChurchAction(target) } }
+                            )
                         }
                     }
                 }
@@ -917,7 +968,15 @@ fun MyChurchScreen(
                                                 Text(contact.roleLabel, style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
-                                            Text(contact.contactValue, style = MaterialTheme.typography.bodySmall)
+                                            val contactAction = ChurchContactActionRules.contactTarget(
+                                                contact.contactType,
+                                                contact.contactValue
+                                            )
+                                            ChurchExternalActionRow(
+                                                value = contact.contactValue,
+                                                actionLabel = contactAction?.label,
+                                                onClick = contactAction?.let { target -> { launchChurchAction(target) } }
+                                            )
                                             if (contact.visibility == "leaders") {
                                                 UnityHubStatusChip(label = "Leaders only", tone = UnityHubFeedbackTone.Warning)
                                             }
